@@ -22,7 +22,6 @@
 #include <iostream>
 #include <algorithm>
 #include <vector>
-#include <cassert>
 #include <cmath>
 #include <chrono>
 
@@ -222,70 +221,13 @@ std::vector<cupaulipropQuantumOperator_t> getZZRotationLayersAdjointAsCliffords(
 
 // Sphinx: #5
 // ========================================================================
-// Observable preparation
-// ========================================================================
-
-// This demo simulates the IBM circuit via back-propagating the measurement
-// observable through the adjoint circuit. As such, we encode the measured
-// observable into our initial Pauli expansion, in the format recognised by
-// cuPauliProp. Pauli strings are represented with "packed integers" wherein
-// every bit encodes a Pauli operator upon a corresponding qubit. We maintain
-// two masks which separately encode the position of X and Z Pauli operators,
-// indicated by a set bit at the qubit index, with a common set bit encoding
-// a Y Pauli operator. Simulating more qubits than exist bits in the packed
-// integer type (64) requires using multiple packed integers for each X and Z
-// mask. We store a Pauli string's constituent X and Z masks contiguously in
-// a single array, where the final mask of each string is padded with zero
-// bits to be an integer multiple of the packed integer size (64 bits).
-
-// The below function accepts a single Pauli string (i.e. a tensor product of
-// the given Pauli operators at the specified qubit indices) and returns the
-// sequence of packed integers which encode it as per the cuPauliProp API;
-// this sequence can be copied directly to the GPU buffer of a Pauli expansion.
-
-std::vector<cupaulipropPackedIntegerType_t> getPauliStringAsPackedIntegers(
-  std::vector<cupaulipropPauliKind_t> paulis, 
-  std::vector<uint32_t> qubits
-) {
-  assert(paulis.size() == qubits.size());
-  assert(*std::max_element(qubits.begin(), qubits.end()) < NUM_CIRCUIT_QUBITS);
-
-  int32_t numPackedInts;
-  HANDLE_CUPP_ERROR(cupaulipropGetNumPackedIntegers(NUM_CIRCUIT_QUBITS, &numPackedInts));
-
-  // A single Pauli string is composed of separate X and Z masks, one after the other
-  std::vector<cupaulipropPackedIntegerType_t> out(numPackedInts * 2, 0);
-  auto xPtr = &out[0];
-  auto zPtr = &out[numPackedInts];
-
-  // Process one input (pauli, qubit) pair at a time
-  for (auto i=0; i<qubits.size(); i++) {
-
-    // The qubit corresponds to a specific bit of a specific packed integer
-    auto numBitsPerPackedInt = 8 * sizeof(cupaulipropPackedIntegerType_t);
-    auto intInd = qubits[i] / numBitsPerPackedInt;
-    auto bitInd = qubits[i] % numBitsPerPackedInt;
-
-    // Overwrite a bit of either the X or Z masks (or both when pauli==Y)
-    if (paulis[i] == CUPAULIPROP_PAULI_X || paulis[i] == CUPAULIPROP_PAULI_Y)
-      xPtr[intInd] = xPtr[intInd] | (1ULL << bitInd);
-    if (paulis[i] == CUPAULIPROP_PAULI_Z || paulis[i] == CUPAULIPROP_PAULI_Y)
-      zPtr[intInd] = zPtr[intInd] | (1ULL << bitInd);
-  }
-
-  return out;
-}
-
-
-// Sphinx: #6
-// ========================================================================
 // Main
 // ========================================================================
 
 // Simulation of the IBM utility experiment proceeds as follows. We set up the
 // cuPauliProp library using the default stream, then create two
 // Pauli expansions (since the API is out-of-place, as elaborated upon below).
-// One expansion is initialised to the measured observable of the IBM circuit.
+// One expansion is initialized to the measured observable of the IBM circuit.
 // We prepare workspace memory and truncation hyperparameters, then create the
 // non-Clifford X layer and the Clifford decomposition of the adjoint entangling
 // sequence. In each Trotter step, the complete Clifford sequence is applied in one
@@ -300,7 +242,7 @@ int main(int argc, char** argv) {
   std::cout << "=============================================" << std::endl << std::endl;
 
 
-  // Sphinx: #7
+  // Sphinx: #6
   // ========================================================================
   // Library setup
   // ========================================================================
@@ -315,7 +257,7 @@ int main(int argc, char** argv) {
   HANDLE_CUPP_ERROR(cupaulipropCreate(&handle));
 
 
-  // Sphinx: #8
+  // Sphinx: #7
   // ========================================================================
   // Decide memory usage
   // ========================================================================
@@ -345,8 +287,10 @@ int main(int argc, char** argv) {
 
     // Determine the ideal ratio between an expansion's Pauli and coef buffers
     int32_t numPackedInts;
-    HANDLE_CUPP_ERROR(cupaulipropGetNumPackedIntegers(NUM_CIRCUIT_QUBITS, &numPackedInts));
-    size_t pauliMemPerTerm = 2 * numPackedInts * sizeof(cupaulipropPackedIntegerType_t);
+    HANDLE_CUPP_ERROR(cupaulipropGetNumPackedIntegersPerPauliString(
+      NUM_CIRCUIT_QUBITS, &numPackedInts));
+    size_t pauliMemPerTerm =
+      numPackedInts * sizeof(cupaulipropPackedIntegerType_t);
     size_t coefMemPerTerm = sizeof(double);
     size_t totalMemPerTerm = pauliMemPerTerm + coefMemPerTerm;
 
@@ -374,7 +318,7 @@ int main(int argc, char** argv) {
   std::cout << "  workspace buffer:       " << workspaceMem << " B\n" << std::endl;
 
 
-  // Sphinx: #9
+  // Sphinx: #8
   // ========================================================================
   // Pauli expansion preparation
   // ========================================================================
@@ -395,49 +339,44 @@ int main(int argc, char** argv) {
   HANDLE_CUDA_ERROR(cudaMalloc(&d_outExpansionPauliBuffer, expansionPauliMem));
   HANDLE_CUDA_ERROR(cudaMalloc(&d_outExpansionCoefBuffer,  expansionCoefMem));
 
-  // Prepare the X and Z masks which encode the experimental observable Z_62,
-  // which has a coefficient of unity, as seen in Figure 4. b) of the IBM work.
-  std::cout << "Observable: Z_62\n" << std::endl;
-  int64_t numObservableTerms = 1;
-  double observableCoef = 1.0;
-  std::vector<cupaulipropPauliKind_t> observablePaulis = {CUPAULIPROP_PAULI_Z};
-  std::vector<uint32_t> observableQubits = {62};
-
-  // Overwrite the 'input' Pauli expansion buffers with the observable data
-  auto observablePackedInts = getPauliStringAsPackedIntegers(observablePaulis, observableQubits);
-  size_t numObservableBytes = observablePackedInts.size() * sizeof(observablePackedInts[0]);
-  HANDLE_CUDA_ERROR(cudaMemcpy(
-    d_inExpansionPauliBuffer, observablePackedInts.data(), numObservableBytes, cudaMemcpyHostToDevice));
-  HANDLE_CUDA_ERROR(cudaMemcpy(
-    d_inExpansionCoefBuffer, &observableCoef, sizeof(observableCoef), cudaMemcpyHostToDevice));
-
-  // Create two Pauli expansions, which will serve as 'input and 'output' to the API.
+  // Create two Pauli expansions, which will serve as 'input' and 'output' to the API.
   // The observable is Hermitian, and conjugation by the circuit preserves real
   // coefficients in its Pauli expansion, so a real data type is sufficient.
-  // The input contains one unique term; no sort order is requested.
 
   cupaulipropPauliExpansion_t inExpansion;
   cupaulipropPauliExpansion_t outExpansion;
 
   cupaulipropSortOrder_t sortOrder = CUPAULIPROP_SORT_ORDER_NONE;
-  int32_t hasDuplicates = 0;  // isUnique = !hasDuplicates
   cudaDataType_t dataType = CUDA_R_64F;
+  cupaulipropPauliEncoding_t pauliEncoding = CUPAULIPROP_PAULI_ENCODING_CRUMB_I_X_Y_Z;
 
-  HANDLE_CUPP_ERROR(cupaulipropCreatePauliExpansion( // init to above
-    handle, NUM_CIRCUIT_QUBITS,
+  HANDLE_CUPP_ERROR(cupaulipropCreatePauliExpansion( // init to empty
+    handle, NUM_CIRCUIT_QUBITS, pauliEncoding,
     d_inExpansionPauliBuffer, expansionPauliMem,
     d_inExpansionCoefBuffer,  expansionCoefMem,
-    dataType, numObservableTerms, sortOrder, hasDuplicates, 
+    dataType, 0, sortOrder, 0,
     &inExpansion));
   HANDLE_CUPP_ERROR(cupaulipropCreatePauliExpansion( // init to empty
-    handle, NUM_CIRCUIT_QUBITS,
+    handle, NUM_CIRCUIT_QUBITS, pauliEncoding,
     d_outExpansionPauliBuffer, expansionPauliMem,
     d_outExpansionCoefBuffer,  expansionCoefMem,
-    dataType, 0, CUPAULIPROP_SORT_ORDER_NONE, 0,
+    dataType, 0, sortOrder, 0,
     &outExpansion));
 
+  // The experimental observable is Z_62 with a coefficient of unity, as seen
+  // in Figure 4. b) of the IBM work.
+  std::cout << "Observable: Z_62\n" << std::endl;
+  const cupaulipropPauliKind_t observablePaulis[] = {CUPAULIPROP_PAULI_Z};
+  const int32_t observableQubits[] = {62};
+  const int32_t numQubitsPerObservableTerm[] = {1};
+  const double observableCoef = 1.0;
+  const int64_t numObservableTerms = 1;
+  HANDLE_CUPP_ERROR(cupaulipropPauliExpansionPopulateFromLists(
+    handle, observablePaulis, observableQubits, numQubitsPerObservableTerm,
+    &observableCoef, numObservableTerms, inExpansion, stream));
+
   
-  // Sphinx: #10
+  // Sphinx: #9
   // ========================================================================
   // Workspace preparation
   // ========================================================================
@@ -465,7 +404,7 @@ int main(int argc, char** argv) {
   // existing buffer. It is attached immediately before the corresponding Compute.
 
 
-  // Sphinx: #11
+  // Sphinx: #10
   // ========================================================================
   // Truncation parameter preparation
   // ========================================================================
@@ -512,7 +451,7 @@ int main(int argc, char** argv) {
             << numXRotationsBetweenTruncations << " X rotation gates\n" << std::endl;
 
 
-  // Sphinx: #12
+  // Sphinx: #11
   // ========================================================================
   // Back-propagation of the observable through the circuit
   // ========================================================================
@@ -534,9 +473,10 @@ int main(int argc, char** argv) {
   std::vector<int32_t> zzCliffordAdjoints(numCliffords, false);
 
   int32_t numPackedInts;
-  HANDLE_CUPP_ERROR(cupaulipropGetNumPackedIntegers(NUM_CIRCUIT_QUBITS, &numPackedInts));
+  HANDLE_CUPP_ERROR(cupaulipropGetNumPackedIntegersPerPauliString(
+    NUM_CIRCUIT_QUBITS, &numPackedInts));
   int64_t expansionTermCapacity = std::min(
-    expansionPauliMem / (2 * numPackedInts * sizeof(cupaulipropPackedIntegerType_t)),
+    expansionPauliMem / (numPackedInts * sizeof(cupaulipropPackedIntegerType_t)),
     expansionCoefMem / sizeof(double));
 
   std::cout << "Circuit: 127 qubit IBM heavy-hex Ising circuit, with..." << std::endl;
@@ -564,7 +504,7 @@ int main(int argc, char** argv) {
     cupaulipropPauliExpansionView_t inView;
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetNumTerms(
       handle, inExpansion, &numExpansionTerms));
-    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetContiguousRange(
+    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionCreateContiguousView(
       handle, inExpansion, 0, numExpansionTerms, &inView));
     maxNumTerms = std::max(maxNumTerms, numExpansionTerms);
 
@@ -621,7 +561,7 @@ int main(int argc, char** argv) {
       HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetNumTerms(
         handle, inExpansion, &numExpansionTerms));
       maxNumTerms = std::max(maxNumTerms, numExpansionTerms);
-      HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetContiguousRange(
+      HANDLE_CUPP_ERROR(cupaulipropPauliExpansionCreateContiguousView(
         handle, inExpansion, 0, numExpansionTerms, &inView));
 
       // Decide whether to truncate after this gate
@@ -635,7 +575,7 @@ int main(int argc, char** argv) {
       int64_t reqExpansionCoefMem;
       int64_t reqWorkspaceMem;
       HANDLE_CUPP_ERROR(cupaulipropPauliExpansionViewPrepareOperatorApplication(
-        handle, inView, xLayer[gateInd], sortOrder, keepDuplicates,
+        handle, inView, xLayer[gateInd], gateAdj, sortOrder, keepDuplicates,
         numPassedTruncStrats, numPassedTruncStrats > 0 ? truncStrats : nullptr,
         workspaceMem,
         &reqExpansionPauliMem, &reqExpansionCoefMem, workspace));
@@ -678,7 +618,7 @@ int main(int argc, char** argv) {
   std::swap(inExpansion, outExpansion);
 
 
-  // Sphinx: #13
+  // Sphinx: #12
   // ========================================================================
   // Evaluation of the expectation value of the observable
   // ========================================================================
@@ -694,7 +634,7 @@ int main(int argc, char** argv) {
   int64_t numOutTerms;
   HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetNumTerms(handle, outExpansion, &numOutTerms));
   maxNumTerms = std::max(maxNumTerms, numOutTerms);
-  HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetContiguousRange(
+  HANDLE_CUPP_ERROR(cupaulipropPauliExpansionCreateContiguousView(
     handle, outExpansion, 0, numOutTerms, &outView));
 
   // Check that the existing workspace memory is sufficient to compute the trace 
@@ -739,7 +679,7 @@ int main(int argc, char** argv) {
   std::cout << "Runtime:                 " << durationSecs << " seconds\n" << std::endl;
 
 
-  // Sphinx: #14
+  // Sphinx: #13
   // ========================================================================
   // Clean up
   // ========================================================================

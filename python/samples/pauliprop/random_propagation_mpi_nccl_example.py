@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -48,10 +47,11 @@ import nvmath.distributed
 
 from cuquantum.pauliprop.experimental import (
     LibraryHandle,
+    PauliEncoding,
     PauliExpansion,
     PauliExpansionOptions,
     PauliRotationGate,
-    get_num_packed_integers,
+    get_num_packed_integers_per_pauli_string,
 )
 
 
@@ -62,12 +62,16 @@ ROTATION_ANGLE = 0.2
 SEED = 20260820
 # Fraction of seeded terms restricted to {I, Z} so <0|P|0> has support.
 ZI_ONLY_FRACTION = 4
+# Packed Pauli encoding of the seeded terms and of every expansion. Either
+# PauliEncoding.CRUMB_I_X_Y_Z or PauliEncoding.PLANE_I_X_Z_Y works for this example.
+PAULI_ENCODING = PauliEncoding.CRUMB_I_X_Y_Z
 
 
-def random_terms(rank, num_terms):
-    """Generate this process's random Pauli terms as packed XZ bits + coefficients."""
+def random_terms(pauli_encoding, rank, num_terms):
+    """Generate this process's random packed Pauli terms and coefficients."""
     rng = cp.random.default_rng(SEED + 7919 * rank)
-    ints_per_mask = get_num_packed_integers(NUM_QUBITS)
+    storage_words = get_num_packed_integers_per_pauli_string(NUM_QUBITS)
+    num_zi_only = num_terms // ZI_ONLY_FRACTION
 
     def random_words(count):
         # cupy's integer-generator kernels take 32-bit signed bounds, so
@@ -77,22 +81,45 @@ def random_terms(rank, num_terms):
             words |= rng.integers(0, 1 << 16, size=count, dtype=cp.uint64) << cp.uint64(shift)
         return words
 
-    xz_bits = cp.empty((num_terms, 2 * ints_per_mask), dtype=cp.uint64)
-    for column in range(2 * ints_per_mask):
-        xz_bits[:, column] = random_words(num_terms)
+    packed_paulis = cp.zeros((num_terms, storage_words), dtype=cp.uint64)
+    if pauli_encoding == PauliEncoding.CRUMB_I_X_Y_Z:
+        # The leading ceil(NUM_QUBITS / 32) words are data words of two-bit
+        # crumbs; when their count is odd, the final padding word stays zero.
+        data_words = (NUM_QUBITS + 31) // 32
+        for column in range(data_words):
+            packed_paulis[:, column] = random_words(num_terms)
 
-    # Packed Pauli strings must not carry bits beyond the qubit count; zero
-    # the tail bits of the last packed word of the X and Z masks.
-    tail_qubits = NUM_QUBITS - 64 * (ints_per_mask - 1)
-    tail_mask = cp.uint64((1 << tail_qubits) - 1) if tail_qubits < 64 else cp.uint64(2**64 - 1)
-    xz_bits[:, ints_per_mask - 1] &= tail_mask
-    xz_bits[:, 2 * ints_per_mask - 1] &= tail_mask
+        # Clear unused high crumbs in the final data word.
+        tail_crumbs = NUM_QUBITS % 32
+        if tail_crumbs:
+            tail_mask = cp.uint64((1 << (2 * tail_crumbs)) - 1)
+            packed_paulis[:, data_words - 1] &= tail_mask
 
-    # Clearing the X masks makes the leading slice of terms {I, Z}-only.
-    xz_bits[: num_terms // ZI_ONLY_FRACTION, :ints_per_mask] = 0
+        # Map each random crumb in the leading slice to I=00 or Z=11.
+        zi_only = packed_paulis[:num_zi_only, :data_words]
+        zi_only &= cp.uint64(0x5555555555555555)
+        zi_only |= zi_only << cp.uint64(1)
+    elif pauli_encoding == PauliEncoding.PLANE_I_X_Z_Y:
+        # Every word is a data word: the first half is the X-bit plane and the
+        # second half the Z-bit plane, one bit per qubit in each plane.
+        for column in range(storage_words):
+            packed_paulis[:, column] = random_words(num_terms)
+
+        # Clear the padding bits beyond the last qubit in each plane's final word.
+        plane_words = storage_words // 2
+        tail_bits = NUM_QUBITS % 64
+        if tail_bits:
+            tail_mask = cp.uint64((1 << tail_bits) - 1)
+            packed_paulis[:, plane_words - 1] &= tail_mask
+            packed_paulis[:, storage_words - 1] &= tail_mask
+
+        # Clear the X-bit plane in the leading slice, leaving only I or Z on each qubit.
+        packed_paulis[:num_zi_only, :plane_words] = 0
+    else:
+        raise ValueError(f"Unsupported Pauli encoding: {pauli_encoding!r}")
 
     coefs = rng.standard_normal(num_terms) / np.sqrt(num_terms)
-    return xz_bits, coefs.astype(cp.float64)
+    return packed_paulis, coefs.astype(cp.float64)
 
 
 def propagate(handle, mpi_comm, provider_label):
@@ -118,9 +145,9 @@ def propagate(handle, mpi_comm, provider_label):
     options = PauliExpansionOptions(memory_limit="80%", blocking=True)
     rehearsal = PauliExpansion.empty(
         handle, NUM_QUBITS, TERMS_PER_PROCESS, dtype="float64",
-        has_duplicates=False, options=options,
+        has_duplicates=False, pauli_encoding=PAULI_ENCODING, options=options,
     )
-    info = rehearsal.apply_gate(gates[0], keep_duplicates=False)
+    info = rehearsal.apply_operator(gates[0], keep_duplicates=False)
     capacity = info.num_terms_required
     if rank == 0:
         print(f"Distributed random Pauli propagation on {size} process(es)")
@@ -130,28 +157,28 @@ def propagate(handle, mpi_comm, provider_label):
         print(f"  rehearsed output capacity per process: {capacity:,}")
         print()
 
-    ints_per_mask = get_num_packed_integers(NUM_QUBITS)
+    storage_words = get_num_packed_integers_per_pauli_string(NUM_QUBITS)
 
     # Deduplicate the seeded terms across all processes. Twice the local term
     # count covers the distributed output-capacity requirement for roughly
     # balanced inputs; an insufficient output would be reported cleanly.
-    xz_bits, coefs = random_terms(rank, TERMS_PER_PROCESS)
+    packed_paulis, coefs = random_terms(PAULI_ENCODING, rank, TERMS_PER_PROCESS)
     seeded = PauliExpansion(
-        handle, NUM_QUBITS, TERMS_PER_PROCESS, xz_bits, coefs,
-        has_duplicates=True, options=options,
+        handle, NUM_QUBITS, TERMS_PER_PROCESS, packed_paulis, coefs,
+        has_duplicates=True, pauli_encoding=PAULI_ENCODING, options=options,
     )
     dedup_buffer = PauliExpansion(
         handle, NUM_QUBITS, 0,
-        cp.empty((2 * TERMS_PER_PROCESS, 2 * ints_per_mask), dtype=cp.uint64),
+        cp.empty((2 * TERMS_PER_PROCESS, storage_words), dtype=cp.uint64),
         cp.empty(2 * TERMS_PER_PROCESS, dtype=cp.float64),
-        options=options,
+        pauli_encoding=PAULI_ENCODING, options=options,
     )
     current = seeded.view().deduplicate(expansion_out=dedup_buffer)
-    del seeded, xz_bits, coefs
+    del seeded, packed_paulis, coefs
 
     buffers = [
         rehearsal.from_empty(
-            cp.empty((capacity, 2 * ints_per_mask), dtype=cp.uint64),
+            cp.empty((capacity, storage_words), dtype=cp.uint64),
             cp.empty(capacity, dtype=cp.float64),
             options=options,
         )
@@ -169,7 +196,7 @@ def propagate(handle, mpi_comm, provider_label):
         cp.cuda.get_current_stream().synchronize()
         mpi_comm.Barrier()
         start_event.record()
-        view.apply_gate(gate, expansion_out=output, keep_duplicates=False)
+        view.apply_operator(gate, expansion_out=output, keep_duplicates=False)
         end_event.record()
         end_event.synchronize()
         seconds = cp.cuda.get_elapsed_time(start_event, end_event) / 1e3

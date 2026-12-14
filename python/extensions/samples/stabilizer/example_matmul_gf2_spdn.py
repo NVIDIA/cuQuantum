@@ -1,5 +1,4 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """GF(2) sparse-dense matmul ``C = A @ B`` via cuquantum.stabilizer.jax.

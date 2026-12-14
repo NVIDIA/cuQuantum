@@ -1,5 +1,4 @@
-# Copyright (c) 2024, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -30,8 +29,8 @@ n1 = Network("ij,jk", a, b)
 n1.contract_path()
 r = n1.contract(release_workspace=True)
 
-# Reset network n1 operands to None, and set a and b to None to make memory available for the network n2.
-n1.reset_operands(None)
+# Release network n1 operands, and set a and b to None to make memory available for the network n2.
+n1.release_operands()
 a = b = None
 
 # Create, prepare, and execute the first iteration on network n2.
@@ -41,8 +40,8 @@ n2 = Network("ij,jk", c, d)
 n2.contract_path()
 r = n2.contract(release_workspace=True)
 
-# Reset network n2 operands to None, and set c and d to None to make memory available for next contraction of network n1.
-n2.reset_operands(None)
+# Release network n2 operands, and set c and d to None to make memory available for next contraction of network n1.
+n2.release_operands()
 c = d = None
 
 num_iter = 3
@@ -60,8 +59,8 @@ with n1, n2:
         #   memory for the second one.
         r = n1.contract(release_workspace=True)
 
-        # Reset network n1 operands to None, and set a and b to None to make memory available for the operands for and contracting network n2.
-        n1.reset_operands(None)
+        # Release network n1 operands, and set a and b to None to make memory available for the operands for and contracting network n2.
+        n1.release_operands()
         a = b = None
 
         # Create and set new operands for n2.
@@ -73,6 +72,6 @@ with n1, n2:
         #   memory for the next iteration of the first contraction.
         r = n2.contract(release_workspace=True)
 
-        # Reset network n2 operands to None, and set c and d to None to make memory available for next contraction and operands of network n1.
-        n2.reset_operands(None)
+        # Release network n2 operands, and set c and d to None to make memory available for next contraction and operands of network n1.
+        n2.release_operands()
         c = d = None

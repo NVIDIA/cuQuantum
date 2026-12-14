@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -52,6 +51,8 @@ else:
 # Broadcast the operand data. Throughout this sample we take advantage of the upper-case mpi4py APIs
 # that support communicating CPU & GPU buffers (without staging) to reduce serialization overhead for
 # array-like objects. This capability requires mpi4py v3.10+.
+# MPI is not ordered on CUDA streams: wait for the operands to be generated before sending them.
+cp.cuda.get_current_stream().synchronize()
 for operand in operands:
    comm.Bcast(operand, root)
 
@@ -62,9 +63,9 @@ cutn.distributed_reset_configuration(
 )
 
 # Compute the contraction (with distributed path finding & contraction execution)
-result = contract(expr, *operands, options={'device_id' : device_id, 'handle': handle})
+result = contract(expr, *operands, options={'handle': handle, 'blocking': 'auto'}, execution={'device_id': device_id})
 
-# Check correctness.
+# Check correctness. The result is ordered on the current stream, so CuPy can use it without synchronization.
 if rank == root:
    result_cp = cp.einsum(expr, *operands, optimize=True)
    print("Does the cuQuantum parallel contraction result match the cupy.einsum result?", cp.allclose(result, result_cp))

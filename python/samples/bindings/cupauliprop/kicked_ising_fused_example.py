@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -17,9 +16,9 @@ The kicked Ising circuit alternates a non-Clifford Rx(pi/4) layer with three
 Rzz(-pi/2) entangling layers. An ``Rzz(-pi/2) = exp(i*pi/4*ZZ)`` rotation is a
 Clifford, so each entangling layer is rewritten in terms of Clifford gates and the
 entire (3-colour) entangling block of every Trotter step is applied in a *single*
-fused call. Because a fused application may fail on the fly (e.g. when the operator
-count exceeds a device shared-memory limit), the bindings raise ``cuPauliPropError``
-with an ``INSUFFICIENT_*`` status; on such a failure the batch is halved and retried --
+fused call. Because a fused application may fail on the fly (e.g. when the workspace or
+the output expansion proves too small), the bindings raise ``cuPauliPropError`` with an
+``INSUFFICIENT_*`` status; on such a failure the batch is halved and retried --
 mirroring the realistic usage of applying the operators in smaller fused batches.
 
 As in the simple bindings example, the Z_62 observable is back-propagated through the
@@ -45,6 +44,9 @@ NUM_CIRCUIT_QUBITS = 127
 NUM_ROTATIONS_PER_LAYER = 48
 PI = np.pi
 ZZ_ROTATION_ANGLE = -PI / 2.0
+
+# CRUMB_I_X_Y_Z encoding used to pack the observable and to create every expansion.
+PAULI_ENCODING = cupp.PauliEncoding.CRUMB_I_X_Y_Z
 
 ZZ_QUBITS_RED = np.array([
     [  2,   1],  [ 33,  39], [ 59,  60], [ 66,  67], [ 72,  81], [118, 119],
@@ -83,8 +85,9 @@ ZZ_QUBITS_GREEN = np.array([
 _DEVICE = cupp.Memspace.DEVICE
 _SCRATCH = cupp.WorkspaceKind.WORKSPACE_SCRATCH
 
-# Fused on-the-fly failures that are recoverable by shrinking the fused batch. Any other
-# cuPauliPropError indicates a genuine error and is re-raised rather than retried.
+# Fused failures that are recoverable by shrinking the fused batch. INSUFFICIENT_DEVICE_PROPERTY
+# means the user's device cannot support the given sequence of operators. Any other
+# cuPauliPropError is re-raised.
 _FUSED_FALLBACK_STATUSES = frozenset({
     int(cupp.Status.INSUFFICIENT_WORKSPACE),
     int(cupp.Status.INSUFFICIENT_OUT_EXPANSION),
@@ -92,19 +95,16 @@ _FUSED_FALLBACK_STATUSES = frozenset({
 })
 
 
-def get_pauli_string_as_packed_integers(paulis, qubits):
-    """Convert a Pauli string to packed integer (X|Z mask) representation."""
-    num_packed_ints = cupp.get_num_packed_integers(NUM_CIRCUIT_QUBITS)
-    out = np.zeros(num_packed_ints * 2, dtype=np.uint64)
-    x_ptr = out[:num_packed_ints]
-    z_ptr = out[num_packed_ints:]
+def get_pauli_string_as_crumb_packed_integers(paulis, qubits):
+    """Convert a Pauli string to crumb-packed integers."""
+    num_packed_ints = cupp.get_num_packed_integers_per_pauli_string(NUM_CIRCUIT_QUBITS)
+    out = np.zeros(num_packed_ints, dtype=np.uint64)
+    # Qubit q stores its Pauli kind (I=0, X=1, Y=2, Z=3) in the two adjacent
+    # bits 2*(q%32) and 2*(q%32)+1 of packed integer q/32.
     for pauli, qubit in zip(paulis, qubits):
-        int_ind = qubit // 64
-        bit_ind = qubit % 64
-        if pauli in (cupp.PauliKind.PAULI_X, cupp.PauliKind.PAULI_Y):
-            x_ptr[int_ind] |= np.uint64(1 << bit_ind)
-        if pauli in (cupp.PauliKind.PAULI_Z, cupp.PauliKind.PAULI_Y):
-            z_ptr[int_ind] |= np.uint64(1 << bit_ind)
+        int_ind = qubit // 32
+        bit_ind = 2 * (qubit % 32)
+        out[int_ind] |= np.uint64(int(pauli)) << np.uint64(bit_ind)
     return out
 
 
@@ -144,22 +144,22 @@ def get_zz_layer_adjoint_clifford_operators(handle, *topologies):
     return ops
 
 
-def apply_single_gate(handle, in_exp, out_exp, gate, adjoint, trunc_strats,
-                      d_workspace_buffer, workspace_mem, workspace):
+def apply_single_operator(handle, in_exp, out_exp, operator, adjoint, trunc_strats,
+                          d_workspace_buffer, workspace_mem, workspace):
     """Apply one operator in-order (single-operator API), returning (result, spare)."""
     n_terms = cupp.pauli_expansion_get_num_terms(handle, in_exp)
-    view_in = cupp.pauli_expansion_get_contiguous_range(handle, in_exp, 0, n_terms)
+    view_in = cupp.pauli_expansion_create_contiguous_view(handle, in_exp, 0, n_terms)
     num_trunc = len(trunc_strats) if trunc_strats else 0
     try:
         cupp.pauli_expansion_view_prepare_operator_application(
-            handle, view_in, gate, 0, 0,
+            handle, view_in, operator, adjoint, 0, 0,
             num_trunc, trunc_strats if num_trunc > 0 else None,
             workspace_mem, workspace)
         # Prepare detaches the buffer from the workspace; re-attach it before compute.
         cupp.workspace_set_memory(handle, workspace, _DEVICE, _SCRATCH,
                                   d_workspace_buffer.ptr, workspace_mem)
         cupp.pauli_expansion_view_compute_operator_application(
-            handle, view_in, out_exp, gate, adjoint, 0, 0,
+            handle, view_in, out_exp, operator, adjoint, 0, 0,
             num_trunc, trunc_strats if num_trunc > 0 else None, workspace, 0)
     finally:
         cupp.destroy_pauli_expansion_view(view_in)
@@ -172,18 +172,17 @@ def apply_clifford_block(handle, in_exp, out_exp, operators, trunc_strats,
     """Apply a Clifford operator block via one fused call, halving the batch on failure.
 
     The whole block is attempted in a single fused application using the failsafe (maximum)
-    workspace/capacity tier. A fused application may fail on the fly (e.g. the operator count
-    exceeds a device shared-memory limit, or the chosen workspace/output capacity proves
-    insufficient), which the bindings surface by raising ``cuPauliPropError`` with one of the
-    ``INSUFFICIENT_*`` status codes; in that case the batch is halved and each half retried in
-    order. Truncation is applied only after the very last operator of the whole block. Returns
-    ``(result_exp, spare_exp)``.
+    workspace/capacity tier. A fused application may fail on the fly (e.g. the chosen
+    workspace/output capacity proves insufficient), which the bindings surface by raising
+    ``cuPauliPropError`` with one of the ``INSUFFICIENT_*`` status codes; in that case the
+    batch is halved and each half retried in order. Truncation is applied only after the very
+    last operator of the whole block. Returns ``(result_exp, spare_exp)``.
     """
     n_ops = len(operators)
     adjoints = [0] * n_ops  # adjoint already baked into the decomposition
     num_trunc = len(trunc_strats) if trunc_strats else 0
     n_terms = cupp.pauli_expansion_get_num_terms(handle, in_exp)
-    view_in = cupp.pauli_expansion_get_contiguous_range(handle, in_exp, 0, n_terms)
+    view_in = cupp.pauli_expansion_create_contiguous_view(handle, in_exp, 0, n_terms)
 
     try:
         # Size the failsafe scenario via the (distinct) min/average/max workspace descriptors.
@@ -204,7 +203,7 @@ def apply_clifford_block(handle, in_exp, out_exp, operators, trunc_strats,
             num_trunc, trunc_strats if num_trunc > 0 else None, workspace, 0)
         return out_exp, in_exp
     except cupp.cuPauliPropError as exc:
-        # Only on-the-fly fused failures are recoverable by shrinking the batch. A single
+        # Only these fused failures are recoverable by shrinking the batch. A single
         # operator that still fails, or any other status, is a genuine error -- re-raise it.
         if exc.status not in _FUSED_FALLBACK_STATUSES or n_ops == 1:
             raise
@@ -241,9 +240,9 @@ def main():
     expansion_coef_mem = FIXED_EXPANSION_COEF_MEM
     workspace_mem = FIXED_WORKSPACE_MEM
 
-    num_packed_ints = cupp.get_num_packed_integers(NUM_CIRCUIT_QUBITS)
-    term_xz_bytes = 2 * num_packed_ints * np.dtype(np.uint64).itemsize
-    out_term_capacity = min(expansion_pauli_mem // term_xz_bytes,
+    num_packed_ints = cupp.get_num_packed_integers_per_pauli_string(NUM_CIRCUIT_QUBITS)
+    term_pauli_bytes = num_packed_ints * np.dtype(np.uint64).itemsize
+    out_term_capacity = min(expansion_pauli_mem // term_pauli_bytes,
                             expansion_coef_mem // np.dtype(np.float64).itemsize)
 
     d_in_pauli = cp.cuda.alloc(expansion_pauli_mem)
@@ -253,23 +252,24 @@ def main():
 
     # Observable Z_62 (coefficient 1.0), created on host then copied to device.
     print("Observable: Z_62")
-    h_obs_pauli = np.zeros((1, num_packed_ints * 2), dtype=np.uint64, order="C")
+    h_obs_pauli = np.zeros((1, num_packed_ints), dtype=np.uint64, order="C")
     h_obs_coef = np.array([[1.0]], dtype=np.float64, order="C")
-    h_obs_pauli[0, :] = get_pauli_string_as_packed_integers([cupp.PauliKind.PAULI_Z], [62])
+    h_obs_pauli[0, :] = get_pauli_string_as_crumb_packed_integers(
+        [cupp.PauliKind.PAULI_Z], [62])
 
     h_expansion = cupp.create_pauli_expansion(
-        handle, NUM_CIRCUIT_QUBITS,
+        handle, NUM_CIRCUIT_QUBITS, PAULI_ENCODING,
         h_obs_pauli.ctypes.data, h_obs_pauli.nbytes,
         h_obs_coef.ctypes.data, h_obs_coef.nbytes,
         NAME_TO_DATA_TYPE['float64'], 1, 1, 1)
-    h_obs_view = cupp.pauli_expansion_get_contiguous_range(handle, h_expansion, 0, 1)
+    h_obs_view = cupp.pauli_expansion_create_contiguous_view(handle, h_expansion, 0, 1)
 
     in_expansion = cupp.create_pauli_expansion(
-        handle, NUM_CIRCUIT_QUBITS,
+        handle, NUM_CIRCUIT_QUBITS, PAULI_ENCODING,
         d_in_pauli.ptr, expansion_pauli_mem, d_in_coef.ptr, expansion_coef_mem,
         NAME_TO_DATA_TYPE['float64'], 0, 0, 0)
     out_expansion = cupp.create_pauli_expansion(
-        handle, NUM_CIRCUIT_QUBITS,
+        handle, NUM_CIRCUIT_QUBITS, PAULI_ENCODING,
         d_out_pauli.ptr, expansion_pauli_mem, d_out_coef.ptr, expansion_coef_mem,
         NAME_TO_DATA_TYPE['float64'], 0, 0, 0)
 
@@ -328,7 +328,7 @@ def main():
         # Non-Clifford Rx layer, applied one gate at a time with adjoint=True.
         for i, gate in enumerate(x_layer):
             active = truncation_strategies if (i % x_gate_truncation_cadence == 0) else None
-            in_expansion, out_expansion = apply_single_gate(
+            in_expansion, out_expansion = apply_single_operator(
                 handle, in_expansion, out_expansion, gate, True, active,
                 d_workspace_buffer, workspace_mem, workspace)
 
@@ -336,7 +336,7 @@ def main():
 
     # Expectation value <Z_62> = Tr(in_expansion * |0><0|).
     num_out_terms = cupp.pauli_expansion_get_num_terms(handle, in_expansion)
-    out_view = cupp.pauli_expansion_get_contiguous_range(handle, in_expansion, 0, num_out_terms)
+    out_view = cupp.pauli_expansion_create_contiguous_view(handle, in_expansion, 0, num_out_terms)
     cupp.pauli_expansion_view_prepare_trace_with_zero_state(
         handle, out_view, workspace_mem, workspace)
     cupp.workspace_set_memory(handle, workspace, _DEVICE, _SCRATCH,

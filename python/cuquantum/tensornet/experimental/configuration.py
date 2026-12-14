@@ -1,5 +1,4 @@
-# Copyright (c) 2023-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -19,12 +18,13 @@ from nvmath.internal import utils
 
 from ._internal.network_state_utils import MPO_OPTION_MAP, MPS_STATE_ATTRIBUTE_MAP, GAUGE_OPTION_MAP
 from .. import configuration
+from .._internal.deprecation import _WarnsFutureFrozen
 from ..tensor import QRMethod, SVDMethod, SVDInfo
 from .._internal.decomposition_utils import SVD_ALGORITHM_MAP, NORMALIZATION_MAP
 
 
 @dataclasses.dataclass
-class ContractDecomposeAlgorithm:
+class ContractDecomposeAlgorithm(_WarnsFutureFrozen):
 
     """A data class for specifying the algorithm to use for the contract and decompose operations. 
     Three choices are supported, as listed below:
@@ -57,14 +57,14 @@ class ContractDecomposeAlgorithm:
             raise ValueError("Must specify at least one of the qr_method or svd_method")
         
         if self.qr_method is not False:
-            self.qr_method = utils.check_or_create_options(QRMethod, self.qr_method, "QR Method")
-        
+            object.__setattr__(self, 'qr_method', utils.check_or_create_options(QRMethod, self.qr_method, "QR Method"))
+
         if self.svd_method is not False:
-            self.svd_method = utils.check_or_create_options(SVDMethod, self.svd_method, "SVD Method")
+            object.__setattr__(self, 'svd_method', utils.check_or_create_options(SVDMethod, self.svd_method, "SVD Method"))
 
 
 @dataclasses.dataclass
-class ContractDecomposeInfo:
+class ContractDecomposeInfo(_WarnsFutureFrozen):
 
     """A data class for capturing contract-decompose information.
 
@@ -103,7 +103,7 @@ class ContractDecomposeInfo:
 
 
 @dataclasses.dataclass
-class TNConfig:
+class TNConfig(_WarnsFutureFrozen):
 
     """A data class for contraction based tensor network simulation configuration that can be provided to the :class:`NetworkState` object.
 
@@ -132,7 +132,7 @@ class TNConfig:
 
 
 @dataclasses.dataclass
-class MPSConfig:
+class MPSConfig(_WarnsFutureFrozen):
     """A data class for MPS based tensor network simulation configuration that can be provided to the :class:`NetworkState` object.
 
     Attributes:

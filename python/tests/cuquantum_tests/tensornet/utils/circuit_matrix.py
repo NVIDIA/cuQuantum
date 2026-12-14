@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 __all__ = ['CircuitMatrix', 'CircuitMatrixABC', 'QiskitCircuitMatrix', 'CirqCircuitMatrix', 'get_qiskit_unitary_gate']

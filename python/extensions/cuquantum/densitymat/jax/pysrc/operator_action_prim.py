@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -341,8 +340,23 @@ class OperatorActionBackwardDiffPrimitive(BasePrimitive):
             for i in range(num_state_components)
         ]
 
+        # NOTE: other_out_shape_dtypes leads with the fully fused batch_size from the forward pass. Under a jit or
+        # eval_shape inside vmap, this primitive is bound before the batching rule, with part or all of the batch
+        # hidden; the gradients then take the shape visible at that level, as the state adjoint does above.
+        physical_state_ndim = (2 if purity.value == 1 else 1) * op_ndim
+        state_in_aval = in_buf_avals[0]
+        visible_batch_size = state_in_aval.shape[0] if state_in_aval.ndim > physical_state_ndim else None
+
+        def _grad_shape(shape):
+            if visible_batch_size == batch_size:               # full batch visible: the declared shape
+                return shape
+            elif visible_batch_size is None:                   # no batch visible: drop the batch dim
+                return shape[1:]
+            else:                                              # part of the batch visible: that part only
+                return (visible_batch_size, *shape[1:])        # NOTE: this branch is not tested
+
         other_out_buf_avals = [
-            jax.core.ShapedArray(other_out_shape_dtypes[i].shape, other_out_shape_dtypes[i].dtype)
+            jax.core.ShapedArray(_grad_shape(other_out_shape_dtypes[i].shape), other_out_shape_dtypes[i].dtype)
             for i in range(len(other_out_shape_dtypes))
         ]
 

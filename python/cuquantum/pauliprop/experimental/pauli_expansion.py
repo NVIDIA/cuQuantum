@@ -1,8 +1,14 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
+# TODO / BEWARE: argument validation in this module is rank-local. In multi-process execution, a check that fails on
+# one rank only raises there, while the other ranks enter the next collective C call and wait. For example,
+# PauliExpansionView.apply_operator checks a caller-provided expansion_out against the rehearsed capacity between the
+# collective prepare and compute calls. Such checks should agree across ranks, or be left to the C API once its
+# validation is collective.
+
 from typing import Sequence, Literal, Optional
+from collections.abc import Iterable, Mapping
 import math
 from dataclasses import dataclass
 import numpy as np
@@ -15,22 +21,23 @@ import nvmath.internal.utils as nvmath_utils
 from nvmath.internal.mem_limit import check_memory_str
 
 import cuquantum.bindings.cupauliprop as cupp
-from cuquantum.bindings.cupauliprop import SortOrder
+from cuquantum.bindings.cupauliprop import PauliEncoding, SortOrder
 from ._internal import typemaps
 from ._internal.utils import (
-    is_all_zeros, is_c_contiguous, create_truncation_strategies, convert_truncation_strategies,
-    register_finalizer, SortOrderLiteral, sort_order_to_cupp, sort_order_from_cupp
+    is_c_contiguous, create_truncation_strategies, convert_truncation_strategies,
+    register_finalizer, SortOrderLiteral, sort_order_to_cupp, sort_order_from_cupp,
+    PauliEncodingLiteral, pauli_encoding_to_cupp
 )
 from ._internal.work import Workspace
 from .handles import LibraryHandle
-from .operators import QuantumOperator
+from .operators import QuantumOperator, _normalize_qubit_indices
 from .truncation import Truncation
 
 __all__ = [
     "PauliExpansion", "PauliExpansionView", "PauliExpansionOptions",
-    "RehearsalInfo", "GateApplicationRehearsalInfo",
+    "RehearsalInfo", "OperatorApplicationRehearsalInfo",
     "TraceBackwardRehearsalInfo", "ProductTraceBackwardRehearsalInfo",
-    "SortOrder",
+    "PauliEncoding", "SortOrder",
 ]
 
 
@@ -41,6 +48,16 @@ class PauliExpansionOptions:
 
     In multi-process execution, ``memory_limit`` and allocations made by
     ``allocator`` apply independently to the calling process.
+
+    Args:
+        allocator: The memory manager for workspace allocations. If ``None``, one is
+            created for the array package of the expansion's buffers (CUDA for NumPy buffers).
+        memory_limit: The maximum workspace size: a number of bytes, a string such as
+            ``"2 GiB"``, or a share of the device memory such as ``"80%"`` (the default).
+        blocking: Whether operations wait for their GPU work to finish before returning.
+            ``True`` blocks, and ``False`` returns once the work is enqueued. ``None`` (the
+            default) means not set: a :class:`PauliExpansion` is then non-blocking, and a
+            :class:`PauliExpansionView` uses its expansion's mode.
     """
     allocator: nvmath_memory.BaseCUDAMemoryManagerAsync | None = None
     memory_limit: int | str = "80%"
@@ -51,12 +68,13 @@ class PauliExpansionOptions:
         # check_memory_str skips int/float values, so a negative numeric memory_limit
         # would otherwise pass validation here and only fail deep inside Workspace
         # construction -- after C descriptors have already been created. Reject it up front.
-        if isinstance(self.memory_limit, (int, float)) and not isinstance(self.memory_limit, bool) and self.memory_limit < 0:
+        if (isinstance(self.memory_limit, (int, float)) and not isinstance(self.memory_limit, bool)
+                and self.memory_limit < 0):
             raise ValueError("memory_limit must be non-negative.")
         if self.allocator is not None and not isinstance(self.allocator, nvmath_memory.BaseCUDAMemoryManagerAsync):
             raise TypeError("allocator must fulfill the BaseCUDAMemoryManagerAsync protocol.")
         # ``None`` means "not set": expansions default to non-blocking, and a view
-        # inherits its base.
+        # inherits its base (see the class docstring).
         if self.blocking is not None and not isinstance(self.blocking, bool):
             raise TypeError("blocking must be a boolean value.")
 
@@ -191,9 +209,9 @@ class ProductTraceBackwardRehearsalInfo(RehearsalInfo):
         return super().__or__(other)
 
 @dataclass
-class GateApplicationRehearsalInfo(RehearsalInfo):
+class OperatorApplicationRehearsalInfo(RehearsalInfo):
     """
-    Information about the required resources for a gate application rehearsal.
+    Information about the required resources for an operator application rehearsal.
 
     In multi-process execution, ``num_terms_required`` and the workspace
     requirements apply to the calling process. For operations that redistribute
@@ -204,31 +222,31 @@ class GateApplicationRehearsalInfo(RehearsalInfo):
     
     def __str__(self) -> str:
         return (
-            f"GateApplicationRehearsalInfo(\n"
+            f"OperatorApplicationRehearsalInfo(\n"
             f"  num_terms_required:                {self.num_terms_required:,}\n"
             f"  device_scratch_workspace_required: {self._format_bytes(self.device_scratch_workspace_required)}\n"
             f"  host_scratch_workspace_required:   {self._format_bytes(self.host_scratch_workspace_required)}\n"
             f")"
         )
     
-    def __or__(self, other: "RehearsalInfo") -> "GateApplicationRehearsalInfo | RehearsalInfo":
+    def __or__(self, other: "RehearsalInfo") -> "OperatorApplicationRehearsalInfo | RehearsalInfo":
         """Combine two RehearsalInfo instances.
 
-        Same-type merges preserve :class:`GateApplicationRehearsalInfo`.
+        Same-type merges preserve :class:`OperatorApplicationRehearsalInfo`.
         Merging with the exact base :class:`RehearsalInfo` also preserves
         the subclass (the base has no extra fields to lose).  Mixed
         subclass merges decay to the base :class:`RehearsalInfo`.
         """
         if not isinstance(other, RehearsalInfo):
             raise TypeError("other must be a RehearsalInfo or subclass thereof")
-        if isinstance(other, GateApplicationRehearsalInfo):
-            return GateApplicationRehearsalInfo(
+        if isinstance(other, OperatorApplicationRehearsalInfo):
+            return OperatorApplicationRehearsalInfo(
                 num_terms_required=max(self.num_terms_required, other.num_terms_required),
                 device_scratch_workspace_required=max(self.device_scratch_workspace_required, other.device_scratch_workspace_required),
                 host_scratch_workspace_required=max(self.host_scratch_workspace_required, other.host_scratch_workspace_required),
             )
         if type(other) is RehearsalInfo:
-            return GateApplicationRehearsalInfo(
+            return OperatorApplicationRehearsalInfo(
                 num_terms_required=self.num_terms_required,
                 device_scratch_workspace_required=max(self.device_scratch_workspace_required, other.device_scratch_workspace_required),
                 host_scratch_workspace_required=max(self.host_scratch_workspace_required, other.host_scratch_workspace_required),
@@ -251,51 +269,79 @@ class PauliExpansion:
         num_qubits: The number of qubits.
         num_terms: The number of valid local terms. In multi-process execution,
             this is the calling process's share of the full expansion.
-        xz_bits: The process-local XZ bits buffer: a ``uint64`` buffer holding
-            ``2 * get_num_packed_integers(num_qubits)`` packed integers per term, term after
-            term, such as an array of shape ``(capacity, 2 * get_num_packed_integers(num_qubits))``.
-            It must be contiguous in row-major (C) order.
+        paulis: The process-local packed Pauli buffer, contiguous in row-major (C)
+            order. Each term occupies :func:`get_num_packed_integers_per_pauli_string`
+            ``uint64`` packed integers, interpreted according to ``pauli_encoding``. For the
+            ``CRUMB_I_X_Y_Z`` encoding, the leading ``ceil(num_qubits / 32)`` packed
+            integers are data integers; when that count is odd, the final
+            packed integer is an all-zero padding integer, and unused high
+            crumbs of the last data integer must be zero. For the ``PLANE_I_X_Z_Y``
+            encoding, the first half of the packed integers is the X-bit plane
+            and the second half is the Z-bit plane; bits beyond the last qubit
+            in the final packed integer of each plane must be zero.
         coeffs: The process-local coefficients buffer, holding one coefficient per
             term. It must be contiguous in row-major (C) order.
         sort_order: The local sort order of the expansion (``None``,
-            ``"internal"``, or ``"little_endian_bitwise"``). In multi-process
+            ``"internal"``, or ``"little_endian_ascending"``). In multi-process
             execution, every process must pass the same value; local sorting
             does not establish a global sort order.
         has_duplicates: Whether duplicate Pauli strings may exist globally.
             In multi-process execution, ``False`` guarantees uniqueness both
             within and across processes, and every process must pass the same
             value.
+        pauli_encoding: Packed Pauli encoding, either a :class:`PauliEncoding`
+            value or one of ``"crumb_i_x_y_z"`` and ``"plane_i_x_z_y"``. There is no
+            default: :attr:`PauliEncoding.CRUMB_I_X_Y_Z` is recommended for new code,
+            while :attr:`PauliEncoding.PLANE_I_X_Z_Y` matches the layout used by
+            earlier releases. Expansions combined in one operation must use the
+            same encoding. In multi-process execution, every process must
+            specify the same value.
         options: Either a :class:`PauliExpansionOptions` object or a ``dict`` with
             matching keywords (``allocator``, ``memory_limit``, ``blocking``).
     """
-    def __init__(self, library_handle: LibraryHandle, num_qubits: int, num_terms: int, xz_bits, coeffs, sort_order: SortOrder | SortOrderLiteral = None, has_duplicates: bool = True, *, options: PauliExpansionOptions | dict | None = None) -> None:
+    def __init__(
+        self,
+        library_handle: LibraryHandle,
+        num_qubits: int,
+        num_terms: int,
+        paulis,
+        coeffs,
+        sort_order: SortOrder | SortOrderLiteral = None,
+        has_duplicates: bool = True,
+        *,
+        pauli_encoding: PauliEncoding | PauliEncodingLiteral,
+        options: PauliExpansionOptions | dict | None = None,
+    ) -> None:
         self._ptr : int | None = None
-        self._xz_bits = xz_bits if isinstance(xz_bits, TensorHolder) else wrap_operand(xz_bits)
+        self._pauli_encoding = pauli_encoding_to_cupp(pauli_encoding)
+        self._packed_paulis = paulis if isinstance(paulis, TensorHolder) else wrap_operand(paulis)
         self._coefs = coeffs if isinstance(coeffs, TensorHolder) else wrap_operand(coeffs)
         
         # C reads each buffer in memory order, so a column-major one would have its terms scrambled.
-        if not is_c_contiguous(self._xz_bits.shape, self._xz_bits.strides):
-            raise ValueError("xz_bits buffer must be contiguous in row-major (C) order")
+        if not is_c_contiguous(self._packed_paulis.shape, self._packed_paulis.strides):
+            raise ValueError("paulis buffer must be contiguous in row-major (C) order")
         if not is_c_contiguous(self._coefs.shape, self._coefs.strides):
-            raise ValueError("coefs buffer must be contiguous in row-major (C) order")
+            raise ValueError("coeffs buffer must be contiguous in row-major (C) order")
         
-        if self._xz_bits.name != self._coefs.name:
-            raise TypeError(f"xz_bits_buffer and coef_buffer must have the same package, got {self._xz_bits.name} and {self._coefs.name}")
+        if self._packed_paulis.name != self._coefs.name:
+            raise TypeError(
+                f"paulis and coeffs must have the same package, got {self._packed_paulis.name} and {self._coefs.name}")
         # C sees only the byte size, so a buffer of another dtype would be reinterpreted as packed bits.
-        if self._xz_bits.dtype != "uint64":
-            raise TypeError(f"xz_bits buffer must have dtype uint64, got {self._xz_bits.dtype}")
-
+        if self._packed_paulis.dtype != "uint64":
+            raise TypeError(f"paulis buffer must have dtype uint64, got {self._packed_paulis.dtype}")
+        
         # Infer array package from tensor type
         # Map "nvmath" to "cuda" (nvmath wraps cuda.ndarray internally)
-        detected_package = self._xz_bits.name
+        detected_package = self._packed_paulis.name
         self._package: str = "cuda" if detected_package == "nvmath" else detected_package
         self._library_handle = library_handle
         options = nvmath_utils.check_or_create_options(PauliExpansionOptions, options, "pauli expansion options")
         self._ptr : int | None= cupp.create_pauli_expansion(
             int(self._library_handle),
             num_qubits,
-            self._xz_bits.data_ptr,
-            self._xz_bits.size * self._xz_bits.itemsize,
+            self._pauli_encoding,
+            self._packed_paulis.data_ptr,
+            self._packed_paulis.size * self._packed_paulis.itemsize,
             self._coefs.data_ptr,
             self._coefs.size * self._coefs.itemsize,
             typemaps.NAME_TO_DATA_TYPE[self._coefs.dtype],
@@ -322,7 +368,9 @@ class PauliExpansion:
             cupp.destroy_pauli_expansion(self._ptr)
             self._ptr = None
             raise
-        self._logger.info(f"PauliExpansion created: {num_qubits} qubits, {num_terms} terms, dtype={self._coefs.dtype}, sort_order={sort_order}")
+        self._logger.info(
+            f"PauliExpansion created: {num_qubits} qubits, {num_terms} terms, dtype={self._coefs.dtype}, "
+            f"sort_order={sort_order}")
 
     @classmethod
     def empty(
@@ -334,6 +382,7 @@ class PauliExpansion:
         sort_order: SortOrder | SortOrderLiteral = None,
         has_duplicates: bool = True,
         *,
+        pauli_encoding: PauliEncoding | PauliEncodingLiteral,
         options: "PauliExpansionOptions | dict | None" = None
     ) -> "PauliExpansion":
         """
@@ -354,28 +403,35 @@ class PauliExpansion:
             has_duplicates: Whether the expansion may contain duplicate Pauli
                 strings globally (defaults to True). Every process must use the
                 same value.
+            pauli_encoding: Packed Pauli encoding, either a
+                :class:`PauliEncoding` value or one of ``"crumb_i_x_y_z"`` and
+                ``"plane_i_x_z_y"``. There is no default. Every process must use
+                the same value.
             options: Either a :class:`PauliExpansionOptions` object or a ``dict`` with
                 matching keywords.
         
         Returns:
             A rehearsal-only PauliExpansion instance.
         """
+        pauli_encoding = pauli_encoding_to_cupp(pauli_encoding)
+
         # Create minimal 1-element dummy buffers (smallest valid allocation on CPU)
-        xz_ints_per_term = cupp.get_num_packed_integers(num_qubits) * 2
-        dummy_xz = np.zeros((1, xz_ints_per_term), dtype=np.uint64)
+        packed_ints_per_term = cupp.get_num_packed_integers_per_pauli_string(num_qubits)
+        dummy_packed_paulis = np.zeros((1, packed_ints_per_term), dtype=np.uint64)
         dummy_coefs = np.zeros(1, dtype=dtype)
         
         # We need to bypass the normal constructor to pass fake buffer sizes to the C API
         # Create the expansion object without calling __init__
         expansion = object.__new__(cls)
         expansion._ptr = None
-        expansion._xz_bits = wrap_operand(dummy_xz)
+        expansion._packed_paulis = wrap_operand(dummy_packed_paulis)
         expansion._coefs = wrap_operand(dummy_coefs)
         expansion._package = "numpy"
         expansion._library_handle = library_handle
+        expansion._pauli_encoding = pauli_encoding
         
         # Compute fake buffer sizes that would be required for num_terms
-        fake_xz_size = num_terms * xz_ints_per_term * 8  # 8 bytes per uint64
+        fake_pauli_bytes = num_terms * packed_ints_per_term * 8  # 8 bytes per uint64
         fake_coef_size = num_terms * np.dtype(dtype).itemsize
         
         # Store original options before defaulting (for from_empty propagation)
@@ -384,8 +440,9 @@ class PauliExpansion:
         expansion._ptr = cupp.create_pauli_expansion(
             int(library_handle),
             num_qubits,
-            expansion._xz_bits.data_ptr,
-            fake_xz_size,
+            expansion._pauli_encoding,
+            expansion._packed_paulis.data_ptr,
+            fake_pauli_bytes,
             expansion._coefs.data_ptr,
             fake_coef_size,
             typemaps.NAME_TO_DATA_TYPE[expansion._coefs.dtype],
@@ -416,7 +473,7 @@ class PauliExpansion:
 
     def from_empty(
         self,
-        xz_bits,
+        paulis,
         coefs,
         num_terms: int = 0,
         sort_order: SortOrder | SortOrderLiteral = None,
@@ -431,11 +488,16 @@ class PauliExpansion:
         (non-rehearsal) expansion backed by real buffers.
 
         Args:
-            xz_bits: The process-local XZ bits buffer.
+            paulis: The process-local packed Pauli buffer. Each term occupies
+                the even storage width returned by
+                :func:`get_num_packed_integers_per_pauli_string`; it must use the
+                rehearsal expansion's ``pauli_encoding`` and satisfy that
+                encoding's zero-padding requirements.
             coefs: The process-local coefficient buffer.
             num_terms: The initial number of valid local terms (defaults to 0).
-            sort_order: The local sort order of the expansion (defaults to the
-                rehearsal expansion's sort_order).
+            sort_order: The local sort order of the expansion. ``None`` (the
+                default) keeps the rehearsal expansion's sort_order; pass
+                :attr:`SortOrder.NONE` to declare the buffers unsorted.
             has_duplicates: Whether duplicate Pauli strings may exist globally
                 (defaults to the rehearsal expansion's value).
             options: Either a :class:`PauliExpansionOptions` object or a ``dict`` with
@@ -462,10 +524,11 @@ class PauliExpansion:
             self._library_handle,
             self.num_qubits,
             num_terms,
-            xz_bits,
+            paulis,
             coefs,
             sort_order=sort_order,
             has_duplicates=has_duplicates,
+            pauli_encoding=self.pauli_encoding,
             options=options,
         )
 
@@ -500,42 +563,44 @@ class PauliExpansion:
         return cupp.pauli_expansion_is_deduplicated(int(self._library_handle), int(self))
 
     @property
-    def xz_bits(self):
+    def paulis(self):
         """
-        The process-local XZ bits buffer.
+        The process-local packed Pauli buffer.
         """
         if self.package == "cuda":
-            raise RuntimeError("Cannot access XZ bits buffer on GPU for \"cuda\" package. Transfer to CPU first using .to(device, package=...)")
-        return self._xz_bits.tensor
+            raise RuntimeError(
+                "Cannot access packed Pauli buffer on GPU for \"cuda\" package. "
+                "Transfer to CPU first using .to(device, package=...)")
+        return self._packed_paulis.tensor
 
     @property
-    def valid_xz_bits(self):
+    def valid_paulis(self):
         """
-        A view on the process-local XZ bits buffer containing only the valid local terms:
+        A view on the process-local packed Pauli buffer containing only the valid local terms:
         the first :attr:`num_terms` rows of a buffer with one row per term, otherwise the first
-        ``num_terms * 2 * get_num_packed_integers(num_qubits)`` integers of the flattened buffer.
+        ``num_terms * get_num_packed_integers_per_pauli_string(num_qubits)`` integers of the
+        flattened buffer.
         """
         self._check_has_term_buffers()
-        xz_bits = self.xz_bits
-        ints_per_term = 2 * cupp.get_num_packed_integers(self.num_qubits)
-        shape = self._xz_bits.shape
+        paulis = self.paulis
+        ints_per_term = cupp.get_num_packed_integers_per_pauli_string(self.num_qubits)
+        shape = self._packed_paulis.shape
         if len(shape) >= 2 and math.prod(shape[1:]) == ints_per_term:
-            return xz_bits[:self.num_terms]
-        return xz_bits.reshape(-1)[:self.num_terms * ints_per_term]
+            return paulis[:self.num_terms]
+        return paulis.reshape(-1)[:self.num_terms * ints_per_term]
 
     @property
     def capacity(self) -> int:
         """
         The maximum number of terms the calling process's local segment can accommodate.
         """
-        # XZ bits may be stored as 1D or 2D; use the wrapper's unified size and ints-per-term.
-        xz_elems = self._xz_bits.size
-        #xz_elems = size_attr() if callable(size_attr) else size_attr
-        ints_per_term = 2 * cupp.get_num_packed_integers(self.num_qubits)
-        cap_xz = xz_elems // ints_per_term
+        # Packed Pauli integers may be stored as 1D or 2D.
+        packed_ints = self._packed_paulis.size
+        ints_per_term = cupp.get_num_packed_integers_per_pauli_string(self.num_qubits)
+        pauli_capacity = packed_ints // ints_per_term
 
         cap_coef = self._coefs.size  # number of coefficient elements
-        return min(cap_xz, cap_coef)
+        return min(pauli_capacity, cap_coef)
     
     @property
     def coeffs(self):
@@ -543,7 +608,9 @@ class PauliExpansion:
         The process-local coefficient buffer.
         """
         if self.package == "cuda":
-            raise RuntimeError("Cannot access coefficient buffer on GPU for \"cuda\" package. Transfer to CPU first using .to(device, package=...)")
+            raise RuntimeError(
+                "Cannot access coefficient buffer on GPU for \"cuda\" package. "
+                "Transfer to CPU first using .to(device, package=...)")
         return self._coefs.tensor
 
     @property
@@ -591,6 +658,17 @@ class PauliExpansion:
         Returns the data type of the coefficients.
         """
         return typemaps.DATA_TYPE_TO_NAME[self._get_data_type()]
+
+    @property
+    def pauli_encoding(self) -> PauliEncoding:
+        """
+        The packed Pauli encoding selected when this expansion was created.
+
+        Returns:
+            A :class:`PauliEncoding` value, even if the encoding was given as
+            a string.
+        """
+        return self._pauli_encoding
     
     @property
     def is_sorted(self) -> bool:
@@ -610,7 +688,7 @@ class PauliExpansion:
         ``None``.
         
         Returns:
-            ``None``, ``"internal"``, or ``"little_endian_bitwise"``.
+            ``None``, ``"internal"``, or ``"little_endian_ascending"``.
         """
         return sort_order_from_cupp(self._get_sort_order())
     
@@ -630,7 +708,8 @@ class PauliExpansion:
     @property
     def package(self) -> str:
         """
-        The backend package for this Pauli expansion, inferred from the expansion's tensor type, e.g. "numpy", "cupy", "torch", or "cuda".
+        The backend package for this Pauli expansion, inferred from the expansion's tensor type, e.g. ``"numpy"``,
+        ``"cupy"``, ``"torch"``, or ``"cuda"``.
         """
         return self._package
 
@@ -643,7 +722,14 @@ class PauliExpansion:
         else:
             return self._ptr
 
-    def to(self, device: Literal["cpu"] | Literal["gpu"], package: Literal["cupy", "torch", "cuda"], stream=None, *, options: PauliExpansionOptions | dict | None = None) -> "PauliExpansion":
+    def to(
+        self,
+        device: Literal["cpu"] | Literal["gpu"],
+        package: Literal["cupy", "torch", "cuda"],
+        stream=None,
+        *,
+        options: PauliExpansionOptions | dict | None = None,
+    ) -> "PauliExpansion":
         """
         Copy the Pauli expansion to the specified device.
 
@@ -656,7 +742,8 @@ class PauliExpansion:
                 current GPU (``"gpu"``).
             package: Array package to use for the target tensors.
                 Must be one of ``"cupy"``, ``"torch"``, ``"numpy"`` or ``"cuda"``.
-                Note that "``cuda``" and ``"cupy"`` are only valid for transfers to GPU, while ``"numpy"`` is only valid for transfers to CPU.
+                Note that ``"cuda"`` and ``"cupy"`` are only valid for transfers to GPU, while ``"numpy"`` is only
+                valid for transfers to CPU.
             stream: Optional stream (package stream object or pointer) to use for the transfer
                 when copying from host to device. Ignored for host-to-host copies.
 
@@ -665,6 +752,9 @@ class PauliExpansion:
             the current object is returned; otherwise a new PauliExpansion is created
             on host or on the handle's device. Transfers between different GPU devices
             are not supported.
+
+        Raises:
+            RuntimeError: If this is a rehearsal expansion and ``device`` is ``"gpu"``.
         """
         
         # Normalize device selector
@@ -682,6 +772,13 @@ class PauliExpansion:
             raise ValueError(f"package must be 'cupy', 'torch', or 'cuda', got '{package}'")
         if not transfer_to_device and package not in {"numpy", "torch"}:
             raise ValueError(f"package must be 'numpy' or 'torch', got '{package}'")
+        if self._is_rehearsal and transfer_to_device:
+            # Its host placeholder is one zeroed row, not num_terms terms: a copy would fail C's buffer-size
+            # check or, for num_terms == 1, pass the placeholder off as a term.
+            raise RuntimeError(
+                "Cannot transfer a rehearsal expansion, which holds no terms, to the GPU. "
+                "Create a non-rehearsal expansion using rehearsal_expansion.from_empty(...)."
+            )
         
         # Use the provided package for GPU operations
         array_package = package
@@ -700,29 +797,30 @@ class PauliExpansion:
                 else:
                     tensor_wrapper_type = tensor_wrapper._TENSOR_TYPES[array_package]
                     if array_package != "torch":
-                        xz_bits_wrapper = tensor_wrapper_type.create_from_host(
-                            self._xz_bits, self._library_handle.device_id, stream_holder
+                        packed_paulis_wrapper = tensor_wrapper_type.create_from_host(
+                            self._packed_paulis, self._library_handle.device_id, stream_holder
                         )
                         coefs_wrapper = tensor_wrapper_type.create_from_host(
                             self._coefs, self._library_handle.device_id, stream_holder
                         )
                     else:
-                        if isinstance(self._xz_bits, NumpyTensor):
-                            xz_bits_wrapper = wrap_operand(tensor_wrapper_type.module.from_numpy(self._xz_bits.tensor))
+                        if isinstance(self._packed_paulis, NumpyTensor):
+                            packed_paulis_wrapper = wrap_operand(tensor_wrapper_type.module.from_numpy(self._packed_paulis.tensor))
                             coefs_wrapper = wrap_operand(tensor_wrapper_type.module.from_numpy(self._coefs.tensor))
                         else:
-                            xz_bits_wrapper = self._xz_bits
+                            packed_paulis_wrapper = self._packed_paulis
                             coefs_wrapper = self._coefs
-                        xz_bits_wrapper = xz_bits_wrapper.to(device, stream_holder)
+                        packed_paulis_wrapper = packed_paulis_wrapper.to(device, stream_holder)
                         coefs_wrapper = coefs_wrapper.to(device, stream_holder)
                     out = PauliExpansion(
                         self._library_handle,
                         self.num_qubits,
                         self.num_terms,
-                        xz_bits_wrapper,
+                        packed_paulis_wrapper,
                         coefs_wrapper,
                         sort_order=self.sort_order,
                         has_duplicates=self.has_duplicates,
+                        pauli_encoding=self.pauli_encoding,
                         options=options,
                     )
             else:
@@ -730,51 +828,152 @@ class PauliExpansion:
                     out = self
                 else:
                     if self._package != "torch":
-                        xz_bits_wrapper = NumpyTensor.create_host_from(self._xz_bits.to("cpu", stream_holder), stream_holder)
+                        packed_paulis_wrapper = NumpyTensor.create_host_from(self._packed_paulis.to("cpu", stream_holder), stream_holder)
                         coefs_wrapper = NumpyTensor.create_host_from(self._coefs.to("cpu", stream_holder), stream_holder)
                     else:
-                        xz_bits_wrapper = self._xz_bits.to("cpu", stream_holder)
+                        packed_paulis_wrapper = self._packed_paulis.to("cpu", stream_holder)
                         coefs_wrapper = self._coefs.to("cpu", stream_holder)
                     out = PauliExpansion(
                         self._library_handle,
                         self.num_qubits,
                         self.num_terms,
-                        xz_bits_wrapper,
+                        packed_paulis_wrapper,
                         coefs_wrapper,
                         sort_order=self.sort_order,
                         has_duplicates=self.has_duplicates,
+                        pauli_encoding=self.pauli_encoding,
                         options=options,
                     )
         self._logger.info(f"Transfer completed: {self.num_terms} terms to {device}")
         return out
 
-    def populate_from(self, other: "PauliExpansion | PauliExpansionView", stream=None) -> None:
+    def populate_from(
+            self,
+            other: "PauliExpansion | PauliExpansionView | Iterable[tuple[str | Sequence[str], Sequence[int], complex]]",
+            stream=None) -> None:
         """
-        Write coefficients and xzbits from another Pauli expansion to this Pauli expansion or Pauli expansion view.
-        This will reset the number of valid terms to the number of terms in the other Pauli expansion or Pauli expansion view.
+        Overwrite the terms of this Pauli expansion with those of another Pauli expansion or Pauli expansion view, or
+        with Pauli strings and coefficients given as ``(pauli_string, qubit_indices, coeff)`` tuples.
 
-        In multi-process execution, each process copies its local input view to
-        its local output segment. Call this method on every process with
-        identical local sortedness and deduplication properties; global
-        properties inherited from the source are preserved.
-        
+        An expansion or view must share this expansion's library handle and have the same number of qubits, Pauli
+        encoding and coefficient data type, and a view must still be valid (see :attr:`PauliExpansionView.is_valid`).
+        Its packed Pauli integers and coefficients are copied as they are, and its sortedness and deduplication
+        properties carry over.
+
+        Tuples are instead packed in this expansion's :attr:`pauli_encoding`, so the caller needs no knowledge of the
+        packed integer format. Each tuple ``(pauli_string, qubit_indices, coeff)`` is one term, with coefficient
+        ``coeff`` and Pauli ``pauli_string[j]`` upon qubit ``qubit_indices[j]`` for every ``j``, and the identity upon
+        all qubits it does not list. For example,
+
+        .. code-block:: python
+
+            expansion.populate_from([
+                ("XZ", [0, 5], 0.5),
+                ("Y", [3], -1.0),
+                ("", [], 0.25),
+            ])
+
+        sets three terms: ``X`` on qubit 0 with ``Z`` on qubit 5, ``Y`` on qubit 3, and the identity. Any iterable of
+        terms is accepted, such as a list or a generator, and a term may also be a list, such as one read from JSON.
+        Each ``pauli_string`` is a ``str`` or a sequence of single-character Pauli labels, which are case-insensitive
+        and may include ``"I"``. The order of a term's (Pauli, qubit) pairs does not matter, but its qubit indices must
+        be unique and within ``[0, num_qubits)``. Each ``coeff`` is a number in host memory, not a boolean. It is
+        converted to :attr:`dtype`, possibly reducing its precision, and values beyond the range of a single-precision
+        :attr:`dtype` become infinite. Integer and real coefficients suit any expansion, while complex coefficients,
+        even with a zero imaginary part, require a complex :attr:`dtype`.
+
+        Uniqueness is not checked, so repeated Pauli strings remain separate terms and :attr:`has_duplicates` becomes
+        ``True``. Operations requiring duplicate-free input, such as :meth:`product_trace`, therefore need such terms
+        to be deduplicated first with :meth:`deduplicate`. :attr:`sort_order` becomes ``"little_endian_ascending"``
+        if the terms happen to be in that order (which depends on the encoding) and ``None`` otherwise.
+
+        Either way, :attr:`num_terms` becomes the number of terms in ``other``, and existing
+        :class:`PauliExpansionView` objects of this expansion are invalidated. The number of qubits, Pauli encoding,
+        coefficient data type, storage location and capacity of this expansion are unchanged.
+
+        Population from tuples blocks regardless of the ``blocking`` option: it waits for the preceding work on
+        ``stream`` before overwriting the expansion (``other`` may be read before then), and returns once the
+        expansion holds the new terms.
+
+        In multi-process execution, call this method on every process. When copying, each process copies its local
+        input view to its local output segment; local sortedness and deduplication properties must be identical on
+        every process, and global properties inherited from the source are preserved. A process whose copy is rejected
+        (e.g. for lack of capacity) raises and keeps its terms, while the other processes complete their copies.
+        Population from tuples is collective, and each process gives its own local terms, whose number may differ
+        between processes. Global sortedness is then not inferred, so :attr:`sort_order` is ``None`` afterwards. If
+        any process gives more terms than its :attr:`capacity`, every process raises before any process writes.
+        Invalid tuples, however, raise only on the process that gives them, while the other processes hang, so every
+        process must give valid tuples.
+
+        Args:
+            other: The Pauli expansion or Pauli expansion view whose terms populate this expansion, or an iterable of
+                ``(pauli_string, qubit_indices, coeff)`` tuples, one per term.
+            stream: A stream object from the array package, a stream pointer (int), or None
+                to use the package's current stream.
+
         Raises:
-            RuntimeError: If this expansion is a rehearsal expansion.
+            RuntimeError: If this expansion or ``other`` belongs to a rehearsal expansion.
+            TypeError: If ``other`` is not an expansion, a view or an iterable of tuples, if a term or its Pauli string,
+                qubit indices or coefficient has the wrong type (e.g. a boolean or device-array coefficient), or if
+                :attr:`dtype` cannot hold the kind of the coefficients (e.g. complex coefficients for a real expansion).
+            ValueError: If ``other`` is this expansion or a view of it, is a stale view, or differs in library handle,
+                number of qubits, Pauli encoding or data type, if a term is invalid (e.g. a label other than ``I``,
+                ``X``, ``Y`` and ``Z``, or a qubit index out of range or repeated), or if the terms exceed
+                :attr:`capacity`. The expansion is then left unchanged.
+            cuPauliPropError: If the library fails, e.g. on a CUDA error while the expansion is overwritten, which can
+                leave it without valid terms.
         """
         if self._is_rehearsal:
             raise RuntimeError(
                 "Cannot populate a rehearsal expansion. "
                 "Create a non-rehearsal expansion using rehearsal_expansion.from_empty(...)."
             )
+        # The sources share little: an expansion or view is copied on the stream by each process alone, while tuples
+        # are packed from host memory by a blocking, collective call.
+        if isinstance(other, (PauliExpansion, PauliExpansionView)):
+            self._populate_from_expansion(other, stream)
+        else:
+            self._populate_from_terms(other, stream)
+
+    def _populate_from_expansion(self, other, stream) -> None:
+        """Copy the terms of a Pauli expansion or view into this expansion; see :meth:`populate_from`."""
+        # Reject here what C would reject with a bare INVALID_VALUE, as _check_operand_compatible does for the other
+        # methods' operands, except another storage location: copying across locations is allowed.
         if other._library_handle != self._library_handle:
-            raise ValueError(f"Other Pauli expansion must be on the same device as the current Pauli expansion, got {other._library_handle} and {self._library_handle}")
+            raise ValueError(
+                "Other Pauli expansion must share the same LibraryHandle/device as the destination; transfer it with "
+                ".to(...) first.")
+        other_base = other.base if isinstance(other, PauliExpansionView) else other
+        if other_base._is_rehearsal:
+            raise RuntimeError(
+                "Cannot populate from a rehearsal expansion, which holds no terms. "
+                "Create a non-rehearsal expansion using rehearsal_expansion.from_empty(...)."
+            )
+        if isinstance(other, PauliExpansionView) and not other.is_valid:
+            raise ValueError(
+                "Other Pauli expansion view is stale (its base expansion was mutated after the view was created); "
+                "recreate it with base.view(...).")
+        if other_base.num_qubits != self.num_qubits:
+            raise ValueError(
+                "Other Pauli expansion must have the same number of qubits as the destination, got "
+                f"{other_base.num_qubits} and {self.num_qubits}")
+        if other_base.pauli_encoding != self.pauli_encoding:
+            raise ValueError(
+                "Other Pauli expansion must use the same Pauli encoding as "
+                f"the destination, got {other_base.pauli_encoding.name} and "
+                f"{self.pauli_encoding.name}"
+            )
+        if other_base.dtype != self.dtype:
+            raise ValueError(
+                f"Other Pauli expansion must have the same data type as the destination, got {other_base.dtype} and "
+                f"{self.dtype}")
         if isinstance(other, PauliExpansionView):
             if other.base == self:
-                raise ValueError(f"Cannot populate Pauli expansion from a view on itself")
+                raise ValueError("Cannot populate Pauli expansion from a view on itself")
             other_num_terms = other.end_index - other.start_index
         else:
             if other == self:
-                raise ValueError(f"Cannot populate Pauli expansion from itself")
+                raise ValueError("Cannot populate Pauli expansion from itself")
             other_num_terms = other.num_terms
             other = other.view()
         
@@ -787,8 +986,18 @@ class PauliExpansion:
             self._library_handle.device_id, stream, stream_package)
         
         timing = bool(self._logger.handlers)
-        with nvmath_utils.cuda_call_ctx(stream_holder, self._blocking, timing) as (_, elapsed):
-            cupp.pauli_expansion_populate_from_view(int(self._library_handle), int(other), int(self), stream_holder.ptr)
+        try:
+            with nvmath_utils.cuda_call_ctx(stream_holder, self._blocking, timing) as (_, elapsed):
+                cupp.pauli_expansion_populate_from_view(
+                    int(self._library_handle), int(other), int(self), stream_holder.ptr)
+        except cupp.cuPauliPropError as error:
+            if error.status == cupp.Status.INSUFFICIENT_OUT_EXPANSION:
+                # C checks only this process's capacity, before writing anything (population from tuples checks every
+                # process's).
+                raise ValueError(
+                    f"Pauli expansion capacity is too small, required {other_num_terms} terms, "
+                    f"got {self.capacity} terms") from error
+            raise
         self._update_stamp += 1
         
         if elapsed.data is not None:
@@ -796,7 +1005,137 @@ class PauliExpansion:
         else:
             self._logger.info("Populate completed")
 
-    def view(self, start_index: int = 0, end_index: int = None, *, options: PauliExpansionOptions | dict | None = None) -> "PauliExpansionView":
+    def _populate_from_terms(self, terms, stream) -> None:
+        """Pack (pauli_string, qubit_indices, coeff) terms into this expansion; see :meth:`populate_from`."""
+        # TODO: rank-local before a collective call, so it can hang the other ranks (see the module's top).
+        # The C API reads these host arrays during the call, so they are kept alive until it returns.
+        term_paulis, term_qubits, num_qubits_per_term, coeffs = self._flatten_terms(terms)
+        num_terms = len(coeffs)
+
+        self._logger.info(f"Starting populate_from: {num_terms} terms given as tuples")
+
+        # Use GPU package for stream (fallback to "cuda" for CPU tensors)
+        stream_package = self._package if self._package != "numpy" else "cuda"
+        maybe_register_package(stream_package)
+        stream_holder = nvmath_utils.get_or_create_stream(
+            self._library_handle.device_id, stream, stream_package)
+
+        timing = bool(self._logger.handlers)
+        try:
+            with nvmath_utils.cuda_call_ctx(stream_holder, self._blocking, timing) as (_, elapsed):
+                cupp.pauli_expansion_populate_from_lists(
+                    int(self._library_handle),
+                    term_paulis.ctypes.data,
+                    term_qubits.ctypes.data,
+                    num_qubits_per_term.ctypes.data,
+                    coeffs.ctypes.data,
+                    num_terms,
+                    int(self),
+                    stream_holder.ptr)
+        except cupp.cuPauliPropError as error:
+            # Only a rejection of the arguments is sure to leave the views valid. Any other failure, on any process,
+            # can follow C's invalidation of them (e.g. a CUDA error while overwriting).
+            if error.status not in (cupp.Status.INVALID_VALUE, cupp.Status.INSUFFICIENT_OUT_EXPANSION):
+                self._update_stamp += 1
+            if error.status == cupp.Status.INSUFFICIENT_OUT_EXPANSION:
+                # C checks every process's capacity before any process writes, so all of them raise this together.
+                raise ValueError(
+                    f"Pauli expansion capacity is too small on at least one process (this one has {num_terms} terms "
+                    f"and capacity {self.capacity})") from error
+            raise
+        self._update_stamp += 1
+
+        if elapsed.data is not None:
+            self._logger.info(f"Populate completed in {elapsed.data:.3f} ms")
+        else:
+            self._logger.info("Populate completed")
+
+    def _flatten_terms(self, terms):
+        """
+        Validate ``(pauli_string, qubit_indices, coeff)`` terms and flatten them into the host arrays (Paulis, qubits,
+        per-term widths and coefficients) that the C API reads.
+        """
+        # A string or mapping is iterable but holds no such terms (e.g. a dictionary of Pauli strings to coefficients).
+        if isinstance(terms, (str, bytes, Mapping)) or not isinstance(terms, Iterable):
+            raise TypeError(
+                "other must be a PauliExpansion, a PauliExpansionView or an iterable of "
+                f"(pauli_string, qubit_indices, coeff) tuples, got {type(terms).__name__}.")
+
+        # Validate each term up front, since the C API sees only the flattened lists, and flatten the terms into the
+        # lists of Paulis, qubits and per-term widths it expects, gathering their coefficients.
+        num_qubits = self.num_qubits
+        term_paulis, term_qubits, num_qubits_per_term, values = [], [], [], []
+        for term_index, term in enumerate(terms):
+            if not isinstance(term, Sequence) or isinstance(term, (str, bytes)) or len(term) != 3:
+                raise TypeError(
+                    f"Term {term_index} must be a (pauli_string, qubit_indices, coeff) tuple, got {term!r}.")
+            paulis, qubits, value = term
+            # Name the term whose entry is not a sequence (e.g. the qubit of a single-qubit term, not in a list).
+            try:
+                if isinstance(paulis, (set, frozenset)):
+                    raise TypeError
+                paulis = list(paulis)
+            except TypeError:
+                raise TypeError(
+                    f"The Pauli string of term {term_index} must be a string or a sequence of Pauli labels, "
+                    f"got {paulis!r}.") from None
+            try:
+                if isinstance(qubits, (set, frozenset)):
+                    raise TypeError
+                qubits = _normalize_qubit_indices(qubits)
+            except TypeError:
+                raise TypeError(
+                    f"The qubit indices of term {term_index} must be a sequence of integers, got {qubits!r}."
+                ) from None
+            if len(paulis) != len(qubits):
+                raise ValueError(
+                    f"The Pauli string and qubit indices of term {term_index} must have the same length, "
+                    f"got {len(paulis)} and {len(qubits)}.")
+            # A label that is not a string, even an unhashable one (e.g. a nested list), is unknown.
+            unknown = [p for p in paulis if not isinstance(p, str) or p not in typemaps.PAULI_MAP]
+            if unknown:
+                raise ValueError(
+                    f"The Pauli string of term {term_index} contains unknown Pauli label(s) {unknown}; "
+                    "valid labels are 'I', 'X', 'Y' and 'Z'.")
+            if any(q < 0 for q in qubits):
+                raise ValueError(f"The qubit indices of term {term_index} must be non-negative, got {qubits}.")
+            if any(q >= num_qubits for q in qubits):
+                raise ValueError(
+                    f"The qubit indices {qubits} of term {term_index} are out of range for a {num_qubits}-qubit "
+                    f"expansion (valid range [0, {num_qubits})).")
+            if len(set(qubits)) != len(qubits):
+                raise ValueError(f"The qubit indices of term {term_index} must be unique, got {qubits}.")
+            # Reject booleans, as _normalize_qubit_indices does for qubits, since NumPy would silently convert them,
+            # and anything but a single value (e.g. a string or a list), which NumPy would not read as one number.
+            if isinstance(value, (bool, np.bool_, str, bytes)) or value is None or np.ndim(value) != 0:
+                raise TypeError(
+                    f"The coefficient of term {term_index} must be an integer, real or complex number, got {value!r}.")
+            term_paulis.extend(typemaps.PAULI_MAP[p] for p in paulis)
+            term_qubits.extend(qubits)
+            num_qubits_per_term.append(len(qubits))
+            values.append(value)
+
+        coeffs = np.asarray(values)  # raises TypeError for device arrays
+        if coeffs.dtype.kind not in "iufc":
+            raise TypeError(f"The coefficients must be integer, real or complex numbers, got dtype {coeffs.dtype}.")
+        if not np.can_cast(coeffs.dtype, self.dtype, casting="same_kind"):
+            raise TypeError(
+                f"Coefficients of dtype {coeffs.dtype} cannot be converted to the expansion's dtype "
+                f"{self.dtype} without changing their kind.")
+        return (
+            np.asarray(term_paulis, dtype=np.int32),
+            np.asarray(term_qubits, dtype=np.int32),
+            np.asarray(num_qubits_per_term, dtype=np.int32),
+            np.ascontiguousarray(coeffs, dtype=self.dtype),
+        )
+
+    def view(
+        self,
+        start_index: int = 0,
+        end_index: int = None,
+        *,
+        options: PauliExpansionOptions | dict | None = None,
+    ) -> "PauliExpansionView":
         """
         Creates a non-owning view on a contiguous range of Pauli terms inside a Pauli operator expansion.
 
@@ -807,6 +1146,9 @@ class PauliExpansion:
         Args:
             start_index: The start index of the view (inclusive). If not specified, the view will start at the beginning of the Pauli expansion.
             end_index: The end index of the view (exclusive, one past the last element). If not specified, the view will end at the end of the currently valid terms in the Pauli expansion.
+            options: Either a :class:`PauliExpansionOptions` object or a ``dict`` with matching keywords. If not
+                provided, the view uses this expansion's allocator, memory limit and blocking mode. Fields left
+                unset are resolved as described for :class:`PauliExpansionView`.
 
         Returns:
             A view on a contiguous range of Pauli terms inside a Pauli operator expansion. The view covers the range [start_index, end_index).
@@ -844,15 +1186,15 @@ class PauliExpansion:
     # Convenience wrappers for PauliExpansionView compute methods
     # -------------------------------------------------------------------------
 
-    def apply_gate(self,
-                   gate: QuantumOperator,
-                   truncation: Truncation | None = None,
-                   expansion_out: Optional["PauliExpansion"] = None,
-                   adjoint: bool = False,
-                   sort_order: SortOrder | SortOrderLiteral = None,
-                   keep_duplicates: bool = False,
-                   rehearse: bool | None = None,
-                   stream=None) -> "GateApplicationRehearsalInfo | PauliExpansion":
+    def apply_operator(self,
+                       operator: QuantumOperator,
+                       truncation: Truncation | None = None,
+                       expansion_out: Optional["PauliExpansion"] = None,
+                       adjoint: bool = False,
+                       sort_order: SortOrder | SortOrderLiteral = None,
+                       keep_duplicates: bool = False,
+                       rehearse: bool | None = None,
+                       stream=None) -> "OperatorApplicationRehearsalInfo | PauliExpansion":
         """
         Applies a quantum operator to the Pauli expansion (out-of-place).
 
@@ -860,22 +1202,22 @@ class PauliExpansion:
         to a new or provided output expansion.
 
         This is a convenience method that creates a default view covering all terms
-        and delegates to :meth:`PauliExpansionView.apply_gate`.
+        and delegates to :meth:`PauliExpansionView.apply_operator`.
 
         In multi-process execution, the result and all rehearsed resource
         requirements are process-local. This operation is collective: all
-        processes must use equivalent gates and the same ``truncation``,
-        ``sort_order``, and ``keep_duplicates`` values. Completion includes
+        processes must use equivalent operators and the same ``adjoint``,
+        ``truncation``, ``sort_order``, and ``keep_duplicates`` values. Completion includes
         communication needed for the local result but is not a separate
         cross-process barrier. See
-        :meth:`PauliExpansionView.apply_gate` for the distributed semantics.
+        :meth:`PauliExpansionView.apply_operator` for the distributed semantics.
 
         Args:
-            gate: The gate to apply.
+            operator: The quantum operator to apply.
             truncation: Truncation strategy to apply (optional).
             expansion_out: The Pauli expansion to write the result to. If not provided,
                 a new expansion will be allocated with the required capacity.
-            adjoint: Whether to apply the adjoint of the gate (defaults to False).
+            adjoint: Whether to apply the adjoint of the operator (defaults to False).
             sort_order: Sort order for the output expansion. One of ``None`` or ``"internal"``
                 (defaults to ``None``).
             keep_duplicates: Whether to keep duplicate Pauli strings in the output (defaults to False).
@@ -890,8 +1232,8 @@ class PauliExpansion:
         """
         if expansion_out is self:
             raise ValueError("expansion_out must not alias the input expansion (got expansion_out is self)")
-        return self.view().apply_gate(
-            gate=gate,
+        return self.view().apply_operator(
+            operator=operator,
             truncation=truncation,
             expansion_out=expansion_out,
             adjoint=adjoint,
@@ -900,15 +1242,12 @@ class PauliExpansion:
             rehearse=rehearse,
             stream=stream,
         )
-        
-    @property
-    def _zero_state(self) -> Sequence[int]:
-        """
-        The zero state ``|0...0>``.
-        """
-        return [0] * self.num_qubits
-    
-    def trace_with_zero_state(self, rehearse: bool | None = None, stream=None) -> "RehearsalInfo | tuple[float | complex, float]":
+
+    def trace_with_zero_state(
+        self,
+        rehearse: bool | None = None,
+        stream=None,
+    ) -> "RehearsalInfo | tuple[float | complex, float]":
         """
         Computes the trace of the Pauli expansion with the zero state ``|0...0>``.
 
@@ -940,35 +1279,13 @@ class PauliExpansion:
         """
         return self.view().trace_with_zero_state(rehearse=rehearse, stream=stream)
 
-    def _trace_with_basis_state(self, comp_basis_state: Sequence[int], rehearse: bool | None = None, stream=None) -> "RehearsalInfo | tuple[float | complex, float]":
-        """
-        Computes the trace of the Pauli expansion with a given quantum state
-        expressed in the computational basis.
-
-        This is a convenience method that creates a default view covering all terms
-        and delegates to :meth:`PauliExpansionView._trace_with_basis_state`.
-
-        Currently only the zero state ``|0...0>`` is supported.
-
-        Args:
-            comp_basis_state: Quantum state in computational basis (bit-string).
-            rehearse: If True, only rehearse the operation. If None (default), automatically
-                set to True for rehearsal expansions, False otherwise.
-            stream: A stream object from the array package, a stream pointer (int), or None
-                to use the package's current stream.
-
-        Returns:
-            If rehearse=True: A RehearsalInfo with the required resources.
-            If rehearse=False: A tuple ``(trace_significand, trace_exponent)`` where
-            ``trace = trace_significand * pow(2, trace_exponent)``.
-        """
-        return self.view()._trace_with_basis_state(
-            comp_basis_state=comp_basis_state,
-            rehearse=rehearse,
-            stream=stream,
-        )
-
-    def product_trace(self, other: "PauliExpansion | PauliExpansionView", adjoint: bool = False, rehearse: bool | None = None, stream=None) -> "RehearsalInfo | tuple[float | complex, float]":
+    def product_trace(
+        self,
+        other: "PauliExpansion | PauliExpansionView",
+        adjoint: bool = False,
+        rehearse: bool | None = None,
+        stream=None,
+    ) -> "RehearsalInfo | tuple[float | complex, float]":
         """
         Computes the product trace Tr(self^† * other) or Tr(self * other) with another Pauli expansion.
 
@@ -1001,7 +1318,13 @@ class PauliExpansion:
             stream=stream,
         )
 
-    def sort(self, expansion_out: Optional["PauliExpansion"] = None, sort_order: SortOrder | SortOrderLiteral = "internal", rehearse: bool | None = None, stream=None) -> "RehearsalInfo | PauliExpansion":
+    def sort(
+        self,
+        expansion_out: Optional["PauliExpansion"] = None,
+        sort_order: SortOrder | SortOrderLiteral = "internal",
+        rehearse: bool | None = None,
+        stream=None,
+    ) -> "RehearsalInfo | PauliExpansion":
         """
         Sorts the Pauli expansion by the specified sorting order (out-of-place).
 
@@ -1018,8 +1341,9 @@ class PauliExpansion:
         Args:
             expansion_out: The Pauli expansion to write the sorted result to. If not provided,
                 a new expansion will be allocated with the required capacity.
-            sort_order: Sort order to apply. One of ``"internal"`` or ``"little_endian_bitwise"``
-                (defaults to ``"internal"``). Note: ``None`` is not valid for sort operations.
+            sort_order: Sort order to apply. One of ``"internal"`` or ``"little_endian_ascending"``
+                (defaults to ``"internal"``). Note: ``None`` and :attr:`SortOrder.NONE` are
+                not valid for sort operations.
             rehearse: If True, only rehearse the operation. If None (default), automatically
                 set to True for rehearsal expansions, False otherwise.
             stream: A stream object from the array package, a stream pointer (int), or None
@@ -1038,7 +1362,13 @@ class PauliExpansion:
             stream=stream,
         )
 
-    def deduplicate(self, expansion_out: Optional["PauliExpansion"] = None, sort_order: SortOrder | SortOrderLiteral = None, rehearse: bool | None = None, stream=None) -> "RehearsalInfo | PauliExpansion":
+    def deduplicate(
+        self,
+        expansion_out: Optional["PauliExpansion"] = None,
+        sort_order: SortOrder | SortOrderLiteral = None,
+        rehearse: bool | None = None,
+        stream=None,
+    ) -> "RehearsalInfo | PauliExpansion":
         """
         Deduplicates the Pauli expansion (out-of-place).
 
@@ -1078,7 +1408,13 @@ class PauliExpansion:
             stream=stream,
         )
 
-    def truncate(self, expansion_out: Optional["PauliExpansion"] = None, truncation: Truncation | None = None, rehearse: bool | None = None, stream=None) -> "RehearsalInfo | PauliExpansion":
+    def truncate(
+        self,
+        expansion_out: Optional["PauliExpansion"] = None,
+        truncation: Truncation | None = None,
+        rehearse: bool | None = None,
+        stream=None,
+    ) -> "RehearsalInfo | PauliExpansion":
         """
         Truncates the Pauli expansion based on the given truncation strategy (out-of-place).
 
@@ -1140,7 +1476,7 @@ class PauliExpansion:
             cotangent_trace_exponent: Scalar cotangent for the trace-exponent
                 output.
             cotangent_expansion: Pre-allocated expansion to receive coefficient
-                cotangents, or ``None`` to auto-allocate.
+                cotangents, or ``None`` to auto-allocate. It must not be this expansion.
             rehearse: If True, only rehearse.
             stream: Stream object, pointer, or None.
 
@@ -1184,7 +1520,7 @@ class PauliExpansion:
             cotangent_expansion1: Receives cotangents for ``self``, or ``None``
                 to auto-allocate.
             cotangent_expansion2: Receives cotangents for ``other``, or ``None``
-                to auto-allocate.
+                to auto-allocate. Must not be the same expansion as *cotangent_expansion1*.
             adjoint: Must match the forward call.
             rehearse: If True, only rehearse.
             stream: Stream object, pointer, or None.
@@ -1205,9 +1541,9 @@ class PauliExpansion:
             stream=stream,
         )
 
-    def apply_gate_backward_diff(
+    def apply_operator_backward_diff(
         self,
-        gate: QuantumOperator,
+        operator: QuantumOperator,
         cotangent_out: "PauliExpansionView",
         truncation: Truncation | None = None,
         cotangent_in: Optional["PauliExpansion"] = None,
@@ -1217,24 +1553,24 @@ class PauliExpansion:
         keep_duplicates: bool = False,
         rehearse: bool | None = None,
         stream=None,
-    ) -> "GateApplicationRehearsalInfo | tuple[PauliExpansion, np.ndarray | None]":
-        """Backward pass for :meth:`apply_gate`.
+    ) -> "OperatorApplicationRehearsalInfo | tuple[PauliExpansion, np.ndarray | None]":
+        """Backward pass for :meth:`apply_operator`.
 
         Convenience method that creates a default view and delegates to
-        :meth:`PauliExpansionView.apply_gate_backward_diff`.
+        :meth:`PauliExpansionView.apply_operator_backward_diff`.
 
         .. warning::
             This method does not presently support multi-process execution.
 
         Args:
-            gate: The quantum operator (must match the forward call).
+            operator: The quantum operator (must match the forward call).
             cotangent_out: Cotangent of the forward output.
             truncation: Must match the forward call.
             cotangent_in: Pre-allocated expansion for the input cotangent, or None.
                 It must not be this expansion or the one *cotangent_out* is based on.
             param_grads_out: A writeable numpy array to accumulate parameter gradients into
-                (shape ``(gate.num_differentiable_params,)`` and the coefficient dtype), or
-                ``None`` to auto-allocate one.
+                (shape ``(operator.num_differentiable_params,)`` and the coefficient
+                dtype), or ``None`` to auto-allocate one.
             adjoint: Must match the forward call.
             sort_order: Sort order for the cotangent expansion.
             keep_duplicates: Whether duplicates are allowed.
@@ -1242,14 +1578,14 @@ class PauliExpansion:
             stream: Stream object, pointer, or None.
 
         Returns:
-            If ``rehearse=True``: a :class:`GateApplicationRehearsalInfo`.
+            If ``rehearse=True``: an :class:`OperatorApplicationRehearsalInfo`.
             If ``rehearse=False``: a tuple ``(cotangent_in, param_grads)`` where
             *cotangent_in* is the input cotangent :class:`PauliExpansion` and
             *param_grads* is a numpy array of parameter gradients (or ``None``
             for non-differentiable operators).
         """
-        return self.view().apply_gate_backward_diff(
-            gate=gate,
+        return self.view().apply_operator_backward_diff(
+            operator=operator,
             cotangent_out=cotangent_out,
             truncation=truncation,
             cotangent_in=cotangent_in,
@@ -1275,35 +1611,51 @@ class PauliExpansionView:
         start_index: The process-local start index of the view.
         end_index: The process-local end index of the view.
         options: Either a :class:`PauliExpansionOptions` object or a ``dict`` with
-            matching keywords (``allocator``, ``memory_limit``, ``blocking``). If not
-            provided, defaults inherit from the parent expansion.
+            matching keywords (``allocator``, ``memory_limit``, ``blocking``). An unset
+            ``blocking`` uses the expansion's mode, while ``allocator`` and ``memory_limit``
+            take the :class:`PauliExpansionOptions` defaults. :meth:`PauliExpansion.view`
+            without ``options`` copies all three from the expansion.
     """
-    def __init__(self, pauli_expansion: PauliExpansion, start_index: int, end_index: int, *, options: PauliExpansionOptions | dict | None = None):
+    def __init__(
+        self,
+        pauli_expansion: PauliExpansion,
+        start_index: int,
+        end_index: int,
+        *,
+        options: PauliExpansionOptions | dict | None = None,
+    ):
         self._pauli_expansion = pauli_expansion
         self._start_index = start_index
         self._end_index = end_index
         self._library_handle = pauli_expansion._library_handle
-        self._ptr : int | None= cupp.pauli_expansion_get_contiguous_range(
+        self._ptr : int | None= cupp.pauli_expansion_create_contiguous_view(
             int(self._library_handle),
             int(self._pauli_expansion),
             self._start_index,
             self._end_index
         )
-        self._library_handle.logger.debug(f"C API cupaulipropPauliExpansionGetContiguousRange returned ptr={self._ptr}")
-        self._update_stamp = self.base._update_stamp
-        options = nvmath_utils.check_or_create_options(PauliExpansionOptions, options, "pauli expansion options")
-        # Create allocator based on base expansion's array package (use "cuda" as fallback for CPU tensors)
-        allocator_package = self.base.package if self.base.package != "numpy" else "cuda"
-        if options.allocator is not None:
-            allocator = options.allocator
-        else:
-            maybe_register_package(allocator_package)
-            allocator = nvmath_memory._MEMORY_MANAGER[allocator_package](self._library_handle.device_id, self._library_handle._logger)
-        self._workspace = Workspace(self._library_handle, allocator, options.memory_limit)
-        self._blocking = options.blocking if options.blocking is not None else pauli_expansion._blocking
-        self._last_compute_event = None
-        # Register cleanup finalizer for safe resource release
-        self._finalizer = register_finalizer(self, cupp.destroy_pauli_expansion_view, self._ptr, self._logger, "PauliExpansionView")
+        self._library_handle.logger.debug(f"C API cupaulipropPauliExpansionCreateContiguousView returned ptr={self._ptr}")
+        try:
+            self._update_stamp = self.base._update_stamp
+            options = nvmath_utils.check_or_create_options(PauliExpansionOptions, options, "pauli expansion options")
+            # Create allocator based on base expansion's array package (use "cuda" as fallback for CPU tensors)
+            allocator_package = self.base.package if self.base.package != "numpy" else "cuda"
+            if options.allocator is not None:
+                allocator = options.allocator
+            else:
+                maybe_register_package(allocator_package)
+                allocator = nvmath_memory._MEMORY_MANAGER[allocator_package](
+                    self._library_handle.device_id, self._library_handle._logger)
+            self._workspace = Workspace(self._library_handle, allocator, options.memory_limit)
+            self._blocking = options.blocking if options.blocking is not None else pauli_expansion._blocking
+            self._last_compute_event = None
+            # Register cleanup finalizer for safe resource release
+            self._finalizer = register_finalizer(
+                self, cupp.destroy_pauli_expansion_view, self._ptr, self._logger, "PauliExpansionView")
+        except Exception:
+            cupp.destroy_pauli_expansion_view(self._ptr)
+            self._ptr = None
+            raise
         self._logger.debug(f"PauliExpansionView created: range [{start_index}, {end_index})")
 
     @property
@@ -1331,7 +1683,7 @@ class PauliExpansionView:
 
     def _check_operand_compatible(self, operand: "PauliExpansion | PauliExpansionView", name: str) -> None:
         """Validate that a user-provided expansion operand is compatible with this view
-        (same num_qubits / dtype / LibraryHandle / storage location) before its C
+        (same num_qubits / encoding / dtype / LibraryHandle / storage location) before its C
         descriptor is passed into a call bound to this view's handle. Mixing operands
         across handles/devices, storage locations, or dtypes is undefined behavior at
         the C layer, so reject it early with a clear error. A view operand whose base
@@ -1346,7 +1698,14 @@ class PauliExpansionView:
             )
         base = operand.base if isinstance(operand, PauliExpansionView) else operand
         if base.num_qubits != self.base.num_qubits:
-            raise ValueError(f"{name} must have the same number of qubits as the view, got {base.num_qubits} and {self.base.num_qubits}")
+            raise ValueError(
+                f"{name} must have the same number of qubits as the view, got {base.num_qubits} and "
+                f"{self.base.num_qubits}")
+        if base.pauli_encoding != self.base.pauli_encoding:
+            raise ValueError(
+                f"{name} must have the same Pauli encoding as the view, got "
+                f"{base.pauli_encoding.name} and {self.base.pauli_encoding.name}"
+            )
         if base.dtype != self.base.dtype:
             raise ValueError(f"{name} must have the same data type as the view, got {base.dtype} and {self.base.dtype}")
         if base._library_handle != self.base._library_handle:
@@ -1354,7 +1713,9 @@ class PauliExpansionView:
         if base._is_rehearsal or self.base._is_rehearsal:
             return
         if base.storage_location != self.base.storage_location:
-            raise ValueError(f"{name} must be on the same storage location as the view, got {base.storage_location} and {self.base.storage_location}; transfer it with .to(...) first.")
+            raise ValueError(
+                f"{name} must be on the same storage location as the view, got {base.storage_location} and "
+                f"{self.base.storage_location}; transfer it with .to(...) first.")
 
     def _check_output_compatible(self, expansion_out: "PauliExpansion", name: str) -> None:
         """:meth:`_check_operand_compatible` for an output buffer. Outputs are only written when
@@ -1407,11 +1768,24 @@ class PauliExpansionView:
         ``None``.
         
         Returns:
-            ``None``, ``"internal"``, or ``"little_endian_bitwise"``.
+            ``None``, ``"internal"``, or ``"little_endian_ascending"``.
         """
         return self.base.sort_order
 
-    def _allocate_expansion(self, num_terms: int, sort_order: SortOrder | SortOrderLiteral = None, has_duplicates: bool = True, stream=None) -> PauliExpansion:
+    @property
+    def pauli_encoding(self) -> PauliEncoding:
+        """
+        The packed Pauli encoding of the underlying expansion.
+        """
+        return self.base.pauli_encoding
+
+    def _allocate_expansion(
+        self,
+        num_terms: int,
+        sort_order: SortOrder | SortOrderLiteral = None,
+        has_duplicates: bool = True,
+        stream=None,
+    ) -> PauliExpansion:
         """
         Allocates a new PauliExpansion with the specified capacity.
         
@@ -1436,22 +1810,24 @@ class PauliExpansionView:
         device_id = self._library_handle.device_id
         backend = self.base.package
         if backend == "numpy":
-            raise RuntimeError("Cannot allocate expansion: base expansion is on CPU. Transfer to GPU first using .to(device, package=...)")
+            raise RuntimeError(
+                "Cannot allocate expansion: base expansion is on CPU. "
+                "Transfer to GPU first using .to(device, package=...)")
         # A zero-term result still needs one aligned slot. create_pauli_expansion rejects a zero-size buffer.
         num_terms = max(int(num_terms), 1)
         # Get the tensor holder type for the backend
         tensor_type = tensor_wrapper._TENSOR_TYPES[backend]
         
         # Calculate buffer shapes
-        ints_per_string = cupp.get_num_packed_integers(num_qubits)
-        xz_bits_shape = (num_terms, 2 * ints_per_string)
+        ints_per_string = cupp.get_num_packed_integers_per_pauli_string(num_qubits)
+        packed_paulis_shape = (num_terms, ints_per_string)
         coefs_shape = (num_terms,)
         
         # Allocate tensors using the package's native allocator
         maybe_register_package(backend)
         stream_holder = nvmath_utils.get_or_create_stream(device_id, stream, backend)
-        xz_bits_holder = tensor_type.empty(
-            xz_bits_shape, device_id=device_id, dtype="uint64", stream_holder=stream_holder
+        packed_paulis_holder = tensor_type.empty(
+            packed_paulis_shape, device_id=device_id, dtype="uint64", stream_holder=stream_holder
         )
         coefs_holder = tensor_type.empty(
             coefs_shape, device_id=device_id, dtype=dtype, stream_holder=stream_holder
@@ -1461,10 +1837,11 @@ class PauliExpansionView:
             self._library_handle,
             num_qubits,
             0,  # num_terms starts at 0, capacity is determined by buffer size
-            xz_bits_holder,
+            packed_paulis_holder,
             coefs_holder,
             sort_order=sort_order,
             has_duplicates=has_duplicates,
+            pauli_encoding=self.base.pauli_encoding,
             options=PauliExpansionOptions(
                 allocator=self._workspace._allocator,
                 memory_limit=self._workspace.memory_limit,
@@ -1472,26 +1849,26 @@ class PauliExpansionView:
             ),
         )
 
-    def apply_gate(self,
-                   gate: QuantumOperator,
-                   truncation: Truncation | None = None,
-                   expansion_out: Optional["PauliExpansion"] = None,
-                   adjoint: bool = False,
-                   sort_order: SortOrder | SortOrderLiteral = None,
-                   keep_duplicates: bool = False,
-                   rehearse: bool | None = None,
-                   stream = None) -> GateApplicationRehearsalInfo | PauliExpansion:
+    def apply_operator(self,
+                       operator: QuantumOperator,
+                       truncation: Truncation | None = None,
+                       expansion_out: Optional["PauliExpansion"] = None,
+                       adjoint: bool = False,
+                       sort_order: SortOrder | SortOrderLiteral = None,
+                       keep_duplicates: bool = False,
+                       rehearse: bool | None = None,
+                       stream = None) -> OperatorApplicationRehearsalInfo | PauliExpansion:
         """
         Applies a quantum operator to the Pauli expansion view.
 
-        The truncation is applied during gate application.
+        The truncation is applied during operator application.
         
         If ``rehearse=True``, only the prepare phase is executed to determine resource requirements.
 
         In multi-process execution, ``expansion_out`` receives the calling
         process's local result, and rehearsed capacity and workspace
         requirements are process-local. This operation is collective: all
-        processes must use equivalent gates and the same ``adjoint``,
+        processes must use equivalent operators and the same ``adjoint``,
         ``truncation``, ``sort_order``, and ``keep_duplicates`` values.
         ``sort_order`` describes local ordering, while
         ``keep_duplicates=False`` guarantees global deduplication. Duplicate
@@ -1502,11 +1879,11 @@ class PauliExpansionView:
         local capacity than rehearsal reports.
         
         Args:
-            gate: The gate to apply.
+            operator: The quantum operator to apply.
             truncation: Truncation strategy to apply (optional).
             expansion_out: The Pauli expansion to write the result to. If not provided,
                 a new expansion will be allocated with the required capacity.
-            adjoint: Whether to apply the adjoint of the gate (defaults to False).
+            adjoint: Whether to apply the adjoint of the operator (defaults to False).
             sort_order: Sort order for the output expansion. One of ``None`` or ``"internal"``
                 (defaults to ``None``).
             keep_duplicates: Whether to keep duplicate Pauli strings in the output (defaults to False).
@@ -1533,7 +1910,10 @@ class PauliExpansionView:
                 "Create a non-rehearsal expansion using rehearsal_expansion.from_empty(...) or use rehearse=True."
             )
         
-        self._logger.info(f"Starting apply_gate: gate={gate}, adjoint={adjoint}, sort_order={sort_order}, rehearse={rehearse}")
+        self._logger.info(
+            f"Starting apply_operator: operator={operator}, adjoint={adjoint}, "
+            f"sort_order={sort_order}, rehearse={rehearse}"
+        )
         
         stream_package = self.base._package if self.base._package != "numpy" else "cuda"
         maybe_register_package(stream_package)
@@ -1543,16 +1923,17 @@ class PauliExpansionView:
         truncation_strategies = create_truncation_strategies(truncation)
         cupp_sort_order = sort_order_to_cupp(sort_order)
 
-        # Reject out-of-range qubit indices.
-        gate._validate_against_num_qubits(self.base.num_qubits)
+        # Re-check the operator's current qubit indices (type, sign, uniqueness) and their range.
+        operator._validate_against_num_qubits(self.base.num_qubits)
 
-        with gate._as_c_operator(self._library_handle) as gate_ptr:
+        with operator._as_c_operator(self._library_handle) as operator_ptr:
             # Prepare phase
             self._logger.debug("Preparing operator application...")
-            xz_size, coef_size = cupp.pauli_expansion_view_prepare_operator_application(
+            pauli_bytes, coef_size = cupp.pauli_expansion_view_prepare_operator_application(
                 int(self._library_handle),
                 int(self),
-                gate_ptr,
+                operator_ptr,
+                int(adjoint),
                 int(cupp_sort_order),
                 int(keep_duplicates),
                 len(truncation_strategies),
@@ -1567,17 +1948,19 @@ class PauliExpansionView:
             
             if rehearse:
                 self._logger.info(f"Rehearsal complete: {num_terms} terms required")
-                return GateApplicationRehearsalInfo(device_ws, host_ws, num_terms)
+                return OperatorApplicationRehearsalInfo(device_ws, host_ws, num_terms)
             
             # Compute phase - allocate expansion_out if not provided
             if expansion_out is None:
                 self._logger.debug(f"Allocating output expansion with capacity {num_terms}")
                 expansion_out = self._allocate_expansion(num_terms)
             else:
-                # A narrower X/Z-bit row is undefined at the C layer (it is asserted, not returned).
                 self._check_output_compatible(expansion_out, "expansion_out")
+                # TODO: rank-local between collective calls, so it can hang the other ranks (see the module's top).
                 if expansion_out.capacity < num_terms:
-                    raise ValueError(f"Expansion out capacity is too small, required {num_terms} terms, got {expansion_out.capacity} terms")
+                    raise ValueError(
+                        f"Expansion out capacity is too small, required {num_terms} terms, "
+                        f"got {expansion_out.capacity} terms")
             
             timing = bool(self._logger.handlers)
             with self._workspace.scratch_context(device_ws, host_ws, stream_holder) as (_, _dev_buf, _host_buf):
@@ -1586,7 +1969,7 @@ class PauliExpansionView:
                         int(self._library_handle),
                         int(self),
                         int(expansion_out),
-                        gate_ptr,
+                        operator_ptr,
                         int(adjoint),
                         int(cupp_sort_order),
                         int(keep_duplicates),
@@ -1597,9 +1980,11 @@ class PauliExpansionView:
                     )
                 expansion_out._update_stamp += 1
                 if elapsed.data is not None:
-                    self._logger.info(f"Gate application completed in {elapsed.data:.3f} ms, output has {expansion_out.num_terms} terms")
+                    self._logger.info(
+                        f"Operator application completed in {elapsed.data:.3f} ms, "
+                        f"output has {expansion_out.num_terms} terms")
                 else:
-                    self._logger.info(f"Gate application completed, output has {expansion_out.num_terms} terms")
+                    self._logger.info(f"Operator application completed, output has {expansion_out.num_terms} terms")
                 
                 return expansion_out
 
@@ -1629,21 +2014,17 @@ class PauliExpansionView:
         """
         return self.base.storage_location
     
-    @property
-    def _term(self, term_index: int) -> "PauliTerm":
+    def _term(self, term_index: int):
         """
         The Pauli term at the specified index.
         """
         return cupp.pauli_expansion_view_get_term(int(self._library_handle), self._ptr, term_index)
-    
-    @property
-    def _zero_state(self) -> Sequence[int]:
-        """
-        The zero state ``|0...0>``.
-        """
-        return self.base._zero_state
-    
-    def trace_with_zero_state(self, rehearse: bool | None = None, stream = None) -> RehearsalInfo | tuple[float | complex, float]:
+
+    def trace_with_zero_state(
+        self,
+        rehearse: bool | None = None,
+        stream=None,
+    ) -> RehearsalInfo | tuple[float | complex, float]:
         """
         Computes the trace of the Pauli expansion view with the zero state ``|0...0>``.
 
@@ -1671,42 +2052,7 @@ class PauliExpansionView:
         Raises:
             RuntimeError: If the base expansion is a rehearsal expansion and rehearse=False.
         """
-        return self._trace_with_basis_state(self._zero_state, rehearse=rehearse, stream=stream)
-
-    def _trace_with_basis_state(self, comp_basis_state: Sequence[int], rehearse: bool | None = None, stream = None) -> RehearsalInfo | tuple[float | complex, float]:
-        """
-        Computes the trace of the Pauli expansion view with a given quantum state
-        expressed in the computational basis.
-        
-        Currently only the zero state ``|0...0>`` is supported. The computational basis
-        state can be None (to indicate the zero state) or an array of zeros.
-        
-        If ``rehearse=True``, only the prepare phase is executed to determine resource requirements.
-        
-        Args:
-            comp_basis_state: Quantum state in computational basis (bit-string).
-                Can be None to indicate the zero state ``|0...0>``, or an array-like
-                of uint32 values (must all be zeros for now). If provided, should be
-                on host memory.
-            rehearse: If True, only rehearse the operation. If None (default), automatically
-                set to True for rehearsal expansions, False otherwise.
-            stream: A stream object from the array package, a stream pointer (int), or None
-                to use the package's current stream.
-        
-        Returns:
-            If rehearse=True: A RehearsalInfo with the required resources.
-            If rehearse=False: A tuple ``(trace_significand, trace_exponent)`` where
-            ``trace = trace_significand * pow(2, trace_exponent)``.
-        
-        Raises:
-            ValueError: If a state other than the zero state is provided (not yet supported).
-            RuntimeError: If the base expansion is a rehearsal expansion and rehearse=False.
-        """
         # Resolve rehearse default based on base expansion's rehearsal status
-        if comp_basis_state == None:
-            comp_basis_state = self._zero_state
-        if comp_basis_state != self._zero_state:
-            raise ValueError("Only the zero state |0...0> is currently supported")
         if rehearse is None:
             rehearse = self.base._is_rehearsal
         if self.base._is_rehearsal and not rehearse:
@@ -1722,10 +2068,6 @@ class PauliExpansionView:
         stream_holder = nvmath_utils.get_or_create_stream(
             self._library_handle.device_id, stream, stream_package)
 
-        # Convert comp_basis_state to host array if provided
-        if comp_basis_state is not None:
-            comp_basis_state = np.asarray(comp_basis_state, dtype=np.uint32)
-        
         # Prepare workspace
         self._logger.debug("Preparing trace computation...")
         cupp.pauli_expansion_view_prepare_trace_with_zero_state(
@@ -1756,6 +2098,10 @@ class PauliExpansionView:
                     trace_exponent_buffer.ctypes.data,
                     int(self._workspace),
                     stream_holder.ptr)
+            # The Python return value is this host buffer. Non-blocking mode does not
+            # wait for the compute stream, so a later caller sync would be too late.
+            if not self._blocking:
+                stream_holder.obj.sync()
         
         if elapsed.data is not None:
             self._logger.info(f"Trace computation completed in {elapsed.data:.3f} ms")
@@ -1765,7 +2111,13 @@ class PauliExpansionView:
         return (trace_significand_buffer[0].item(), float(trace_exponent_buffer[0]))
     
 
-    def product_trace(self, other: "PauliExpansionView", adjoint: bool = False, rehearse: bool | None = None, stream = None) -> RehearsalInfo | tuple[float | complex, float]:
+    def product_trace(
+        self,
+        other: "PauliExpansionView",
+        adjoint: bool = False,
+        rehearse: bool | None = None,
+        stream=None,
+    ) -> RehearsalInfo | tuple[float | complex, float]:
         """
         Computes the product trace Tr(self^† * other) or Tr(self * other) of two Pauli expansion views.
         
@@ -1798,7 +2150,7 @@ class PauliExpansionView:
             ``trace = trace_significand * pow(2, trace_exponent)``.
         
         Raises:
-            ValueError: If the views have different numbers of qubits or data types.
+            ValueError: If the views have different numbers of qubits, Pauli encodings, or data types.
             RuntimeError: If either expansion is a rehearsal expansion and rehearse=False.
         """
         # Resolve rehearse default: True if either base expansion is a rehearsal expansion
@@ -1816,17 +2168,23 @@ class PauliExpansionView:
                     "Create a non-rehearsal expansion using rehearsal_expansion.from_empty(...) or use rehearse=True."
                 )
         
-        self._logger.info(f"Starting product_trace: {self.base.num_terms} x {other.base.num_terms} terms, adjoint={adjoint}, rehearse={rehearse}")
+        self._logger.info(
+            f"Starting product_trace: {self.base.num_terms} x {other.base.num_terms} terms, adjoint={adjoint}, "
+            f"rehearse={rehearse}")
         
         stream_package = self.base.package if self.base.package != "numpy" else "cuda"
         maybe_register_package(stream_package)
         stream_holder = nvmath_utils.get_or_create_stream(
             self._library_handle.device_id, stream, stream_package)
         
-        # Validate that both views have the same number of qubits and data type
+        # Validate that both views have matching shape, encoding, and data type.
         if self.base.num_qubits != other.base.num_qubits:
             raise ValueError(f"Views must have the same number of qubits, got {self.base.num_qubits} and {other.base.num_qubits}")
-        
+        if self.base.pauli_encoding != other.base.pauli_encoding:
+            raise ValueError(
+                "Views must have the same Pauli encoding, got "
+                f"{self.base.pauli_encoding.name} and {other.base.pauli_encoding.name}"
+            )
         if self.base.dtype != other.base.dtype:
             raise ValueError(f"Views must have the same data type, got {self.base.dtype} and {other.base.dtype}")
         if self.base._library_handle != other.base._library_handle:
@@ -1872,6 +2230,10 @@ class PauliExpansionView:
                     trace_exponent_buffer.ctypes.data,
                     int(self._workspace),
                     stream_holder.ptr)
+            # The Python return value is this host buffer. Non-blocking mode does not
+            # wait for the compute stream, so a later caller sync would be too late.
+            if not self._blocking:
+                stream_holder.obj.sync()
             
             if elapsed.data is not None:
                 self._logger.info(f"Product trace completed in {elapsed.data:.3f} ms")
@@ -1880,7 +2242,13 @@ class PauliExpansionView:
             
             return (trace_significand_buffer[0].item(), float(trace_exponent_buffer[0]))
     
-    def sort(self, expansion_out: Optional["PauliExpansion"] = None, sort_order: SortOrder | SortOrderLiteral = "internal", rehearse: bool | None = None, stream = None) -> RehearsalInfo | PauliExpansion:
+    def sort(
+        self,
+        expansion_out: Optional["PauliExpansion"] = None,
+        sort_order: SortOrder | SortOrderLiteral = "internal",
+        rehearse: bool | None = None,
+        stream=None,
+    ) -> RehearsalInfo | PauliExpansion:
         """
         Sorts the Pauli expansion view by the specified sorting order and writes the result to the output expansion.
         
@@ -1894,8 +2262,9 @@ class PauliExpansionView:
         Args:
             expansion_out: The Pauli expansion to write the sorted result to. If not provided,
                 a new expansion will be allocated with the required capacity.
-            sort_order: Sort order to apply. One of ``"internal"`` or ``"little_endian_bitwise"``
-                (defaults to ``"internal"``). Note: ``None`` is not valid for sort operations.
+            sort_order: Sort order to apply. One of ``"internal"`` or ``"little_endian_ascending"``
+                (defaults to ``"internal"``). Note: ``None`` and :attr:`SortOrder.NONE` are
+                not valid for sort operations.
             rehearse: If True, only rehearse the operation. If None (default), automatically
                 set to True for rehearsal expansions, False otherwise.
             stream: A stream object from the array package, a stream pointer (int), or None
@@ -1906,13 +2275,13 @@ class PauliExpansionView:
             If rehearse=False: The output PauliExpansion.
         
         Raises:
-            ValueError: If sort_order is ``None``.
+            ValueError: If sort_order is ``None`` or :attr:`SortOrder.NONE`.
             RuntimeError: If the base expansion is a rehearsal expansion and rehearse=False.
         """
         if expansion_out is self.base:
             raise ValueError("expansion_out must not alias the input expansion (got expansion_out is view.base)")
-        if sort_order is None:
-            raise ValueError("sort_order cannot be None for sort operations")
+        if sort_order is None or sort_order == SortOrder.NONE:
+            raise ValueError("sort_order cannot be None or SortOrder.NONE for sort operations")
         # Resolve rehearse default based on base expansion's rehearsal status
         if rehearse is None:
             rehearse = self.base._is_rehearsal
@@ -1946,7 +2315,7 @@ class PauliExpansionView:
         
         if rehearse:
             self._logger.info("Rehearsal complete for sort")
-            return GateApplicationRehearsalInfo(device_ws, host_ws, num_terms)
+            return OperatorApplicationRehearsalInfo(device_ws, host_ws, num_terms)
         
         # Compute phase - allocate expansion_out if not provided
         # Sort output has same number of terms as input
@@ -1976,7 +2345,13 @@ class PauliExpansionView:
         return expansion_out
 
     
-    def deduplicate(self, expansion_out: Optional["PauliExpansion"] = None, sort_order: SortOrder | SortOrderLiteral = None, rehearse: bool | None = None, stream = None) -> RehearsalInfo | PauliExpansion:
+    def deduplicate(
+        self,
+        expansion_out: Optional["PauliExpansion"] = None,
+        sort_order: SortOrder | SortOrderLiteral = None,
+        rehearse: bool | None = None,
+        stream=None,
+    ) -> RehearsalInfo | PauliExpansion:
         """
         Deduplicates the Pauli expansion view (removes duplicate Pauli strings and 
         sums their coefficients) and writes the result to the output expansion.
@@ -2053,7 +2428,7 @@ class PauliExpansionView:
         required_terms = num_terms_in if num_ranks <= 1 else 2 * num_terms_in
         if rehearse:
             self._logger.info("Rehearsal complete for deduplicate")
-            return GateApplicationRehearsalInfo(device_ws, host_ws, required_terms)
+            return OperatorApplicationRehearsalInfo(device_ws, host_ws, required_terms)
 
         # Compute phase - allocate expansion_out if not provided
         if expansion_out is None:
@@ -2075,13 +2450,21 @@ class PauliExpansionView:
                     stream_holder.ptr)
             expansion_out._update_stamp += 1
             if elapsed.data is not None:
-                self._logger.info(f"Deduplicate completed in {elapsed.data:.3f} ms, {num_terms_in} -> {expansion_out.num_terms} terms")
+                self._logger.info(
+                    f"Deduplicate completed in {elapsed.data:.3f} ms, "
+                    f"{num_terms_in} -> {expansion_out.num_terms} terms")
             else:
                 self._logger.info(f"Deduplicate completed, {num_terms_in} -> {expansion_out.num_terms} terms")
         
         return expansion_out
     
-    def truncate(self, expansion_out: Optional["PauliExpansion"] = None, truncation: Truncation | None = None, rehearse: bool | None = None, stream = None) -> RehearsalInfo | PauliExpansion:
+    def truncate(
+        self,
+        expansion_out: Optional["PauliExpansion"] = None,
+        truncation: Truncation | None = None,
+        rehearse: bool | None = None,
+        stream=None,
+    ) -> RehearsalInfo | PauliExpansion:
         """
         Truncates the Pauli expansion view based on the given truncation strategy
         and writes the result to the output expansion.
@@ -2148,7 +2531,7 @@ class PauliExpansionView:
         # Truncation output has at most as many terms as input
         if rehearse:
             self._logger.info("Rehearsal complete for truncate")
-            return GateApplicationRehearsalInfo(device_ws, host_ws, num_terms_in)
+            return OperatorApplicationRehearsalInfo(device_ws, host_ws, num_terms_in)
         
         # Compute phase - allocate expansion_out if not provided
         if expansion_out is None:
@@ -2216,7 +2599,8 @@ class PauliExpansionView:
             If ``rehearse=False``: the cotangent :class:`PauliExpansion`.
         """
         if cotangent_expansion is self.base:
-            raise ValueError("cotangent_expansion must not alias the input expansion (got cotangent_expansion is view.base)")
+            raise ValueError(
+                "cotangent_expansion must not alias the input expansion (got cotangent_expansion is view.base)")
         if rehearse is None:
             rehearse = self.base._is_rehearsal
         if self.base._is_rehearsal and not rehearse:
@@ -2239,7 +2623,7 @@ class PauliExpansionView:
             int(self),
             self._workspace.memory_limit,
             int(self._workspace))
-        required_terms = required_coef_bytes // self.base._coefs.itemsize if required_coef_bytes > 0 else 0
+        required_terms = required_coef_bytes // self.base._coefs.itemsize
 
         device_ws, host_ws = self._workspace.get_required_sizes()
         self._logger.debug(
@@ -2259,7 +2643,8 @@ class PauliExpansionView:
             self._check_output_compatible(cotangent_expansion, "cotangent_expansion")
             if cotangent_expansion.capacity < required_terms:
                 raise ValueError(
-                    f"cotangent_expansion capacity is too small, required {required_terms} terms, got {cotangent_expansion.capacity} terms"
+                    f"cotangent_expansion capacity is too small, required {required_terms} terms, "
+                    f"got {cotangent_expansion.capacity} terms"
                 )
 
         # Compute
@@ -2358,6 +2743,11 @@ class PauliExpansionView:
         # C-side INVALID_VALUE (or, for a dtype mismatch, silently wrong cotangents).
         if self.base.num_qubits != other.base.num_qubits:
             raise ValueError(f"Views must have the same number of qubits, got {self.base.num_qubits} and {other.base.num_qubits}")
+        if self.base.pauli_encoding != other.base.pauli_encoding:
+            raise ValueError(
+                "Views must have the same Pauli encoding, got "
+                f"{self.base.pauli_encoding.name} and {other.base.pauli_encoding.name}"
+            )
         if self.base.dtype != other.base.dtype:
             raise ValueError(f"Views must have the same data type, got {self.base.dtype} and {other.base.dtype}")
         if self.base._library_handle != other.base._library_handle:
@@ -2378,8 +2768,8 @@ class PauliExpansionView:
             int(other),
             self._workspace.memory_limit,
             int(self._workspace))
-        required_terms1 = required_coef_bytes1 // self.base._coefs.itemsize if required_coef_bytes1 > 0 else 0
-        required_terms2 = required_coef_bytes2 // other.base._coefs.itemsize if required_coef_bytes2 > 0 else 0
+        required_terms1 = required_coef_bytes1 // self.base._coefs.itemsize
+        required_terms2 = required_coef_bytes2 // other.base._coefs.itemsize
 
         device_ws, host_ws = self._workspace.get_required_sizes()
         self._logger.debug(
@@ -2403,7 +2793,8 @@ class PauliExpansionView:
             self._check_output_compatible(cotangent_expansion1, "cotangent_expansion1")
             if cotangent_expansion1.capacity < required_terms1:
                 raise ValueError(
-                    f"cotangent_expansion1 capacity is too small, required {required_terms1} terms, got {cotangent_expansion1.capacity} terms"
+                    f"cotangent_expansion1 capacity is too small, required {required_terms1} terms, "
+                    f"got {cotangent_expansion1.capacity} terms"
                 )
         if cotangent_expansion2 is None:
             alloc_capacity = max(required_terms2, 1)
@@ -2413,7 +2804,8 @@ class PauliExpansionView:
             self._check_output_compatible(cotangent_expansion2, "cotangent_expansion2")
             if cotangent_expansion2.capacity < required_terms2:
                 raise ValueError(
-                    f"cotangent_expansion2 capacity is too small, required {required_terms2} terms, got {cotangent_expansion2.capacity} terms"
+                    f"cotangent_expansion2 capacity is too small, required {required_terms2} terms, "
+                    f"got {cotangent_expansion2.capacity} terms"
                 )
 
         # Compute
@@ -2444,9 +2836,9 @@ class PauliExpansionView:
         cotangent_expansion2._update_stamp += 1
         return cotangent_expansion1, cotangent_expansion2
 
-    def apply_gate_backward_diff(
+    def apply_operator_backward_diff(
         self,
-        gate: QuantumOperator,
+        operator: QuantumOperator,
         cotangent_out: "PauliExpansionView",
         truncation: "Truncation | None" = None,
         cotangent_in: "PauliExpansion | None" = None,
@@ -2456,8 +2848,8 @@ class PauliExpansionView:
         keep_duplicates: bool = False,
         rehearse: bool | None = None,
         stream=None,
-    ) -> "GateApplicationRehearsalInfo | tuple[PauliExpansion, np.ndarray | None]":
-        """Backward pass for :meth:`apply_gate`.
+    ) -> "OperatorApplicationRehearsalInfo | tuple[PauliExpansion, np.ndarray | None]":
+        """Backward pass for :meth:`apply_operator`.
 
         Computes the input cotangent (written to *cotangent_in*) and accumulates
         parameter gradients into *param_grads_out* (or an auto-allocated buffer).
@@ -2466,7 +2858,7 @@ class PauliExpansionView:
             This method does not presently support multi-process execution.
 
         Args:
-            gate: The quantum operator (must match the forward :meth:`apply_gate` call).
+            operator: The quantum operator (must match the forward :meth:`apply_operator` call).
             cotangent_out: Cotangent of the forward output, as a
                 :class:`PauliExpansionView`.
             truncation: Truncation strategy (must match the forward call).
@@ -2474,7 +2866,7 @@ class PauliExpansionView:
                 cotangent.  If ``None``, one is allocated automatically. It must
                 not be the expansion this view or *cotangent_out* is based on.
             param_grads_out: A numpy array to accumulate parameter gradients into.
-                Must have shape ``(gate.num_differentiable_params,)`` and dtype
+                Must have shape ``(operator.num_differentiable_params,)`` and dtype
                 matching the expansion coefficient type, and be writeable.  If ``None`` (default),
                 a zeroed numpy array of the correct shape/dtype is allocated
                 automatically.
@@ -2485,18 +2877,18 @@ class PauliExpansionView:
             stream: A stream object, stream pointer (int), or None.
 
         Returns:
-            If ``rehearse=True``: a :class:`GateApplicationRehearsalInfo`.
+            If ``rehearse=True``: an :class:`OperatorApplicationRehearsalInfo`.
             If ``rehearse=False``: a tuple ``(cotangent_in, param_grads)`` where
             *cotangent_in* is the input cotangent :class:`PauliExpansion` and
             *param_grads* is a numpy array of parameter gradients (or ``None``
             for non-differentiable operators).
         """
         # C uses cotangent_in as scratch while still reading both inputs, so an alias corrupts them.
-        cotangent_out_base = cotangent_out.base if isinstance(cotangent_out, PauliExpansionView) else cotangent_out
         if cotangent_in is self.base:
             raise ValueError("cotangent_in must not alias the input expansion (got cotangent_in is view.base)")
-        if cotangent_in is cotangent_out_base:
-            raise ValueError("cotangent_in must not alias the cotangent_out expansion (got cotangent_in is cotangent_out.base)")
+        if cotangent_in is cotangent_out.base:
+            raise ValueError(
+                "cotangent_in must not alias the cotangent_out expansion (got cotangent_in is cotangent_out.base)")
         if rehearse is None:
             rehearse = self.base._is_rehearsal
         if self.base._is_rehearsal and not rehearse:
@@ -2506,7 +2898,7 @@ class PauliExpansionView:
             )
 
         self._logger.info(
-            f"Starting apply_gate_backward_diff: gate={gate}, adjoint={adjoint}, "
+            f"Starting apply_operator_backward_diff: operator={operator}, adjoint={adjoint}, "
             f"sort_order={sort_order}, rehearse={rehearse}"
         )
 
@@ -2532,17 +2924,19 @@ class PauliExpansionView:
         # Infer gradient dtype from the expansion's coefficient type
         grad_dtype = str(self.base._coefs.dtype)
 
-        # Reject out-of-range qubit indices.
-        gate._validate_against_num_qubits(self.base.num_qubits)
+        # Re-check the operator's current qubit indices (type, sign, uniqueness) and their range.
+        operator._validate_against_num_qubits(self.base.num_qubits)
 
-        with gate._as_c_operator_with_grad(self._library_handle, param_grads_out, grad_dtype) as (gate_ptr, param_grads):
+        with operator._as_c_operator_with_grad(
+                self._library_handle, param_grads_out, grad_dtype) as (operator_ptr, param_grads):
             # Prepare: get required buffer sizes for cotangent_in and workspace
             self._logger.debug("Preparing backward operator application...")
             _, coef_size = cupp.pauli_expansion_view_prepare_operator_application_backward_diff(
                 int(self._library_handle),
                 int(self),                          # viewIn
                 int(cotangent_out),                 # cotangentOut
-                gate_ptr,                           # quantumOperator
+                operator_ptr,                       # quantumOperator
+                int(adjoint),                       # adjoint
                 int(cupp_sort_order),               # sortOrder
                 int(keep_duplicates),               # keepDuplicates
                 len(truncation_strategies) if truncation else 0,
@@ -2551,7 +2945,7 @@ class PauliExpansionView:
                 int(self._workspace))
 
             device_ws, host_ws = self._workspace.get_required_sizes()
-            num_terms = coef_size // self.base._coefs.itemsize if coef_size > 0 else 0
+            num_terms = coef_size // self.base._coefs.itemsize
             self._logger.debug(
                 f"Prepare complete: cotangent_in needs {num_terms} terms, "
                 f"device_ws={device_ws}, host_ws={host_ws}"
@@ -2559,7 +2953,7 @@ class PauliExpansionView:
 
             if rehearse:
                 self._logger.info(f"Rehearsal complete: cotangent_in needs {num_terms} terms")
-                return GateApplicationRehearsalInfo(device_ws, host_ws, num_terms)
+                return OperatorApplicationRehearsalInfo(device_ws, host_ws, num_terms)
 
             # Allocate cotangent_in if not provided (capacity >= 1 to avoid zero-sized buffers)
             if cotangent_in is None:
@@ -2582,7 +2976,7 @@ class PauliExpansionView:
                         int(self),                      # viewIn
                         int(cotangent_out),              # cotangentOut
                         int(cotangent_in),               # cotangentIn
-                        gate_ptr,                        # quantumOperator
+                        operator_ptr,                    # quantumOperator
                         int(adjoint),
                         int(cupp_sort_order),
                         int(keep_duplicates),
@@ -2592,9 +2986,9 @@ class PauliExpansionView:
                         stream_holder.ptr)
 
             if elapsed.data is not None:
-                self._logger.info(f"apply_gate_backward_diff completed in {elapsed.data:.3f} ms")
+                self._logger.info(f"apply_operator_backward_diff completed in {elapsed.data:.3f} ms")
             else:
-                self._logger.info("apply_gate_backward_diff completed")
+                self._logger.info("apply_operator_backward_diff completed")
 
             cotangent_in._update_stamp += 1
             return cotangent_in, param_grads

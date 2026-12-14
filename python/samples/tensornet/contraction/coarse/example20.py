@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2024, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -7,8 +6,8 @@ Example illustrating a simple memory manager plugin using a PyTorch tensor as a 
 """
 import logging
 import torch
+from nvmath import MemoryPointer
 
-from cuquantum import MemoryPointer
 from cuquantum.tensornet import contract
 
 

@@ -1,16 +1,33 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Access to the required nvmath.distributed runtime."""
+"""Access to the required nvmath.distributed runtime and buffer-based
+cross-rank agreement."""
 
 from __future__ import annotations
 
+import hashlib
+
+import numpy
 from nvmath import distributed as _nvmath_distributed
+from nvmath.distributed.process_group import ReductionOp
+
+
+def get_nvmath_context():
+    """Return the initialized nvmath.distributed context, whatever its process group."""
+    distributed_context = _nvmath_distributed.get_context()
+    if distributed_context is None:
+        raise RuntimeError(
+            "nvmath.distributed must be initialized before using the cuquantum "
+            "distributed APIs. Refer to "
+            "https://docs.nvidia.com/cuda/nvmath-python/latest/distributed-apis/"
+            "runtime.html for more information."
+        )
+    return distributed_context
 
 
 def get_distributed_context():
-    """Return the initialized nvmath.distributed context.
+    """Return the initialized nvmath.distributed context, with an MPI process group.
 
     The initialized runtime is the single source of truth for the process
     universe (rank/size for all layout math) and the per-process device. The
@@ -18,14 +35,7 @@ def get_distributed_context():
     configured with an MPI communicator, and layout math computed against a
     different kind of process group could not be checked against it.
     """
-    distributed_context = _nvmath_distributed.get_context()
-    if distributed_context is None:
-        raise RuntimeError(
-            "nvmath.distributed must be initialized (with an MPI process group) "
-            "before using the cuquantum distributed APIs. Refer to "
-            "https://docs.nvidia.com/cuda/nvmath-python/latest/distributed-apis/"
-            "runtime.html for more information."
-        )
+    distributed_context = get_nvmath_context()
     from nvmath.distributed.process_group import MPIProcessGroup
 
     if not isinstance(distributed_context.process_group, MPIProcessGroup):
@@ -42,58 +52,64 @@ def get_process_group():
     return get_distributed_context().process_group
 
 
-def ballot(local_error: Exception | None, *, what: str = "the distributed operation"):
-    """Agree collectively on whether every rank's rank-local pre-checks
-    succeeded, so a failure strands no rank in a collective call its peer
-    never reaches. Opt-in only
-    (``DistributedContractionOptions.collective_error_agreement=True``) --
-    see ``DistributedBinaryContraction``'s docstring for why this isn't the
-    default.
+def spec_fingerprint(*items) -> int:
+    """Return a 62-bit fingerprint of rank-invariant call metadata.
 
-    ``plan()`` calls several collective native functions (descriptor
-    creation, Create, Prepare); the Python-side validation that runs before
-    them (handle/device/dtype checks, output allocation, shape checks) is
-    rank-local. Without this, a rank whose local operand happens to be
-    malformed raises and never reaches those collective calls, while a peer
-    with a well-formed operand proceeds into one and blocks forever waiting
-    for the rank that already bailed out.
-
-    Requires ``nvmath.distributed`` to be initialized, exactly like
-    ``nvmath.distributed.linalg``'s own solvers (see e.g.
-    ``DirectSolver``'s ``_verify_and_snapshot_context``, which raises the
-    same way) -- unlike ``runtime.get_process_group()`` elsewhere in this
-    package, there is deliberately NO fallback to ``MPI.COMM_WORLD`` here:
-    that fallback can silently resolve a DIFFERENT (super/sub-)set of ranks
-    than whatever communicator is actually configured on the cutensornet
-    handle via ``distributed_reset_configuration``, which would make the
-    ballot itself hang rather than the failure it's meant to prevent.
-
-    If every rank is ok, returns normally. If this rank itself failed
-    locally, re-raises its OWN exception (preserving its type/message,
-    e.g. ValueError/TypeError) once every rank has agreed to stop -- a
-    peer that only fails because ANOTHER rank failed has no original
-    exception of its own, so it gets a generic collective RuntimeError
-    instead.
+    Every rank hashes the same canonical text, so equal fingerprints across
+    ranks indicate consistent arguments without serializing Python objects
+    through the communicator.
     """
-    distributed_ctx = _nvmath_distributed.get_context()
-    if distributed_ctx is None:
+    text = "\x1f".join(repr(item) for item in items).encode()
+    digest = hashlib.blake2b(text, digest_size=8).digest()
+    return int.from_bytes(digest, "little") >> 2
+
+
+def agree(
+    process_group,
+    local_error: Exception | None,
+    *,
+    fingerprint: int | None = None,
+    what: str = "the distributed operation",
+):
+    """Collectively agree that every rank passed its rank-local checks.
+
+    One buffer allreduce carries a failure flag and, optionally, a
+    fingerprint of the call metadata (compared through its maximum and
+    negated minimum). When any rank failed, or the fingerprints differ,
+    every rank raises: a rank re-raises its own exception, the others raise
+    a ``RuntimeError`` naming the peer failure. Nobody proceeds into a
+    collective native call that a peer will never reach.
+    """
+    fp = 0 if fingerprint is None else int(fingerprint)
+    buf = numpy.array([int(local_error is not None), fp, -fp], dtype=numpy.int64)
+    process_group.allreduce_buffer(buf, op=ReductionOp.MAX)
+    failed, fp_max, neg_fp_min = (int(v) for v in buf)
+    if failed:
+        if local_error is not None:
+            raise local_error
         raise RuntimeError(
-            "options.collective_error_agreement=True requires the nvmath.distributed "
-            "runtime to be initialized; call nvmath.distributed.initialize(...) first, or "
-            "leave collective_error_agreement=False (the default) and handle "
-            "rank-divergent failures yourself."
+            f"{what} failed on at least one peer rank; every rank raises "
+            "together so that no rank waits in a collective call"
         )
-    payload = (local_error is None, str(local_error) if local_error is not None else None)
+    if fp_max != -neg_fp_min:
+        raise ValueError(
+            f"{what} was called with inconsistent arguments across ranks "
+            "(for example different expressions, data types, distributions, or arguments given)"
+        )
 
-    def _first_failure(a, b):
-        return a if not a[0] else b
 
-    ok, message = distributed_ctx.process_group.allreduce_object(payload, op=_first_failure)
-    if ok:
-        return
-    if local_error is not None:
-        raise local_error
-    raise RuntimeError(
-        f"{what} failed on at least one peer rank "
-        f"(collectively reported so every rank raises together): {message}"
-    )
+def agree_on(what, check, *, fingerprint=None):
+    """Run the rank-local ``check()`` and agree collectively on its outcome.
+
+    Every process raises when any process fails, so no process is left waiting in
+    a later collective call that a peer never reaches. A ``fingerprint`` of
+    rank-invariant call metadata is compared across the processes as well.
+    """
+    process_group = get_nvmath_context().process_group
+    result = error = None
+    try:
+        result = check()
+    except Exception as exc:
+        error = exc
+    agree(process_group, error, fingerprint=fingerprint, what=what)
+    return result

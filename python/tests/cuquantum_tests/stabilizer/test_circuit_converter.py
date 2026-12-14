@@ -1,5 +1,4 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Tests for cuStabilizer circuit converters (deltakit-stim dialect)."""
@@ -39,15 +38,29 @@ RL 0 1
     assert not re.search(r"(?m)^RL\b", out)
 
 
-@pytest.mark.parametrize("gate", ["CX", "CZ"])
-def test_bare_2q_emits_propagate(gate: str) -> None:
-    out = _convert(f"{gate} 0 1\nLEAKAGE(0.1) 0 1\n")
-    assert "LEAKAGE_PROPAGATE" in out
+@pytest.mark.parametrize("gate, canonical", [
+    ("CX", "CX"), ("CNOT", "CX"), ("ZCX", "CX"),
+    ("CY", "CY"), ("ZCY", "CY"), ("CZ", "CZ"), ("ZCZ", "CZ"),
+])
+@pytest.mark.parametrize("args, rates", [
+    ("", "0, 0, 0, 0"),
+    ("(0.1, 0.2, 0.3, 0.4)", "0.1, 0.2, 0.27, 0.32"),
+])
+def test_2q_emits_propagate(gate: str, canonical: str, args: str, rates: str) -> None:
+    assert _convert(f"{gate}{args} 0 1\n") == (
+        f"{canonical} 0 1\nLEAKAGE_PROPAGATE({rates}) 0 1\n"
+    )
 
 
-def test_rejects_cy_by_default() -> None:
-    with pytest.raises(ValueError, match=r"line 1.*CY"):
-        _convert("CY(0.1, 0.2, 0.3, 0.4) 0 1")
+@pytest.mark.parametrize("gate", ["CY", "ZCY"])
+def test_cy_rejects_incomplete_propagation_args(gate: str) -> None:
+    with pytest.raises(ValueError, match=rf"{gate} expected 0 or 4 args"):
+        _convert(f"{gate}(0.1) 0 1\n")
+
+
+@pytest.mark.parametrize("text", ["H 0", "S 0", "X 0", "Y 0", "Z 0"])
+def test_supported_gates_pass_through_unchanged(text: str) -> None:
+    assert _convert(text + "\n") == text + "\n"
 
 
 def test_reject_unsupported_false_passes_swap_through() -> None:

@@ -1,5 +1,4 @@
-# Copyright (c) 2024, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import cirq
@@ -45,9 +44,10 @@ free_mem = comm.allreduce(free_mem, MPI.MIN)
 workspace_limit = int(free_mem * 0.5) 
 
 # device id must be explicitly set on each process
-options = {'handle': handle, 
-           'device_id': device_id, 
-           'memory_limit': workspace_limit}
+options = {'handle': handle,
+           'memory_limit': workspace_limit,
+           'blocking': 'auto'}
+execution = {'device_id': device_id}
 
 # create a QFT circuit
 n_qubits = 12
@@ -61,7 +61,7 @@ if rank == root:
 config = TNConfig(num_hyper_samples=4)
 
 # create a NetworkState object
-with NetworkState.from_circuit(circuit, dtype='complex128', backend='cupy', config=config, options=options) as state:
+with NetworkState.from_circuit(circuit, dtype='complex128', backend='cupy', config=config, options=options, execution=execution) as state:
     # draw samples from the state object
     nshots = 1000
     samples = state.compute_sampling(nshots)

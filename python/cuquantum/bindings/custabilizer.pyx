@@ -1,8 +1,7 @@
-# Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 25.11.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 25.11.0 to 26.12.0. Do not modify it directly.
 
 
 # <<<< PREAMBLE CONTENT >>>>
@@ -100,6 +99,7 @@ class CircuitAttribute(_cyb_IntEnum):
     NUM_LEAKAGE_INSTRUCTIONS = CUSTABILIZER_CIRCUIT_NUM_LEAKAGE_INSTRUCTIONS
     NUM_LEAKAGE_READOUTS = CUSTABILIZER_CIRCUIT_NUM_LEAKAGE_READOUTS
     NUM_MEASUREMENT_BITS = CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS
+    NUM_LOSS_INSTRUCTIONS = CUSTABILIZER_CIRCUIT_NUM_LOSS_INSTRUCTIONS
 
 
 ###############################################################################
@@ -300,7 +300,12 @@ cpdef frame_simulator_apply_circuit(intptr_t handle, intptr_t frame_simulator, i
             parameters consistent with the bit tables.
         circuit (intptr_t): A circuit acting on at most ``numQubits``
             qubits and producing at most ``numMeasurements`` measurement
-            bits (see ``CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS``).
+            bits (see ``CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS``). A
+            loss instruction (LOSS_*, HERALD_LOSS_EVENT), or a MASK_SET /
+            MASK_XOR with record targets or a MASK_AND (a frame record is
+            a flip relative to the reference sample, not an outcome), is
+            rejected with ``CUSTABILIZER_STATUS_NOT_SUPPORTED``; use the
+            tableau ensemble.
         randomize_frame_after_measurement (int): Disabling the
             randomization is helpful in some cases to focus on the error
             frame propagation.
@@ -316,7 +321,8 @@ cpdef frame_simulator_apply_circuit(intptr_t handle, intptr_t frame_simulator, i
             measurement rows followed by ``numDetectors`` DETECTOR rows
             (``CUSTABILIZER_CIRCUIT_NUM_DETECTORS``). Must be of size at
             least ``(numMeasurements + numDetectors) * tableStrideMajor``.
-        stream (intptr_t): CUDA stream.
+        stream (intptr_t): CUDA stream the simulation is enqueued on; the
+            tables are complete once it is synchronized.
 
     .. seealso:: `custabilizerFrameSimulatorApplyCircuit`
     """
@@ -334,11 +340,11 @@ cpdef sample_prob_array(intptr_t handle, int64_t num_samples, int64_t num_probs,
             be a multiple of 32.
         num_probs (int64_t): Number of probabilities (major dimension).
         probs (intptr_t): Probability array of length ``num_probs``
-            (device-accessible pointer). Values should be in [0, 1]; out-
-            of-range values are clamped, NaN is treated as 0.
+            (device-accessible pointer). Values should be in [0, 1];
+            out-of-range values are clamped, NaN is treated as 0.
         seed (uint64_t): Random seed.
-        samples (intptr_t): Output buffer for bit-packed samples (device-
-            accessible pointer). Must have at least (num_probs \*
+        samples (intptr_t): Output buffer for bit-packed samples
+            (device-accessible pointer). Must have at least (num_probs \*
             num_samples / 32) words.
         stream (intptr_t): CUDA stream.
 
@@ -377,13 +383,14 @@ cpdef sample_prob_array_sparse_compute(intptr_t handle, int64_t num_samples, int
         num_samples (int64_t): Number of samples (rows / shots).
         num_probs (int64_t): Number of probabilities (columns).
         probs (intptr_t): Probability array of length ``num_probs``
-            (device-accessible pointer). Values should be in [0, 1]; out-
-            of-range values are clamped, NaN is treated as 0.
+            (device-accessible pointer). Values should be in [0, 1];
+            out-of-range values are clamped, NaN is treated as 0.
         seed (uint64_t): Random seed.
         nnz (intptr_t): On input, capacity of ``column_indices``. On
             output, number of non-zeros used (or required).
-        column_indices (intptr_t): Output CSR column indices (device-
-            accessible pointer), length at least ``*nnz`` on input.
+        column_indices (intptr_t): Output CSR column indices
+            (device-accessible pointer), length at least ``*nnz`` on
+            input.
         row_offsets (intptr_t): Output CSR row offsets (device-accessible
             pointer), length ``num_samples+1``.
         workspace (intptr_t): Device-accessible workspace of at least the
@@ -409,15 +416,15 @@ cpdef gf2_sparse_dense_matrix_multiply(intptr_t handle, uint64_t m, uint64_t n, 
         k (uint64_t): Number of columns of ``A`` and rows of ``b``.
         nnz (uint64_t): Number of non-zeros in ``A`` and length of
             ``column_indices``.
-        column_indices (intptr_t): cSR column indices of ``A`` (device-
-            accessible pointer), length ``nnz``.
-        row_offsets (intptr_t): cSR row offsets of ``A`` (device-
-            accessible pointer), length ``m+1``.
-        b (intptr_t): bit-packed dense input matrix ``b`` (device-
-            accessible pointer).
+        column_indices (intptr_t): cSR column indices of ``A``
+            (device-accessible pointer), length ``nnz``.
+        row_offsets (intptr_t): cSR row offsets of ``A``
+            (device-accessible pointer), length ``m+1``.
+        b (intptr_t): bit-packed dense input matrix ``b``
+            (device-accessible pointer).
         beta (int32_t): 0 for assign (c not read), 1 for XOR-accumulate.
-        c (intptr_t): bit-packed dense output matrix ``c`` (device-
-            accessible pointer).
+        c (intptr_t): bit-packed dense output matrix ``c``
+            (device-accessible pointer).
         stream (intptr_t): cUDA stream.
 
     .. seealso:: `custabilizerGF2SparseDenseMatrixMultiply`
@@ -436,19 +443,19 @@ cpdef gf2_sparse_sparse_matrix_multiply(intptr_t handle, uint64_t m, uint64_t n,
         n (uint64_t): Number of columns of ``B`` and ``c`` (must be a
             multiple of 32).
         k (uint64_t): Number of columns of ``A`` and rows of ``B``.
-        a_column_indices (intptr_t): cSR column indices of ``A`` (device-
-            accessible pointer).
-        a_row_offsets (intptr_t): cSR row offsets of ``A`` (device-
-            accessible pointer), length ``m+1``.
+        a_column_indices (intptr_t): cSR column indices of ``A``
+            (device-accessible pointer).
+        a_row_offsets (intptr_t): cSR row offsets of ``A``
+            (device-accessible pointer), length ``m+1``.
         b_nnz (uint64_t): Number of non-zeros in ``B``.
-        b_column_indices (intptr_t): cSR column indices of ``B`` (device-
-            accessible pointer), length ``b_nnz``. column indices within
-            each row must be sorted in ascending order.
-        b_row_offsets (intptr_t): cSR row offsets of ``B`` (device-
-            accessible pointer), length ``k+1``.
+        b_column_indices (intptr_t): cSR column indices of ``B``
+            (device-accessible pointer), length ``b_nnz``. column indices
+            within each row must be sorted in ascending order.
+        b_row_offsets (intptr_t): cSR row offsets of ``B``
+            (device-accessible pointer), length ``k+1``.
         beta (int32_t): 0 for assign (c not read), 1 for XOR-accumulate.
-        c (intptr_t): Bit-packed dense output matrix ``c`` (device-
-            accessible pointer).
+        c (intptr_t): Bit-packed dense output matrix ``c``
+            (device-accessible pointer).
         stream (intptr_t): cUDA stream.
 
     .. seealso:: `custabilizerGF2SparseSparseMatrixMultiply`
@@ -472,6 +479,7 @@ cdef dict circuit_attribute_sizes = {
     CUSTABILIZER_CIRCUIT_NUM_LEAKAGE_INSTRUCTIONS: _numpy.int64,
     CUSTABILIZER_CIRCUIT_NUM_LEAKAGE_READOUTS: _numpy.int64,
     CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS: _numpy.int64,
+    CUSTABILIZER_CIRCUIT_NUM_LOSS_INSTRUCTIONS: _numpy.int64,
 }
 
 cpdef get_circuit_attribute_dtype(int attr):
@@ -567,6 +575,8 @@ cpdef leakage_frame_simulator_apply_circuit(intptr_t handle, intptr_t leakage_fr
         circuit (intptr_t): A circuit acting on at most ``numQubits``
             qubits and producing at most ``numMeasurements`` measurement
             bits (see ``CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS``).
+            Rejects what ``custabilizerFrameSimulatorApplyCircuit``
+            rejects.
         randomize_frame_after_measurement (int): Disabling the
             randomization is helpful in some cases to focus on the error
             frame propagation.
@@ -586,11 +596,201 @@ cpdef leakage_frame_simulator_apply_circuit(intptr_t handle, intptr_t leakage_fr
             measurement rows followed by ``numDetectors`` DETECTOR rows
             (``CUSTABILIZER_CIRCUIT_NUM_DETECTORS``). Must be of size at
             least ``(numMeasurements + numDetectors) * tableStrideMajor``.
-        stream (intptr_t): CUDA stream.
+        stream (intptr_t): CUDA stream the simulation is enqueued on; the
+            tables are complete once it is synchronized.
 
     .. seealso:: `custabilizerLeakageFrameSimulatorApplyCircuit`
     """
     with nogil:
         __status__ = custabilizerLeakageFrameSimulatorApplyCircuit(<const Handle>handle, <LeakageFrameSimulator>leakage_frame_simulator, <const Circuit>circuit, randomize_frame_after_measurement, seed, <custabilizerBitInt_t*>x_table_device, <custabilizerBitInt_t*>z_table_device, <custabilizerBitInt_t*>l_table_device, <custabilizerBitInt_t*>m_table_device, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef intptr_t create_tableau_ensemble(intptr_t handle, int64_t num_qubits, int64_t num_tableaus, int64_t tableau_stride_bytes, int64_t sign_stride_bytes) except? 0:
+    """Create a TableauEnsemble.
+
+    Args:
+        handle (intptr_t): Library handle.
+        num_qubits (int64_t): Number of qubits per tableau.
+        num_tableaus (int64_t): Number of independent tableaus in the
+            ensemble.
+        tableau_stride_bytes (int64_t): Bytes between consecutive tableaus
+            in the X and Z buffers. Must be a multiple of 4 and at least
+            the per-tableau X (or Z) table size; zero selects that
+            minimum.
+        sign_stride_bytes (int64_t): Bytes between consecutive tableaus'
+            sign vectors. Must be a multiple of 4 and at least the
+            per-tableau sign vector size; zero selects that minimum.
+
+    Returns:
+        intptr_t: Pointer to the created tableau ensemble.
+
+    .. seealso:: `custabilizerCreateTableauEnsemble`
+    """
+    cdef TableauEnsemble tableau_ensemble
+    with nogil:
+        __status__ = custabilizerCreateTableauEnsemble(<const Handle>handle, num_qubits, num_tableaus, tableau_stride_bytes, sign_stride_bytes, &tableau_ensemble)
+    check_status(__status__)
+    return <intptr_t>tableau_ensemble
+
+
+cpdef destroy_tableau_ensemble(intptr_t tableau_ensemble):
+    """Destroy the TableauEnsemble.
+
+    Args:
+        tableau_ensemble (intptr_t): Tableau ensemble to destroy.
+
+    .. seealso:: `custabilizerDestroyTableauEnsemble`
+    """
+    with nogil:
+        __status__ = custabilizerDestroyTableauEnsemble(<TableauEnsemble>tableau_ensemble)
+    check_status(__status__)
+
+
+cpdef size_t tableau_ensemble_get_workspace_size(intptr_t handle, intptr_t tableau_ensemble, intptr_t circuit) except? 0:
+    """Query the workspace size needed to apply a circuit.
+
+    Args:
+        handle (intptr_t): Library handle.
+        tableau_ensemble (intptr_t): Tableau ensemble.
+        circuit (intptr_t): Circuit to be applied with
+            ``custabilizerTableauEnsembleApplyMeasurementFreeCircuit`` or
+            ``custabilizerTableauEnsembleApplyCircuit``.
+
+    Returns:
+        size_t: Required workspace size in bytes.
+
+    .. seealso:: `custabilizerTableauEnsembleGetWorkspaceSize`
+    """
+    cdef size_t workspace_size_bytes
+    with nogil:
+        __status__ = custabilizerTableauEnsembleGetWorkspaceSize(<const Handle>handle, <const TableauEnsemble>tableau_ensemble, <const Circuit>circuit, &workspace_size_bytes)
+    check_status(__status__)
+    return workspace_size_bytes
+
+
+cpdef tableau_ensemble_initialize(intptr_t handle, intptr_t tableau_ensemble, intptr_t mask_device, intptr_t x_table_device, intptr_t z_table_device, intptr_t s_table_device, intptr_t l_table_device, intptr_t stream):
+    """Write the identity tableau into every unmasked tableau and clear its leakage flags.
+
+    Args:
+        handle (intptr_t): Library handle.
+        tableau_ensemble (intptr_t): Tableau ensemble.
+        mask_device (intptr_t): Device buffer of ceil(numTableaus/32)
+            words; bit r selects tableau r. NULL selects all tableaus.
+        x_table_device (intptr_t): Device buffer of the X tables, one per
+            tableau.
+        z_table_device (intptr_t): Device buffer of the Z tables, one per
+            tableau.
+        s_table_device (intptr_t): Device buffer of the sign vectors.
+        l_table_device (intptr_t): Device buffer of the leakage table in
+            qubit-major order with numTableaus along the minor axis, two
+            row planes of numQubits rows of ceil(numTableaus/32) words
+            (leaked, then lost) as in
+            ``custabilizerTableauEnsembleApplyMeasurementFreeCircuit``.
+            The selected tableaus' bits are cleared in every row of both
+            planes; the other bits are kept. NULL leaves no table to
+            clear.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `custabilizerTableauEnsembleInitialize`
+    """
+    with nogil:
+        __status__ = custabilizerTableauEnsembleInitialize(<const Handle>handle, <TableauEnsemble>tableau_ensemble, <const custabilizerBitInt_t*>mask_device, <custabilizerBitInt_t*>x_table_device, <custabilizerBitInt_t*>z_table_device, <custabilizerBitInt_t*>s_table_device, <custabilizerBitInt_t*>l_table_device, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef tableau_ensemble_apply_measurement_free_circuit(intptr_t handle, intptr_t tableau_ensemble, intptr_t circuit, uint64_t seed, intptr_t mask_device, intptr_t x_table_device, intptr_t z_table_device, intptr_t s_table_device, intptr_t l_table_device, intptr_t workspace_device, size_t workspace_size_bytes, intptr_t stream):
+    """Apply a circuit that collapses nothing: Clifford gates, error channels, masks and leakage.
+
+    Args:
+        handle (intptr_t): Library handle.
+        tableau_ensemble (intptr_t): Tableau ensemble.
+        circuit (intptr_t): Circuit containing Clifford gates, error
+            channels, MASK_SET / MASK_XOR with a shot range, LEAKAGE_*
+            instructions, REPEAT and annotations (DETECTOR and
+            OBSERVABLE_INCLUDE included, which have no effect). A
+            measurement, a reset, HERALD_LEAKAGE_EVENT or a LOSS_*
+            instruction is rejected (losing a qubit traces it out), as is
+            a MASK_* with record targets (there is no measurement table).
+        seed (uint64_t): Random seed for error channels and leakage draws.
+        mask_device (intptr_t): Device buffer of ceil(numTableaus/32)
+            words; bit r enables tableau r. Updated by MASK_SET /
+            MASK_XOR.
+        x_table_device (intptr_t): Device buffer of the X tables, one per
+            tableau.
+        z_table_device (intptr_t): Device buffer of the Z tables, one per
+            tableau.
+        s_table_device (intptr_t): Device buffer of the sign vectors.
+        l_table_device (intptr_t): Leakage table in qubit-major order with
+            numTableaus along the minor axis: two row planes of numQubits
+            rows of ceil(numTableaus/32) words, leaked then lost. Bit (q,
+            r) of a plane is 1 when qubit q of tableau r is leaked (lost);
+            leaked qubits follow the leakage rules of the user guide, lost
+            qubits the loss rules. NULL when the circuit has no leakage or
+            loss instructions.
+        workspace_device (intptr_t): Device workspace of at least the size
+            returned by ``custabilizerTableauEnsembleGetWorkspaceSize``.
+        workspace_size_bytes (size_t): Size of ``workspace_device`` in
+            bytes.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `custabilizerTableauEnsembleApplyMeasurementFreeCircuit`
+    """
+    with nogil:
+        __status__ = custabilizerTableauEnsembleApplyMeasurementFreeCircuit(<const Handle>handle, <TableauEnsemble>tableau_ensemble, <const Circuit>circuit, seed, <custabilizerBitInt_t*>mask_device, <custabilizerBitInt_t*>x_table_device, <custabilizerBitInt_t*>z_table_device, <custabilizerBitInt_t*>s_table_device, <custabilizerBitInt_t*>l_table_device, <void*>workspace_device, workspace_size_bytes, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef tableau_ensemble_apply_circuit(intptr_t handle, intptr_t tableau_ensemble, intptr_t circuit, uint64_t seed, intptr_t mask_device, intptr_t x_table_device, intptr_t z_table_device, intptr_t s_table_device, intptr_t l_table_device, intptr_t m_table_device, intptr_t workspace_device, size_t workspace_size_bytes, intptr_t stream):
+    """Apply any circuit, writing measurement outcomes into the measurement table.
+
+    Args:
+        handle (intptr_t): Library handle.
+        tableau_ensemble (intptr_t): Tableau ensemble.
+        circuit (intptr_t): Any circuit accepted by
+            ``custabilizerTableauEnsembleApplyMeasurementFreeCircuit``,
+            plus the measurements and resets (M, MX, MY, MR, MRX, MRY, R,
+            RX, RY and their Stim aliases), HERALD_LEAKAGE_EVENT, the
+            LOSS_* instructions and MASK_SET / MASK_XOR / MASK_AND with
+            record targets, which read rows of ``m_table_device`` written
+            earlier in this call (rec[-k] is the k-th most recent).
+            Conditioning on outcomes is per tableau, through the mask;
+            record or sweep targets on gates are not interpreted.
+        seed (uint64_t): Random seed for error channels and measurement
+            outcomes.
+        mask_device (intptr_t): Device buffer of ceil(numTableaus/32)
+            words; bit r enables tableau r. Updated by MASK_SET / MASK_XOR
+            / MASK_AND: with record targets, bit r becomes (SET), toggles
+            by (XOR) or is narrowed by (AND) the parity of the addressed
+            rows of ``m_table_device`` for tableau r, ``!rec[-k]``
+            inverting a row. Post- selection on heralds:
+            ``HERALD_LOSS_EVENT 0 1`` then ``MASK_AND !rec[-1]`` and
+            ``MASK_AND !rec[-2]`` keep the tableaus in which neither qubit
+            was lost, and later instructions skip the rest. Masked
+            tableaus and their measurement bits are untouched.
+        x_table_device (intptr_t): Device buffer of the X tables, one per
+            tableau.
+        z_table_device (intptr_t): Device buffer of the Z tables, one per
+            tableau.
+        s_table_device (intptr_t): Device buffer of the sign vectors.
+        l_table_device (intptr_t): Leakage table as in
+            ``custabilizerTableauEnsembleApplyMeasurementFreeCircuit``, or
+            NULL.
+        m_table_device (intptr_t): Device buffer of the measurement table
+            in measurement-major order with numTableaus along the minor
+            axis, packed as in ``custabilizerFrameSimulatorApplyCircuit``.
+            The call writes rows 0 ..
+            ``CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS`` - 1 of the
+            circuit and no other row.
+        workspace_device (intptr_t): Device workspace of at least the size
+            returned by ``custabilizerTableauEnsembleGetWorkspaceSize``.
+        workspace_size_bytes (size_t): Size of ``workspace_device`` in
+            bytes.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `custabilizerTableauEnsembleApplyCircuit`
+    """
+    with nogil:
+        __status__ = custabilizerTableauEnsembleApplyCircuit(<const Handle>handle, <TableauEnsemble>tableau_ensemble, <const Circuit>circuit, seed, <custabilizerBitInt_t*>mask_device, <custabilizerBitInt_t*>x_table_device, <custabilizerBitInt_t*>z_table_device, <custabilizerBitInt_t*>s_table_device, <custabilizerBitInt_t*>l_table_device, <custabilizerBitInt_t*>m_table_device, <void*>workspace_device, workspace_size_bytes, <Stream>stream)
     check_status(__status__)
 del _cyb_IntEnum

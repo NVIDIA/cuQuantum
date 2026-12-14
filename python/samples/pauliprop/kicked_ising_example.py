@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -12,19 +11,21 @@ to the higher-level pythonic API. It back-propagates the Z_62 observable through
 expectation value with respect to initial state |0...0>.
 """
 # Sphinx
-from typing import Sequence
-
 import cupy as cp
 import numpy as np
 
 from cuquantum.pauliprop.experimental import (
     LibraryHandle,
+    PauliEncoding,
     PauliExpansion,
     PauliExpansionOptions,
     PauliRotationGate,
     Truncation,
-    get_num_packed_integers,
+    get_num_packed_integers_per_pauli_string,
 )
+
+# Packed Pauli encoding of every expansion. Either CRUMB_I_X_Y_Z or PLANE_I_X_Z_Y works here.
+PAULI_ENCODING = PauliEncoding.CRUMB_I_X_Y_Z
 
 # Circuit constants (IBM heavy-hex kicked Ising)
 NUM_CIRCUIT_QUBITS = 127
@@ -66,22 +67,6 @@ ZZ_QUBITS_GREEN = np.array([
 ], dtype=np.int32)
 
 
-def get_pauli_string_as_packed_integers(paulis: Sequence[str], qubits: Sequence[int], num_qubits: int) -> np.ndarray:
-    num_packed_ints = get_num_packed_integers(num_qubits)
-    out = np.zeros(num_packed_ints * 2, dtype=np.uint64)
-    x_ptr = out[:num_packed_ints]
-    z_ptr = out[num_packed_ints:]
-    for pauli, qubit in zip(paulis, qubits):
-        int_ind = qubit // 64
-        bit_ind = qubit % 64
-        bit_mask = np.uint64(1 << bit_ind)
-        if pauli in ("X", "Y"):
-            x_ptr[int_ind] |= bit_mask
-        if pauli in ("Z", "Y"):
-            z_ptr[int_ind] |= bit_mask
-    return out
-
-
 def get_x_rotation_layer(angle: float) -> list[PauliRotationGate]:
     return [PauliRotationGate(angle, ["X"], [i]) for i in range(NUM_CIRCUIT_QUBITS)]
 
@@ -108,23 +93,23 @@ def main():
     # Step 1: Create a library handle.
     handle = LibraryHandle()
 
-    # Step 2: Create the initial observable (Z_62 with coefficient 1.0).
-    num_packed = get_num_packed_integers(NUM_CIRCUIT_QUBITS)
-    xz = cp.zeros((1, 2 * num_packed), dtype=cp.uint64)
+    # Step 2: Create an empty PauliExpansion with room for one term.
+    num_packed = get_num_packed_integers_per_pauli_string(NUM_CIRCUIT_QUBITS)
+    packed_paulis = cp.zeros((1, num_packed), dtype=cp.uint64)
     coefs = cp.zeros((1,), dtype=cp.float64)
-    xz[0] = cp.asarray(get_pauli_string_as_packed_integers(["Z"], [62], NUM_CIRCUIT_QUBITS))
-    coefs[0] = 1.0
-
-    # Step 3: Create a PauliExpansion with the observable.
     options = PauliExpansionOptions(memory_limit="80%", blocking=True)
     expansion = PauliExpansion(
         handle,
         NUM_CIRCUIT_QUBITS,
-        1,
-        xz,
+        0,
+        packed_paulis,
         coefs,
+        pauli_encoding=PAULI_ENCODING,
         options=options,
     )
+
+    # Step 3: Populate the expansion with the observable (Z_62 with coefficient 1.0).
+    expansion.populate_from([("Z", [62], 1.0)])
 
     # Step 4: Define truncation strategy to control term growth.
     truncation = Truncation(pauli_coeff_cutoff=1e-4, pauli_weight_cutoff=8)
@@ -152,7 +137,7 @@ def main():
 
         # Apply truncation periodically to control term growth.
         active_truncation = truncation if (gate_index % num_gates_between_truncations == 0) else None
-        expansion = expansion.apply_gate(
+        expansion = expansion.apply_operator(
             gate,
             truncation=active_truncation,
             adjoint=True,

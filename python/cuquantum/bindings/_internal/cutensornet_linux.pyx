@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 23.03.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 23.03.0 to 26.12.0. Do not modify it directly.
 
 
 
@@ -227,1103 +227,179 @@ cdef void* __cutensornetBinaryTensorContractionCompute = NULL
 cdef void* __cutensornetDestroyBinaryTensorContraction = NULL
 cdef void* __cutensornetTensorDescriptorGetAttribute = NULL
 
+cdef enum: _cyb_cutensornet_n_functions = 156
+cdef void** _cyb_cutensornet_slots[_cyb_cutensornet_n_functions]
+cdef const char* _cyb_cutensornet_names[_cyb_cutensornet_n_functions]
+_cyb_cutensornet_slots[0] = &__cutensornetCreate; _cyb_cutensornet_names[0] = b'cutensornetCreate'
+_cyb_cutensornet_slots[1] = &__cutensornetDestroy; _cyb_cutensornet_names[1] = b'cutensornetDestroy'
+_cyb_cutensornet_slots[2] = &__cutensornetCreateNetworkDescriptor; _cyb_cutensornet_names[2] = b'cutensornetCreateNetworkDescriptor'
+_cyb_cutensornet_slots[3] = &__cutensornetDestroyNetworkDescriptor; _cyb_cutensornet_names[3] = b'cutensornetDestroyNetworkDescriptor'
+_cyb_cutensornet_slots[4] = &__cutensornetGetOutputTensorDescriptor; _cyb_cutensornet_names[4] = b'cutensornetGetOutputTensorDescriptor'
+_cyb_cutensornet_slots[5] = &__cutensornetGetTensorDetails; _cyb_cutensornet_names[5] = b'cutensornetGetTensorDetails'
+_cyb_cutensornet_slots[6] = &__cutensornetCreateWorkspaceDescriptor; _cyb_cutensornet_names[6] = b'cutensornetCreateWorkspaceDescriptor'
+_cyb_cutensornet_slots[7] = &__cutensornetWorkspaceComputeContractionSizes; _cyb_cutensornet_names[7] = b'cutensornetWorkspaceComputeContractionSizes'
+_cyb_cutensornet_slots[8] = &__cutensornetWorkspaceGetMemorySize; _cyb_cutensornet_names[8] = b'cutensornetWorkspaceGetMemorySize'
+_cyb_cutensornet_slots[9] = &__cutensornetWorkspaceSetMemory; _cyb_cutensornet_names[9] = b'cutensornetWorkspaceSetMemory'
+_cyb_cutensornet_slots[10] = &__cutensornetWorkspaceGetMemory; _cyb_cutensornet_names[10] = b'cutensornetWorkspaceGetMemory'
+_cyb_cutensornet_slots[11] = &__cutensornetDestroyWorkspaceDescriptor; _cyb_cutensornet_names[11] = b'cutensornetDestroyWorkspaceDescriptor'
+_cyb_cutensornet_slots[12] = &__cutensornetCreateContractionOptimizerConfig; _cyb_cutensornet_names[12] = b'cutensornetCreateContractionOptimizerConfig'
+_cyb_cutensornet_slots[13] = &__cutensornetDestroyContractionOptimizerConfig; _cyb_cutensornet_names[13] = b'cutensornetDestroyContractionOptimizerConfig'
+_cyb_cutensornet_slots[14] = &__cutensornetContractionOptimizerConfigGetAttribute; _cyb_cutensornet_names[14] = b'cutensornetContractionOptimizerConfigGetAttribute'
+_cyb_cutensornet_slots[15] = &__cutensornetContractionOptimizerConfigSetAttribute; _cyb_cutensornet_names[15] = b'cutensornetContractionOptimizerConfigSetAttribute'
+_cyb_cutensornet_slots[16] = &__cutensornetDestroyContractionOptimizerInfo; _cyb_cutensornet_names[16] = b'cutensornetDestroyContractionOptimizerInfo'
+_cyb_cutensornet_slots[17] = &__cutensornetCreateContractionOptimizerInfo; _cyb_cutensornet_names[17] = b'cutensornetCreateContractionOptimizerInfo'
+_cyb_cutensornet_slots[18] = &__cutensornetContractionOptimize; _cyb_cutensornet_names[18] = b'cutensornetContractionOptimize'
+_cyb_cutensornet_slots[19] = &__cutensornetContractionOptimizerInfoGetAttribute; _cyb_cutensornet_names[19] = b'cutensornetContractionOptimizerInfoGetAttribute'
+_cyb_cutensornet_slots[20] = &__cutensornetContractionOptimizerInfoSetAttribute; _cyb_cutensornet_names[20] = b'cutensornetContractionOptimizerInfoSetAttribute'
+_cyb_cutensornet_slots[21] = &__cutensornetContractionOptimizerInfoGetPackedSize; _cyb_cutensornet_names[21] = b'cutensornetContractionOptimizerInfoGetPackedSize'
+_cyb_cutensornet_slots[22] = &__cutensornetContractionOptimizerInfoPackData; _cyb_cutensornet_names[22] = b'cutensornetContractionOptimizerInfoPackData'
+_cyb_cutensornet_slots[23] = &__cutensornetCreateContractionOptimizerInfoFromPackedData; _cyb_cutensornet_names[23] = b'cutensornetCreateContractionOptimizerInfoFromPackedData'
+_cyb_cutensornet_slots[24] = &__cutensornetUpdateContractionOptimizerInfoFromPackedData; _cyb_cutensornet_names[24] = b'cutensornetUpdateContractionOptimizerInfoFromPackedData'
+_cyb_cutensornet_slots[25] = &__cutensornetCreateContractionPlan; _cyb_cutensornet_names[25] = b'cutensornetCreateContractionPlan'
+_cyb_cutensornet_slots[26] = &__cutensornetDestroyContractionPlan; _cyb_cutensornet_names[26] = b'cutensornetDestroyContractionPlan'
+_cyb_cutensornet_slots[27] = &__cutensornetContractionAutotune; _cyb_cutensornet_names[27] = b'cutensornetContractionAutotune'
+_cyb_cutensornet_slots[28] = &__cutensornetCreateContractionAutotunePreference; _cyb_cutensornet_names[28] = b'cutensornetCreateContractionAutotunePreference'
+_cyb_cutensornet_slots[29] = &__cutensornetContractionAutotunePreferenceGetAttribute; _cyb_cutensornet_names[29] = b'cutensornetContractionAutotunePreferenceGetAttribute'
+_cyb_cutensornet_slots[30] = &__cutensornetContractionAutotunePreferenceSetAttribute; _cyb_cutensornet_names[30] = b'cutensornetContractionAutotunePreferenceSetAttribute'
+_cyb_cutensornet_slots[31] = &__cutensornetDestroyContractionAutotunePreference; _cyb_cutensornet_names[31] = b'cutensornetDestroyContractionAutotunePreference'
+_cyb_cutensornet_slots[32] = &__cutensornetCreateSliceGroupFromIDRange; _cyb_cutensornet_names[32] = b'cutensornetCreateSliceGroupFromIDRange'
+_cyb_cutensornet_slots[33] = &__cutensornetCreateSliceGroupFromIDs; _cyb_cutensornet_names[33] = b'cutensornetCreateSliceGroupFromIDs'
+_cyb_cutensornet_slots[34] = &__cutensornetDestroySliceGroup; _cyb_cutensornet_names[34] = b'cutensornetDestroySliceGroup'
+_cyb_cutensornet_slots[35] = &__cutensornetContractSlices; _cyb_cutensornet_names[35] = b'cutensornetContractSlices'
+_cyb_cutensornet_slots[36] = &__cutensornetCreateTensorDescriptor; _cyb_cutensornet_names[36] = b'cutensornetCreateTensorDescriptor'
+_cyb_cutensornet_slots[37] = &__cutensornetDestroyTensorDescriptor; _cyb_cutensornet_names[37] = b'cutensornetDestroyTensorDescriptor'
+_cyb_cutensornet_slots[38] = &__cutensornetCreateTensorSVDConfig; _cyb_cutensornet_names[38] = b'cutensornetCreateTensorSVDConfig'
+_cyb_cutensornet_slots[39] = &__cutensornetDestroyTensorSVDConfig; _cyb_cutensornet_names[39] = b'cutensornetDestroyTensorSVDConfig'
+_cyb_cutensornet_slots[40] = &__cutensornetTensorSVDConfigGetAttribute; _cyb_cutensornet_names[40] = b'cutensornetTensorSVDConfigGetAttribute'
+_cyb_cutensornet_slots[41] = &__cutensornetTensorSVDConfigSetAttribute; _cyb_cutensornet_names[41] = b'cutensornetTensorSVDConfigSetAttribute'
+_cyb_cutensornet_slots[42] = &__cutensornetWorkspaceComputeSVDSizes; _cyb_cutensornet_names[42] = b'cutensornetWorkspaceComputeSVDSizes'
+_cyb_cutensornet_slots[43] = &__cutensornetWorkspaceComputeQRSizes; _cyb_cutensornet_names[43] = b'cutensornetWorkspaceComputeQRSizes'
+_cyb_cutensornet_slots[44] = &__cutensornetCreateTensorSVDInfo; _cyb_cutensornet_names[44] = b'cutensornetCreateTensorSVDInfo'
+_cyb_cutensornet_slots[45] = &__cutensornetTensorSVDInfoGetAttribute; _cyb_cutensornet_names[45] = b'cutensornetTensorSVDInfoGetAttribute'
+_cyb_cutensornet_slots[46] = &__cutensornetDestroyTensorSVDInfo; _cyb_cutensornet_names[46] = b'cutensornetDestroyTensorSVDInfo'
+_cyb_cutensornet_slots[47] = &__cutensornetTensorSVD; _cyb_cutensornet_names[47] = b'cutensornetTensorSVD'
+_cyb_cutensornet_slots[48] = &__cutensornetTensorQR; _cyb_cutensornet_names[48] = b'cutensornetTensorQR'
+_cyb_cutensornet_slots[49] = &__cutensornetWorkspaceComputeGateSplitSizes; _cyb_cutensornet_names[49] = b'cutensornetWorkspaceComputeGateSplitSizes'
+_cyb_cutensornet_slots[50] = &__cutensornetGateSplit; _cyb_cutensornet_names[50] = b'cutensornetGateSplit'
+_cyb_cutensornet_slots[51] = &__cutensornetGetDeviceMemHandler; _cyb_cutensornet_names[51] = b'cutensornetGetDeviceMemHandler'
+_cyb_cutensornet_slots[52] = &__cutensornetSetDeviceMemHandler; _cyb_cutensornet_names[52] = b'cutensornetSetDeviceMemHandler'
+_cyb_cutensornet_slots[53] = &__cutensornetLoggerSetCallback; _cyb_cutensornet_names[53] = b'cutensornetLoggerSetCallback'
+_cyb_cutensornet_slots[54] = &__cutensornetLoggerSetCallbackData; _cyb_cutensornet_names[54] = b'cutensornetLoggerSetCallbackData'
+_cyb_cutensornet_slots[55] = &__cutensornetLoggerSetFile; _cyb_cutensornet_names[55] = b'cutensornetLoggerSetFile'
+_cyb_cutensornet_slots[56] = &__cutensornetLoggerOpenFile; _cyb_cutensornet_names[56] = b'cutensornetLoggerOpenFile'
+_cyb_cutensornet_slots[57] = &__cutensornetLoggerSetLevel; _cyb_cutensornet_names[57] = b'cutensornetLoggerSetLevel'
+_cyb_cutensornet_slots[58] = &__cutensornetLoggerSetMask; _cyb_cutensornet_names[58] = b'cutensornetLoggerSetMask'
+_cyb_cutensornet_slots[59] = &__cutensornetLoggerForceDisable; _cyb_cutensornet_names[59] = b'cutensornetLoggerForceDisable'
+_cyb_cutensornet_slots[60] = &__cutensornetGetVersion; _cyb_cutensornet_names[60] = b'cutensornetGetVersion'
+_cyb_cutensornet_slots[61] = &__cutensornetGetCudartVersion; _cyb_cutensornet_names[61] = b'cutensornetGetCudartVersion'
+_cyb_cutensornet_slots[62] = &__cutensornetGetErrorString; _cyb_cutensornet_names[62] = b'cutensornetGetErrorString'
+_cyb_cutensornet_slots[63] = &__cutensornetDistributedResetConfiguration; _cyb_cutensornet_names[63] = b'cutensornetDistributedResetConfiguration'
+_cyb_cutensornet_slots[64] = &__cutensornetDistributedGetNumRanks; _cyb_cutensornet_names[64] = b'cutensornetDistributedGetNumRanks'
+_cyb_cutensornet_slots[65] = &__cutensornetDistributedGetProcRank; _cyb_cutensornet_names[65] = b'cutensornetDistributedGetProcRank'
+_cyb_cutensornet_slots[66] = &__cutensornetDistributedSynchronize; _cyb_cutensornet_names[66] = b'cutensornetDistributedSynchronize'
+_cyb_cutensornet_slots[67] = &__cutensornetNetworkGetAttribute; _cyb_cutensornet_names[67] = b'cutensornetNetworkGetAttribute'
+_cyb_cutensornet_slots[68] = &__cutensornetNetworkSetAttribute; _cyb_cutensornet_names[68] = b'cutensornetNetworkSetAttribute'
+_cyb_cutensornet_slots[69] = &__cutensornetWorkspacePurgeCache; _cyb_cutensornet_names[69] = b'cutensornetWorkspacePurgeCache'
+_cyb_cutensornet_slots[70] = &__cutensornetCreateState; _cyb_cutensornet_names[70] = b'cutensornetCreateState'
+_cyb_cutensornet_slots[71] = &__cutensornetStateApplyTensor; _cyb_cutensornet_names[71] = b'cutensornetStateApplyTensor'
+_cyb_cutensornet_slots[72] = &__cutensornetStateUpdateTensor; _cyb_cutensornet_names[72] = b'cutensornetStateUpdateTensor'
+_cyb_cutensornet_slots[73] = &__cutensornetDestroyState; _cyb_cutensornet_names[73] = b'cutensornetDestroyState'
+_cyb_cutensornet_slots[74] = &__cutensornetCreateMarginal; _cyb_cutensornet_names[74] = b'cutensornetCreateMarginal'
+_cyb_cutensornet_slots[75] = &__cutensornetMarginalConfigure; _cyb_cutensornet_names[75] = b'cutensornetMarginalConfigure'
+_cyb_cutensornet_slots[76] = &__cutensornetMarginalPrepare; _cyb_cutensornet_names[76] = b'cutensornetMarginalPrepare'
+_cyb_cutensornet_slots[77] = &__cutensornetMarginalCompute; _cyb_cutensornet_names[77] = b'cutensornetMarginalCompute'
+_cyb_cutensornet_slots[78] = &__cutensornetDestroyMarginal; _cyb_cutensornet_names[78] = b'cutensornetDestroyMarginal'
+_cyb_cutensornet_slots[79] = &__cutensornetCreateSampler; _cyb_cutensornet_names[79] = b'cutensornetCreateSampler'
+_cyb_cutensornet_slots[80] = &__cutensornetSamplerConfigure; _cyb_cutensornet_names[80] = b'cutensornetSamplerConfigure'
+_cyb_cutensornet_slots[81] = &__cutensornetSamplerPrepare; _cyb_cutensornet_names[81] = b'cutensornetSamplerPrepare'
+_cyb_cutensornet_slots[82] = &__cutensornetSamplerSample; _cyb_cutensornet_names[82] = b'cutensornetSamplerSample'
+_cyb_cutensornet_slots[83] = &__cutensornetDestroySampler; _cyb_cutensornet_names[83] = b'cutensornetDestroySampler'
+_cyb_cutensornet_slots[84] = &__cutensornetStateFinalizeMPS; _cyb_cutensornet_names[84] = b'cutensornetStateFinalizeMPS'
+_cyb_cutensornet_slots[85] = &__cutensornetStateConfigure; _cyb_cutensornet_names[85] = b'cutensornetStateConfigure'
+_cyb_cutensornet_slots[86] = &__cutensornetStatePrepare; _cyb_cutensornet_names[86] = b'cutensornetStatePrepare'
+_cyb_cutensornet_slots[87] = &__cutensornetStateCompute; _cyb_cutensornet_names[87] = b'cutensornetStateCompute'
+_cyb_cutensornet_slots[88] = &__cutensornetGetOutputStateDetails; _cyb_cutensornet_names[88] = b'cutensornetGetOutputStateDetails'
+_cyb_cutensornet_slots[89] = &__cutensornetCreateNetworkOperator; _cyb_cutensornet_names[89] = b'cutensornetCreateNetworkOperator'
+_cyb_cutensornet_slots[90] = &__cutensornetNetworkOperatorAppendProduct; _cyb_cutensornet_names[90] = b'cutensornetNetworkOperatorAppendProduct'
+_cyb_cutensornet_slots[91] = &__cutensornetDestroyNetworkOperator; _cyb_cutensornet_names[91] = b'cutensornetDestroyNetworkOperator'
+_cyb_cutensornet_slots[92] = &__cutensornetCreateAccessor; _cyb_cutensornet_names[92] = b'cutensornetCreateAccessor'
+_cyb_cutensornet_slots[93] = &__cutensornetAccessorConfigure; _cyb_cutensornet_names[93] = b'cutensornetAccessorConfigure'
+_cyb_cutensornet_slots[94] = &__cutensornetAccessorPrepare; _cyb_cutensornet_names[94] = b'cutensornetAccessorPrepare'
+_cyb_cutensornet_slots[95] = &__cutensornetAccessorCompute; _cyb_cutensornet_names[95] = b'cutensornetAccessorCompute'
+_cyb_cutensornet_slots[96] = &__cutensornetDestroyAccessor; _cyb_cutensornet_names[96] = b'cutensornetDestroyAccessor'
+_cyb_cutensornet_slots[97] = &__cutensornetCreateExpectation; _cyb_cutensornet_names[97] = b'cutensornetCreateExpectation'
+_cyb_cutensornet_slots[98] = &__cutensornetExpectationConfigure; _cyb_cutensornet_names[98] = b'cutensornetExpectationConfigure'
+_cyb_cutensornet_slots[99] = &__cutensornetExpectationPrepare; _cyb_cutensornet_names[99] = b'cutensornetExpectationPrepare'
+_cyb_cutensornet_slots[100] = &__cutensornetExpectationCompute; _cyb_cutensornet_names[100] = b'cutensornetExpectationCompute'
+_cyb_cutensornet_slots[101] = &__cutensornetDestroyExpectation; _cyb_cutensornet_names[101] = b'cutensornetDestroyExpectation'
+_cyb_cutensornet_slots[102] = &__cutensornetStateApplyTensorOperator; _cyb_cutensornet_names[102] = b'cutensornetStateApplyTensorOperator'
+_cyb_cutensornet_slots[103] = &__cutensornetStateApplyControlledTensorOperator; _cyb_cutensornet_names[103] = b'cutensornetStateApplyControlledTensorOperator'
+_cyb_cutensornet_slots[104] = &__cutensornetStateUpdateTensorOperator; _cyb_cutensornet_names[104] = b'cutensornetStateUpdateTensorOperator'
+_cyb_cutensornet_slots[105] = &__cutensornetStateApplyNetworkOperator; _cyb_cutensornet_names[105] = b'cutensornetStateApplyNetworkOperator'
+_cyb_cutensornet_slots[106] = &__cutensornetStateInitializeMPS; _cyb_cutensornet_names[106] = b'cutensornetStateInitializeMPS'
+_cyb_cutensornet_slots[107] = &__cutensornetStateGetInfo; _cyb_cutensornet_names[107] = b'cutensornetStateGetInfo'
+_cyb_cutensornet_slots[108] = &__cutensornetNetworkOperatorAppendMPO; _cyb_cutensornet_names[108] = b'cutensornetNetworkOperatorAppendMPO'
+_cyb_cutensornet_slots[109] = &__cutensornetAccessorGetInfo; _cyb_cutensornet_names[109] = b'cutensornetAccessorGetInfo'
+_cyb_cutensornet_slots[110] = &__cutensornetExpectationGetInfo; _cyb_cutensornet_names[110] = b'cutensornetExpectationGetInfo'
+_cyb_cutensornet_slots[111] = &__cutensornetMarginalGetInfo; _cyb_cutensornet_names[111] = b'cutensornetMarginalGetInfo'
+_cyb_cutensornet_slots[112] = &__cutensornetSamplerGetInfo; _cyb_cutensornet_names[112] = b'cutensornetSamplerGetInfo'
+_cyb_cutensornet_slots[113] = &__cutensornetStateApplyUnitaryChannel; _cyb_cutensornet_names[113] = b'cutensornetStateApplyUnitaryChannel'
+_cyb_cutensornet_slots[114] = &__cutensornetStateCaptureMPS; _cyb_cutensornet_names[114] = b'cutensornetStateCaptureMPS'
+_cyb_cutensornet_slots[115] = &__cutensornetStateApplyGeneralChannel; _cyb_cutensornet_names[115] = b'cutensornetStateApplyGeneralChannel'
+_cyb_cutensornet_slots[116] = &__cutensornetCreateStateProjectionMPS; _cyb_cutensornet_names[116] = b'cutensornetCreateStateProjectionMPS'
+_cyb_cutensornet_slots[117] = &__cutensornetStateProjectionMPSConfigure; _cyb_cutensornet_names[117] = b'cutensornetStateProjectionMPSConfigure'
+_cyb_cutensornet_slots[118] = &__cutensornetStateProjectionMPSPrepare; _cyb_cutensornet_names[118] = b'cutensornetStateProjectionMPSPrepare'
+_cyb_cutensornet_slots[119] = &__cutensornetStateProjectionMPSComputeTensorEnv; _cyb_cutensornet_names[119] = b'cutensornetStateProjectionMPSComputeTensorEnv'
+_cyb_cutensornet_slots[120] = &__cutensornetStateProjectionMPSGetTensorInfo; _cyb_cutensornet_names[120] = b'cutensornetStateProjectionMPSGetTensorInfo'
+_cyb_cutensornet_slots[121] = &__cutensornetStateProjectionMPSExtractTensor; _cyb_cutensornet_names[121] = b'cutensornetStateProjectionMPSExtractTensor'
+_cyb_cutensornet_slots[122] = &__cutensornetStateProjectionMPSInsertTensor; _cyb_cutensornet_names[122] = b'cutensornetStateProjectionMPSInsertTensor'
+_cyb_cutensornet_slots[123] = &__cutensornetDestroyStateProjectionMPS; _cyb_cutensornet_names[123] = b'cutensornetDestroyStateProjectionMPS'
+_cyb_cutensornet_slots[124] = &__cutensornetCreateNetwork; _cyb_cutensornet_names[124] = b'cutensornetCreateNetwork'
+_cyb_cutensornet_slots[125] = &__cutensornetDestroyNetwork; _cyb_cutensornet_names[125] = b'cutensornetDestroyNetwork'
+_cyb_cutensornet_slots[126] = &__cutensornetNetworkAppendTensor; _cyb_cutensornet_names[126] = b'cutensornetNetworkAppendTensor'
+_cyb_cutensornet_slots[127] = &__cutensornetNetworkSetOutputTensor; _cyb_cutensornet_names[127] = b'cutensornetNetworkSetOutputTensor'
+_cyb_cutensornet_slots[128] = &__cutensornetNetworkSetOptimizerInfo; _cyb_cutensornet_names[128] = b'cutensornetNetworkSetOptimizerInfo'
+_cyb_cutensornet_slots[129] = &__cutensornetNetworkPrepareContraction; _cyb_cutensornet_names[129] = b'cutensornetNetworkPrepareContraction'
+_cyb_cutensornet_slots[130] = &__cutensornetNetworkAutotuneContraction; _cyb_cutensornet_names[130] = b'cutensornetNetworkAutotuneContraction'
+_cyb_cutensornet_slots[131] = &__cutensornetCreateNetworkAutotunePreference; _cyb_cutensornet_names[131] = b'cutensornetCreateNetworkAutotunePreference'
+_cyb_cutensornet_slots[132] = &__cutensornetNetworkAutotunePreferenceGetAttribute; _cyb_cutensornet_names[132] = b'cutensornetNetworkAutotunePreferenceGetAttribute'
+_cyb_cutensornet_slots[133] = &__cutensornetNetworkAutotunePreferenceSetAttribute; _cyb_cutensornet_names[133] = b'cutensornetNetworkAutotunePreferenceSetAttribute'
+_cyb_cutensornet_slots[134] = &__cutensornetDestroyNetworkAutotunePreference; _cyb_cutensornet_names[134] = b'cutensornetDestroyNetworkAutotunePreference'
+_cyb_cutensornet_slots[135] = &__cutensornetNetworkSetInputTensorMemory; _cyb_cutensornet_names[135] = b'cutensornetNetworkSetInputTensorMemory'
+_cyb_cutensornet_slots[136] = &__cutensornetNetworkSetOutputTensorMemory; _cyb_cutensornet_names[136] = b'cutensornetNetworkSetOutputTensorMemory'
+_cyb_cutensornet_slots[137] = &__cutensornetNetworkSetGradientTensorMemory; _cyb_cutensornet_names[137] = b'cutensornetNetworkSetGradientTensorMemory'
+_cyb_cutensornet_slots[138] = &__cutensornetNetworkSetAdjointTensorMemory; _cyb_cutensornet_names[138] = b'cutensornetNetworkSetAdjointTensorMemory'
+_cyb_cutensornet_slots[139] = &__cutensornetNetworkContract; _cyb_cutensornet_names[139] = b'cutensornetNetworkContract'
+_cyb_cutensornet_slots[140] = &__cutensornetNetworkPrepareGradientsBackward; _cyb_cutensornet_names[140] = b'cutensornetNetworkPrepareGradientsBackward'
+_cyb_cutensornet_slots[141] = &__cutensornetNetworkComputeGradientsBackward; _cyb_cutensornet_names[141] = b'cutensornetNetworkComputeGradientsBackward'
+_cyb_cutensornet_slots[142] = &__cutensornetStateApplyDiagonalTensorOperator; _cyb_cutensornet_names[142] = b'cutensornetStateApplyDiagonalTensorOperator'
+_cyb_cutensornet_slots[143] = &__cutensornetStateApplyTensorOperatorWithGradient; _cyb_cutensornet_names[143] = b'cutensornetStateApplyTensorOperatorWithGradient'
+_cyb_cutensornet_slots[144] = &__cutensornetStateUpdateTensorOperatorGradient; _cyb_cutensornet_names[144] = b'cutensornetStateUpdateTensorOperatorGradient'
+_cyb_cutensornet_slots[145] = &__cutensornetExpectationComputeWithGradientsBackward; _cyb_cutensornet_names[145] = b'cutensornetExpectationComputeWithGradientsBackward'
+_cyb_cutensornet_slots[146] = &__cutensornetStateProjectionMPSUpdateCoefficients; _cyb_cutensornet_names[146] = b'cutensornetStateProjectionMPSUpdateCoefficients'
+_cyb_cutensornet_slots[147] = &__cutensornetStateProjectionMPSUpdateDualTensors; _cyb_cutensornet_names[147] = b'cutensornetStateProjectionMPSUpdateDualTensors'
+_cyb_cutensornet_slots[148] = &__cutensornetGetLastError; _cyb_cutensornet_names[148] = b'cutensornetGetLastError'
+_cyb_cutensornet_slots[149] = &__cutensornetCreateMarginalDiagonal; _cyb_cutensornet_names[149] = b'cutensornetCreateMarginalDiagonal'
+_cyb_cutensornet_slots[150] = &__cutensornetCreateDistributedTensorDescriptor; _cyb_cutensornet_names[150] = b'cutensornetCreateDistributedTensorDescriptor'
+_cyb_cutensornet_slots[151] = &__cutensornetCreateBinaryTensorContraction; _cyb_cutensornet_names[151] = b'cutensornetCreateBinaryTensorContraction'
+_cyb_cutensornet_slots[152] = &__cutensornetBinaryTensorContractionPrepare; _cyb_cutensornet_names[152] = b'cutensornetBinaryTensorContractionPrepare'
+_cyb_cutensornet_slots[153] = &__cutensornetBinaryTensorContractionCompute; _cyb_cutensornet_names[153] = b'cutensornetBinaryTensorContractionCompute'
+_cyb_cutensornet_slots[154] = &__cutensornetDestroyBinaryTensorContraction; _cyb_cutensornet_names[154] = b'cutensornetDestroyBinaryTensorContraction'
+_cyb_cutensornet_slots[155] = &__cutensornetTensorDescriptorGetAttribute; _cyb_cutensornet_names[155] = b'cutensornetTensorDescriptorGetAttribute'
+
 cdef int _init_cutensornet() except -1 nogil:
     global _cyb___py_cutensornet_init
     cdef void* handle = NULL
+    cdef Py_ssize_t i
     with gil, _cyb_symbol_lock:
         if _cyb___py_cutensornet_init: return 0
 
-        global __cutensornetCreate
-        __cutensornetCreate = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreate')
-        if __cutensornetCreate == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreate = _cyb_dlsym(handle, 'cutensornetCreate')
-
-        global __cutensornetDestroy
-        __cutensornetDestroy = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroy')
-        if __cutensornetDestroy == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroy = _cyb_dlsym(handle, 'cutensornetDestroy')
-
-        global __cutensornetCreateNetworkDescriptor
-        __cutensornetCreateNetworkDescriptor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateNetworkDescriptor')
-        if __cutensornetCreateNetworkDescriptor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateNetworkDescriptor = _cyb_dlsym(handle, 'cutensornetCreateNetworkDescriptor')
-
-        global __cutensornetDestroyNetworkDescriptor
-        __cutensornetDestroyNetworkDescriptor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyNetworkDescriptor')
-        if __cutensornetDestroyNetworkDescriptor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyNetworkDescriptor = _cyb_dlsym(handle, 'cutensornetDestroyNetworkDescriptor')
-
-        global __cutensornetGetOutputTensorDescriptor
-        __cutensornetGetOutputTensorDescriptor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetGetOutputTensorDescriptor')
-        if __cutensornetGetOutputTensorDescriptor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetGetOutputTensorDescriptor = _cyb_dlsym(handle, 'cutensornetGetOutputTensorDescriptor')
-
-        global __cutensornetGetTensorDetails
-        __cutensornetGetTensorDetails = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetGetTensorDetails')
-        if __cutensornetGetTensorDetails == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetGetTensorDetails = _cyb_dlsym(handle, 'cutensornetGetTensorDetails')
-
-        global __cutensornetCreateWorkspaceDescriptor
-        __cutensornetCreateWorkspaceDescriptor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateWorkspaceDescriptor')
-        if __cutensornetCreateWorkspaceDescriptor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateWorkspaceDescriptor = _cyb_dlsym(handle, 'cutensornetCreateWorkspaceDescriptor')
-
-        global __cutensornetWorkspaceComputeContractionSizes
-        __cutensornetWorkspaceComputeContractionSizes = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetWorkspaceComputeContractionSizes')
-        if __cutensornetWorkspaceComputeContractionSizes == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetWorkspaceComputeContractionSizes = _cyb_dlsym(handle, 'cutensornetWorkspaceComputeContractionSizes')
-
-        global __cutensornetWorkspaceGetMemorySize
-        __cutensornetWorkspaceGetMemorySize = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetWorkspaceGetMemorySize')
-        if __cutensornetWorkspaceGetMemorySize == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetWorkspaceGetMemorySize = _cyb_dlsym(handle, 'cutensornetWorkspaceGetMemorySize')
-
-        global __cutensornetWorkspaceSetMemory
-        __cutensornetWorkspaceSetMemory = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetWorkspaceSetMemory')
-        if __cutensornetWorkspaceSetMemory == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetWorkspaceSetMemory = _cyb_dlsym(handle, 'cutensornetWorkspaceSetMemory')
-
-        global __cutensornetWorkspaceGetMemory
-        __cutensornetWorkspaceGetMemory = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetWorkspaceGetMemory')
-        if __cutensornetWorkspaceGetMemory == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetWorkspaceGetMemory = _cyb_dlsym(handle, 'cutensornetWorkspaceGetMemory')
-
-        global __cutensornetDestroyWorkspaceDescriptor
-        __cutensornetDestroyWorkspaceDescriptor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyWorkspaceDescriptor')
-        if __cutensornetDestroyWorkspaceDescriptor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyWorkspaceDescriptor = _cyb_dlsym(handle, 'cutensornetDestroyWorkspaceDescriptor')
-
-        global __cutensornetCreateContractionOptimizerConfig
-        __cutensornetCreateContractionOptimizerConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateContractionOptimizerConfig')
-        if __cutensornetCreateContractionOptimizerConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateContractionOptimizerConfig = _cyb_dlsym(handle, 'cutensornetCreateContractionOptimizerConfig')
-
-        global __cutensornetDestroyContractionOptimizerConfig
-        __cutensornetDestroyContractionOptimizerConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyContractionOptimizerConfig')
-        if __cutensornetDestroyContractionOptimizerConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyContractionOptimizerConfig = _cyb_dlsym(handle, 'cutensornetDestroyContractionOptimizerConfig')
-
-        global __cutensornetContractionOptimizerConfigGetAttribute
-        __cutensornetContractionOptimizerConfigGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractionOptimizerConfigGetAttribute')
-        if __cutensornetContractionOptimizerConfigGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractionOptimizerConfigGetAttribute = _cyb_dlsym(handle, 'cutensornetContractionOptimizerConfigGetAttribute')
-
-        global __cutensornetContractionOptimizerConfigSetAttribute
-        __cutensornetContractionOptimizerConfigSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractionOptimizerConfigSetAttribute')
-        if __cutensornetContractionOptimizerConfigSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractionOptimizerConfigSetAttribute = _cyb_dlsym(handle, 'cutensornetContractionOptimizerConfigSetAttribute')
-
-        global __cutensornetDestroyContractionOptimizerInfo
-        __cutensornetDestroyContractionOptimizerInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyContractionOptimizerInfo')
-        if __cutensornetDestroyContractionOptimizerInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyContractionOptimizerInfo = _cyb_dlsym(handle, 'cutensornetDestroyContractionOptimizerInfo')
-
-        global __cutensornetCreateContractionOptimizerInfo
-        __cutensornetCreateContractionOptimizerInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateContractionOptimizerInfo')
-        if __cutensornetCreateContractionOptimizerInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateContractionOptimizerInfo = _cyb_dlsym(handle, 'cutensornetCreateContractionOptimizerInfo')
-
-        global __cutensornetContractionOptimize
-        __cutensornetContractionOptimize = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractionOptimize')
-        if __cutensornetContractionOptimize == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractionOptimize = _cyb_dlsym(handle, 'cutensornetContractionOptimize')
-
-        global __cutensornetContractionOptimizerInfoGetAttribute
-        __cutensornetContractionOptimizerInfoGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractionOptimizerInfoGetAttribute')
-        if __cutensornetContractionOptimizerInfoGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractionOptimizerInfoGetAttribute = _cyb_dlsym(handle, 'cutensornetContractionOptimizerInfoGetAttribute')
-
-        global __cutensornetContractionOptimizerInfoSetAttribute
-        __cutensornetContractionOptimizerInfoSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractionOptimizerInfoSetAttribute')
-        if __cutensornetContractionOptimizerInfoSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractionOptimizerInfoSetAttribute = _cyb_dlsym(handle, 'cutensornetContractionOptimizerInfoSetAttribute')
-
-        global __cutensornetContractionOptimizerInfoGetPackedSize
-        __cutensornetContractionOptimizerInfoGetPackedSize = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractionOptimizerInfoGetPackedSize')
-        if __cutensornetContractionOptimizerInfoGetPackedSize == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractionOptimizerInfoGetPackedSize = _cyb_dlsym(handle, 'cutensornetContractionOptimizerInfoGetPackedSize')
-
-        global __cutensornetContractionOptimizerInfoPackData
-        __cutensornetContractionOptimizerInfoPackData = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractionOptimizerInfoPackData')
-        if __cutensornetContractionOptimizerInfoPackData == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractionOptimizerInfoPackData = _cyb_dlsym(handle, 'cutensornetContractionOptimizerInfoPackData')
-
-        global __cutensornetCreateContractionOptimizerInfoFromPackedData
-        __cutensornetCreateContractionOptimizerInfoFromPackedData = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateContractionOptimizerInfoFromPackedData')
-        if __cutensornetCreateContractionOptimizerInfoFromPackedData == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateContractionOptimizerInfoFromPackedData = _cyb_dlsym(handle, 'cutensornetCreateContractionOptimizerInfoFromPackedData')
-
-        global __cutensornetUpdateContractionOptimizerInfoFromPackedData
-        __cutensornetUpdateContractionOptimizerInfoFromPackedData = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetUpdateContractionOptimizerInfoFromPackedData')
-        if __cutensornetUpdateContractionOptimizerInfoFromPackedData == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetUpdateContractionOptimizerInfoFromPackedData = _cyb_dlsym(handle, 'cutensornetUpdateContractionOptimizerInfoFromPackedData')
-
-        global __cutensornetCreateContractionPlan
-        __cutensornetCreateContractionPlan = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateContractionPlan')
-        if __cutensornetCreateContractionPlan == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateContractionPlan = _cyb_dlsym(handle, 'cutensornetCreateContractionPlan')
-
-        global __cutensornetDestroyContractionPlan
-        __cutensornetDestroyContractionPlan = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyContractionPlan')
-        if __cutensornetDestroyContractionPlan == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyContractionPlan = _cyb_dlsym(handle, 'cutensornetDestroyContractionPlan')
-
-        global __cutensornetContractionAutotune
-        __cutensornetContractionAutotune = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractionAutotune')
-        if __cutensornetContractionAutotune == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractionAutotune = _cyb_dlsym(handle, 'cutensornetContractionAutotune')
-
-        global __cutensornetCreateContractionAutotunePreference
-        __cutensornetCreateContractionAutotunePreference = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateContractionAutotunePreference')
-        if __cutensornetCreateContractionAutotunePreference == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateContractionAutotunePreference = _cyb_dlsym(handle, 'cutensornetCreateContractionAutotunePreference')
-
-        global __cutensornetContractionAutotunePreferenceGetAttribute
-        __cutensornetContractionAutotunePreferenceGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractionAutotunePreferenceGetAttribute')
-        if __cutensornetContractionAutotunePreferenceGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractionAutotunePreferenceGetAttribute = _cyb_dlsym(handle, 'cutensornetContractionAutotunePreferenceGetAttribute')
-
-        global __cutensornetContractionAutotunePreferenceSetAttribute
-        __cutensornetContractionAutotunePreferenceSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractionAutotunePreferenceSetAttribute')
-        if __cutensornetContractionAutotunePreferenceSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractionAutotunePreferenceSetAttribute = _cyb_dlsym(handle, 'cutensornetContractionAutotunePreferenceSetAttribute')
-
-        global __cutensornetDestroyContractionAutotunePreference
-        __cutensornetDestroyContractionAutotunePreference = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyContractionAutotunePreference')
-        if __cutensornetDestroyContractionAutotunePreference == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyContractionAutotunePreference = _cyb_dlsym(handle, 'cutensornetDestroyContractionAutotunePreference')
-
-        global __cutensornetCreateSliceGroupFromIDRange
-        __cutensornetCreateSliceGroupFromIDRange = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateSliceGroupFromIDRange')
-        if __cutensornetCreateSliceGroupFromIDRange == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateSliceGroupFromIDRange = _cyb_dlsym(handle, 'cutensornetCreateSliceGroupFromIDRange')
-
-        global __cutensornetCreateSliceGroupFromIDs
-        __cutensornetCreateSliceGroupFromIDs = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateSliceGroupFromIDs')
-        if __cutensornetCreateSliceGroupFromIDs == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateSliceGroupFromIDs = _cyb_dlsym(handle, 'cutensornetCreateSliceGroupFromIDs')
-
-        global __cutensornetDestroySliceGroup
-        __cutensornetDestroySliceGroup = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroySliceGroup')
-        if __cutensornetDestroySliceGroup == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroySliceGroup = _cyb_dlsym(handle, 'cutensornetDestroySliceGroup')
-
-        global __cutensornetContractSlices
-        __cutensornetContractSlices = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetContractSlices')
-        if __cutensornetContractSlices == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetContractSlices = _cyb_dlsym(handle, 'cutensornetContractSlices')
-
-        global __cutensornetCreateTensorDescriptor
-        __cutensornetCreateTensorDescriptor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateTensorDescriptor')
-        if __cutensornetCreateTensorDescriptor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateTensorDescriptor = _cyb_dlsym(handle, 'cutensornetCreateTensorDescriptor')
-
-        global __cutensornetDestroyTensorDescriptor
-        __cutensornetDestroyTensorDescriptor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyTensorDescriptor')
-        if __cutensornetDestroyTensorDescriptor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyTensorDescriptor = _cyb_dlsym(handle, 'cutensornetDestroyTensorDescriptor')
-
-        global __cutensornetCreateTensorSVDConfig
-        __cutensornetCreateTensorSVDConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateTensorSVDConfig')
-        if __cutensornetCreateTensorSVDConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateTensorSVDConfig = _cyb_dlsym(handle, 'cutensornetCreateTensorSVDConfig')
-
-        global __cutensornetDestroyTensorSVDConfig
-        __cutensornetDestroyTensorSVDConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyTensorSVDConfig')
-        if __cutensornetDestroyTensorSVDConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyTensorSVDConfig = _cyb_dlsym(handle, 'cutensornetDestroyTensorSVDConfig')
-
-        global __cutensornetTensorSVDConfigGetAttribute
-        __cutensornetTensorSVDConfigGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetTensorSVDConfigGetAttribute')
-        if __cutensornetTensorSVDConfigGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetTensorSVDConfigGetAttribute = _cyb_dlsym(handle, 'cutensornetTensorSVDConfigGetAttribute')
-
-        global __cutensornetTensorSVDConfigSetAttribute
-        __cutensornetTensorSVDConfigSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetTensorSVDConfigSetAttribute')
-        if __cutensornetTensorSVDConfigSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetTensorSVDConfigSetAttribute = _cyb_dlsym(handle, 'cutensornetTensorSVDConfigSetAttribute')
-
-        global __cutensornetWorkspaceComputeSVDSizes
-        __cutensornetWorkspaceComputeSVDSizes = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetWorkspaceComputeSVDSizes')
-        if __cutensornetWorkspaceComputeSVDSizes == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetWorkspaceComputeSVDSizes = _cyb_dlsym(handle, 'cutensornetWorkspaceComputeSVDSizes')
-
-        global __cutensornetWorkspaceComputeQRSizes
-        __cutensornetWorkspaceComputeQRSizes = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetWorkspaceComputeQRSizes')
-        if __cutensornetWorkspaceComputeQRSizes == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetWorkspaceComputeQRSizes = _cyb_dlsym(handle, 'cutensornetWorkspaceComputeQRSizes')
-
-        global __cutensornetCreateTensorSVDInfo
-        __cutensornetCreateTensorSVDInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateTensorSVDInfo')
-        if __cutensornetCreateTensorSVDInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateTensorSVDInfo = _cyb_dlsym(handle, 'cutensornetCreateTensorSVDInfo')
-
-        global __cutensornetTensorSVDInfoGetAttribute
-        __cutensornetTensorSVDInfoGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetTensorSVDInfoGetAttribute')
-        if __cutensornetTensorSVDInfoGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetTensorSVDInfoGetAttribute = _cyb_dlsym(handle, 'cutensornetTensorSVDInfoGetAttribute')
-
-        global __cutensornetDestroyTensorSVDInfo
-        __cutensornetDestroyTensorSVDInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyTensorSVDInfo')
-        if __cutensornetDestroyTensorSVDInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyTensorSVDInfo = _cyb_dlsym(handle, 'cutensornetDestroyTensorSVDInfo')
-
-        global __cutensornetTensorSVD
-        __cutensornetTensorSVD = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetTensorSVD')
-        if __cutensornetTensorSVD == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetTensorSVD = _cyb_dlsym(handle, 'cutensornetTensorSVD')
-
-        global __cutensornetTensorQR
-        __cutensornetTensorQR = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetTensorQR')
-        if __cutensornetTensorQR == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetTensorQR = _cyb_dlsym(handle, 'cutensornetTensorQR')
-
-        global __cutensornetWorkspaceComputeGateSplitSizes
-        __cutensornetWorkspaceComputeGateSplitSizes = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetWorkspaceComputeGateSplitSizes')
-        if __cutensornetWorkspaceComputeGateSplitSizes == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetWorkspaceComputeGateSplitSizes = _cyb_dlsym(handle, 'cutensornetWorkspaceComputeGateSplitSizes')
-
-        global __cutensornetGateSplit
-        __cutensornetGateSplit = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetGateSplit')
-        if __cutensornetGateSplit == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetGateSplit = _cyb_dlsym(handle, 'cutensornetGateSplit')
-
-        global __cutensornetGetDeviceMemHandler
-        __cutensornetGetDeviceMemHandler = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetGetDeviceMemHandler')
-        if __cutensornetGetDeviceMemHandler == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetGetDeviceMemHandler = _cyb_dlsym(handle, 'cutensornetGetDeviceMemHandler')
-
-        global __cutensornetSetDeviceMemHandler
-        __cutensornetSetDeviceMemHandler = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetSetDeviceMemHandler')
-        if __cutensornetSetDeviceMemHandler == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetSetDeviceMemHandler = _cyb_dlsym(handle, 'cutensornetSetDeviceMemHandler')
-
-        global __cutensornetLoggerSetCallback
-        __cutensornetLoggerSetCallback = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetLoggerSetCallback')
-        if __cutensornetLoggerSetCallback == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetLoggerSetCallback = _cyb_dlsym(handle, 'cutensornetLoggerSetCallback')
-
-        global __cutensornetLoggerSetCallbackData
-        __cutensornetLoggerSetCallbackData = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetLoggerSetCallbackData')
-        if __cutensornetLoggerSetCallbackData == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetLoggerSetCallbackData = _cyb_dlsym(handle, 'cutensornetLoggerSetCallbackData')
-
-        global __cutensornetLoggerSetFile
-        __cutensornetLoggerSetFile = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetLoggerSetFile')
-        if __cutensornetLoggerSetFile == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetLoggerSetFile = _cyb_dlsym(handle, 'cutensornetLoggerSetFile')
-
-        global __cutensornetLoggerOpenFile
-        __cutensornetLoggerOpenFile = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetLoggerOpenFile')
-        if __cutensornetLoggerOpenFile == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetLoggerOpenFile = _cyb_dlsym(handle, 'cutensornetLoggerOpenFile')
-
-        global __cutensornetLoggerSetLevel
-        __cutensornetLoggerSetLevel = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetLoggerSetLevel')
-        if __cutensornetLoggerSetLevel == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetLoggerSetLevel = _cyb_dlsym(handle, 'cutensornetLoggerSetLevel')
-
-        global __cutensornetLoggerSetMask
-        __cutensornetLoggerSetMask = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetLoggerSetMask')
-        if __cutensornetLoggerSetMask == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetLoggerSetMask = _cyb_dlsym(handle, 'cutensornetLoggerSetMask')
-
-        global __cutensornetLoggerForceDisable
-        __cutensornetLoggerForceDisable = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetLoggerForceDisable')
-        if __cutensornetLoggerForceDisable == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetLoggerForceDisable = _cyb_dlsym(handle, 'cutensornetLoggerForceDisable')
-
-        global __cutensornetGetVersion
-        __cutensornetGetVersion = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetGetVersion')
-        if __cutensornetGetVersion == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetGetVersion = _cyb_dlsym(handle, 'cutensornetGetVersion')
-
-        global __cutensornetGetCudartVersion
-        __cutensornetGetCudartVersion = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetGetCudartVersion')
-        if __cutensornetGetCudartVersion == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetGetCudartVersion = _cyb_dlsym(handle, 'cutensornetGetCudartVersion')
-
-        global __cutensornetGetErrorString
-        __cutensornetGetErrorString = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetGetErrorString')
-        if __cutensornetGetErrorString == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetGetErrorString = _cyb_dlsym(handle, 'cutensornetGetErrorString')
-
-        global __cutensornetDistributedResetConfiguration
-        __cutensornetDistributedResetConfiguration = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDistributedResetConfiguration')
-        if __cutensornetDistributedResetConfiguration == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDistributedResetConfiguration = _cyb_dlsym(handle, 'cutensornetDistributedResetConfiguration')
-
-        global __cutensornetDistributedGetNumRanks
-        __cutensornetDistributedGetNumRanks = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDistributedGetNumRanks')
-        if __cutensornetDistributedGetNumRanks == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDistributedGetNumRanks = _cyb_dlsym(handle, 'cutensornetDistributedGetNumRanks')
-
-        global __cutensornetDistributedGetProcRank
-        __cutensornetDistributedGetProcRank = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDistributedGetProcRank')
-        if __cutensornetDistributedGetProcRank == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDistributedGetProcRank = _cyb_dlsym(handle, 'cutensornetDistributedGetProcRank')
-
-        global __cutensornetDistributedSynchronize
-        __cutensornetDistributedSynchronize = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDistributedSynchronize')
-        if __cutensornetDistributedSynchronize == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDistributedSynchronize = _cyb_dlsym(handle, 'cutensornetDistributedSynchronize')
-
-        global __cutensornetNetworkGetAttribute
-        __cutensornetNetworkGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkGetAttribute')
-        if __cutensornetNetworkGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkGetAttribute = _cyb_dlsym(handle, 'cutensornetNetworkGetAttribute')
-
-        global __cutensornetNetworkSetAttribute
-        __cutensornetNetworkSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkSetAttribute')
-        if __cutensornetNetworkSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkSetAttribute = _cyb_dlsym(handle, 'cutensornetNetworkSetAttribute')
-
-        global __cutensornetWorkspacePurgeCache
-        __cutensornetWorkspacePurgeCache = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetWorkspacePurgeCache')
-        if __cutensornetWorkspacePurgeCache == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetWorkspacePurgeCache = _cyb_dlsym(handle, 'cutensornetWorkspacePurgeCache')
-
-        global __cutensornetCreateState
-        __cutensornetCreateState = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateState')
-        if __cutensornetCreateState == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateState = _cyb_dlsym(handle, 'cutensornetCreateState')
-
-        global __cutensornetStateApplyTensor
-        __cutensornetStateApplyTensor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateApplyTensor')
-        if __cutensornetStateApplyTensor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateApplyTensor = _cyb_dlsym(handle, 'cutensornetStateApplyTensor')
-
-        global __cutensornetStateUpdateTensor
-        __cutensornetStateUpdateTensor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateUpdateTensor')
-        if __cutensornetStateUpdateTensor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateUpdateTensor = _cyb_dlsym(handle, 'cutensornetStateUpdateTensor')
-
-        global __cutensornetDestroyState
-        __cutensornetDestroyState = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyState')
-        if __cutensornetDestroyState == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyState = _cyb_dlsym(handle, 'cutensornetDestroyState')
-
-        global __cutensornetCreateMarginal
-        __cutensornetCreateMarginal = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateMarginal')
-        if __cutensornetCreateMarginal == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateMarginal = _cyb_dlsym(handle, 'cutensornetCreateMarginal')
-
-        global __cutensornetMarginalConfigure
-        __cutensornetMarginalConfigure = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetMarginalConfigure')
-        if __cutensornetMarginalConfigure == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetMarginalConfigure = _cyb_dlsym(handle, 'cutensornetMarginalConfigure')
-
-        global __cutensornetMarginalPrepare
-        __cutensornetMarginalPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetMarginalPrepare')
-        if __cutensornetMarginalPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetMarginalPrepare = _cyb_dlsym(handle, 'cutensornetMarginalPrepare')
-
-        global __cutensornetMarginalCompute
-        __cutensornetMarginalCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetMarginalCompute')
-        if __cutensornetMarginalCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetMarginalCompute = _cyb_dlsym(handle, 'cutensornetMarginalCompute')
-
-        global __cutensornetDestroyMarginal
-        __cutensornetDestroyMarginal = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyMarginal')
-        if __cutensornetDestroyMarginal == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyMarginal = _cyb_dlsym(handle, 'cutensornetDestroyMarginal')
-
-        global __cutensornetCreateSampler
-        __cutensornetCreateSampler = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateSampler')
-        if __cutensornetCreateSampler == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateSampler = _cyb_dlsym(handle, 'cutensornetCreateSampler')
-
-        global __cutensornetSamplerConfigure
-        __cutensornetSamplerConfigure = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetSamplerConfigure')
-        if __cutensornetSamplerConfigure == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetSamplerConfigure = _cyb_dlsym(handle, 'cutensornetSamplerConfigure')
-
-        global __cutensornetSamplerPrepare
-        __cutensornetSamplerPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetSamplerPrepare')
-        if __cutensornetSamplerPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetSamplerPrepare = _cyb_dlsym(handle, 'cutensornetSamplerPrepare')
-
-        global __cutensornetSamplerSample
-        __cutensornetSamplerSample = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetSamplerSample')
-        if __cutensornetSamplerSample == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetSamplerSample = _cyb_dlsym(handle, 'cutensornetSamplerSample')
-
-        global __cutensornetDestroySampler
-        __cutensornetDestroySampler = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroySampler')
-        if __cutensornetDestroySampler == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroySampler = _cyb_dlsym(handle, 'cutensornetDestroySampler')
-
-        global __cutensornetStateFinalizeMPS
-        __cutensornetStateFinalizeMPS = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateFinalizeMPS')
-        if __cutensornetStateFinalizeMPS == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateFinalizeMPS = _cyb_dlsym(handle, 'cutensornetStateFinalizeMPS')
-
-        global __cutensornetStateConfigure
-        __cutensornetStateConfigure = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateConfigure')
-        if __cutensornetStateConfigure == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateConfigure = _cyb_dlsym(handle, 'cutensornetStateConfigure')
-
-        global __cutensornetStatePrepare
-        __cutensornetStatePrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStatePrepare')
-        if __cutensornetStatePrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStatePrepare = _cyb_dlsym(handle, 'cutensornetStatePrepare')
-
-        global __cutensornetStateCompute
-        __cutensornetStateCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateCompute')
-        if __cutensornetStateCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateCompute = _cyb_dlsym(handle, 'cutensornetStateCompute')
-
-        global __cutensornetGetOutputStateDetails
-        __cutensornetGetOutputStateDetails = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetGetOutputStateDetails')
-        if __cutensornetGetOutputStateDetails == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetGetOutputStateDetails = _cyb_dlsym(handle, 'cutensornetGetOutputStateDetails')
-
-        global __cutensornetCreateNetworkOperator
-        __cutensornetCreateNetworkOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateNetworkOperator')
-        if __cutensornetCreateNetworkOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateNetworkOperator = _cyb_dlsym(handle, 'cutensornetCreateNetworkOperator')
-
-        global __cutensornetNetworkOperatorAppendProduct
-        __cutensornetNetworkOperatorAppendProduct = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkOperatorAppendProduct')
-        if __cutensornetNetworkOperatorAppendProduct == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkOperatorAppendProduct = _cyb_dlsym(handle, 'cutensornetNetworkOperatorAppendProduct')
-
-        global __cutensornetDestroyNetworkOperator
-        __cutensornetDestroyNetworkOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyNetworkOperator')
-        if __cutensornetDestroyNetworkOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyNetworkOperator = _cyb_dlsym(handle, 'cutensornetDestroyNetworkOperator')
-
-        global __cutensornetCreateAccessor
-        __cutensornetCreateAccessor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateAccessor')
-        if __cutensornetCreateAccessor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateAccessor = _cyb_dlsym(handle, 'cutensornetCreateAccessor')
-
-        global __cutensornetAccessorConfigure
-        __cutensornetAccessorConfigure = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetAccessorConfigure')
-        if __cutensornetAccessorConfigure == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetAccessorConfigure = _cyb_dlsym(handle, 'cutensornetAccessorConfigure')
-
-        global __cutensornetAccessorPrepare
-        __cutensornetAccessorPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetAccessorPrepare')
-        if __cutensornetAccessorPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetAccessorPrepare = _cyb_dlsym(handle, 'cutensornetAccessorPrepare')
-
-        global __cutensornetAccessorCompute
-        __cutensornetAccessorCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetAccessorCompute')
-        if __cutensornetAccessorCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetAccessorCompute = _cyb_dlsym(handle, 'cutensornetAccessorCompute')
-
-        global __cutensornetDestroyAccessor
-        __cutensornetDestroyAccessor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyAccessor')
-        if __cutensornetDestroyAccessor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyAccessor = _cyb_dlsym(handle, 'cutensornetDestroyAccessor')
-
-        global __cutensornetCreateExpectation
-        __cutensornetCreateExpectation = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateExpectation')
-        if __cutensornetCreateExpectation == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateExpectation = _cyb_dlsym(handle, 'cutensornetCreateExpectation')
-
-        global __cutensornetExpectationConfigure
-        __cutensornetExpectationConfigure = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetExpectationConfigure')
-        if __cutensornetExpectationConfigure == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetExpectationConfigure = _cyb_dlsym(handle, 'cutensornetExpectationConfigure')
-
-        global __cutensornetExpectationPrepare
-        __cutensornetExpectationPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetExpectationPrepare')
-        if __cutensornetExpectationPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetExpectationPrepare = _cyb_dlsym(handle, 'cutensornetExpectationPrepare')
-
-        global __cutensornetExpectationCompute
-        __cutensornetExpectationCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetExpectationCompute')
-        if __cutensornetExpectationCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetExpectationCompute = _cyb_dlsym(handle, 'cutensornetExpectationCompute')
-
-        global __cutensornetDestroyExpectation
-        __cutensornetDestroyExpectation = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyExpectation')
-        if __cutensornetDestroyExpectation == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyExpectation = _cyb_dlsym(handle, 'cutensornetDestroyExpectation')
-
-        global __cutensornetStateApplyTensorOperator
-        __cutensornetStateApplyTensorOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateApplyTensorOperator')
-        if __cutensornetStateApplyTensorOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateApplyTensorOperator = _cyb_dlsym(handle, 'cutensornetStateApplyTensorOperator')
-
-        global __cutensornetStateApplyControlledTensorOperator
-        __cutensornetStateApplyControlledTensorOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateApplyControlledTensorOperator')
-        if __cutensornetStateApplyControlledTensorOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateApplyControlledTensorOperator = _cyb_dlsym(handle, 'cutensornetStateApplyControlledTensorOperator')
-
-        global __cutensornetStateUpdateTensorOperator
-        __cutensornetStateUpdateTensorOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateUpdateTensorOperator')
-        if __cutensornetStateUpdateTensorOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateUpdateTensorOperator = _cyb_dlsym(handle, 'cutensornetStateUpdateTensorOperator')
-
-        global __cutensornetStateApplyNetworkOperator
-        __cutensornetStateApplyNetworkOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateApplyNetworkOperator')
-        if __cutensornetStateApplyNetworkOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateApplyNetworkOperator = _cyb_dlsym(handle, 'cutensornetStateApplyNetworkOperator')
-
-        global __cutensornetStateInitializeMPS
-        __cutensornetStateInitializeMPS = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateInitializeMPS')
-        if __cutensornetStateInitializeMPS == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateInitializeMPS = _cyb_dlsym(handle, 'cutensornetStateInitializeMPS')
-
-        global __cutensornetStateGetInfo
-        __cutensornetStateGetInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateGetInfo')
-        if __cutensornetStateGetInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateGetInfo = _cyb_dlsym(handle, 'cutensornetStateGetInfo')
-
-        global __cutensornetNetworkOperatorAppendMPO
-        __cutensornetNetworkOperatorAppendMPO = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkOperatorAppendMPO')
-        if __cutensornetNetworkOperatorAppendMPO == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkOperatorAppendMPO = _cyb_dlsym(handle, 'cutensornetNetworkOperatorAppendMPO')
-
-        global __cutensornetAccessorGetInfo
-        __cutensornetAccessorGetInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetAccessorGetInfo')
-        if __cutensornetAccessorGetInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetAccessorGetInfo = _cyb_dlsym(handle, 'cutensornetAccessorGetInfo')
-
-        global __cutensornetExpectationGetInfo
-        __cutensornetExpectationGetInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetExpectationGetInfo')
-        if __cutensornetExpectationGetInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetExpectationGetInfo = _cyb_dlsym(handle, 'cutensornetExpectationGetInfo')
-
-        global __cutensornetMarginalGetInfo
-        __cutensornetMarginalGetInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetMarginalGetInfo')
-        if __cutensornetMarginalGetInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetMarginalGetInfo = _cyb_dlsym(handle, 'cutensornetMarginalGetInfo')
-
-        global __cutensornetSamplerGetInfo
-        __cutensornetSamplerGetInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetSamplerGetInfo')
-        if __cutensornetSamplerGetInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetSamplerGetInfo = _cyb_dlsym(handle, 'cutensornetSamplerGetInfo')
-
-        global __cutensornetStateApplyUnitaryChannel
-        __cutensornetStateApplyUnitaryChannel = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateApplyUnitaryChannel')
-        if __cutensornetStateApplyUnitaryChannel == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateApplyUnitaryChannel = _cyb_dlsym(handle, 'cutensornetStateApplyUnitaryChannel')
-
-        global __cutensornetStateCaptureMPS
-        __cutensornetStateCaptureMPS = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateCaptureMPS')
-        if __cutensornetStateCaptureMPS == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateCaptureMPS = _cyb_dlsym(handle, 'cutensornetStateCaptureMPS')
-
-        global __cutensornetStateApplyGeneralChannel
-        __cutensornetStateApplyGeneralChannel = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateApplyGeneralChannel')
-        if __cutensornetStateApplyGeneralChannel == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateApplyGeneralChannel = _cyb_dlsym(handle, 'cutensornetStateApplyGeneralChannel')
-
-        global __cutensornetCreateStateProjectionMPS
-        __cutensornetCreateStateProjectionMPS = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateStateProjectionMPS')
-        if __cutensornetCreateStateProjectionMPS == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateStateProjectionMPS = _cyb_dlsym(handle, 'cutensornetCreateStateProjectionMPS')
-
-        global __cutensornetStateProjectionMPSConfigure
-        __cutensornetStateProjectionMPSConfigure = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateProjectionMPSConfigure')
-        if __cutensornetStateProjectionMPSConfigure == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateProjectionMPSConfigure = _cyb_dlsym(handle, 'cutensornetStateProjectionMPSConfigure')
-
-        global __cutensornetStateProjectionMPSPrepare
-        __cutensornetStateProjectionMPSPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateProjectionMPSPrepare')
-        if __cutensornetStateProjectionMPSPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateProjectionMPSPrepare = _cyb_dlsym(handle, 'cutensornetStateProjectionMPSPrepare')
-
-        global __cutensornetStateProjectionMPSComputeTensorEnv
-        __cutensornetStateProjectionMPSComputeTensorEnv = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateProjectionMPSComputeTensorEnv')
-        if __cutensornetStateProjectionMPSComputeTensorEnv == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateProjectionMPSComputeTensorEnv = _cyb_dlsym(handle, 'cutensornetStateProjectionMPSComputeTensorEnv')
-
-        global __cutensornetStateProjectionMPSGetTensorInfo
-        __cutensornetStateProjectionMPSGetTensorInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateProjectionMPSGetTensorInfo')
-        if __cutensornetStateProjectionMPSGetTensorInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateProjectionMPSGetTensorInfo = _cyb_dlsym(handle, 'cutensornetStateProjectionMPSGetTensorInfo')
-
-        global __cutensornetStateProjectionMPSExtractTensor
-        __cutensornetStateProjectionMPSExtractTensor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateProjectionMPSExtractTensor')
-        if __cutensornetStateProjectionMPSExtractTensor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateProjectionMPSExtractTensor = _cyb_dlsym(handle, 'cutensornetStateProjectionMPSExtractTensor')
-
-        global __cutensornetStateProjectionMPSInsertTensor
-        __cutensornetStateProjectionMPSInsertTensor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateProjectionMPSInsertTensor')
-        if __cutensornetStateProjectionMPSInsertTensor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateProjectionMPSInsertTensor = _cyb_dlsym(handle, 'cutensornetStateProjectionMPSInsertTensor')
-
-        global __cutensornetDestroyStateProjectionMPS
-        __cutensornetDestroyStateProjectionMPS = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyStateProjectionMPS')
-        if __cutensornetDestroyStateProjectionMPS == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyStateProjectionMPS = _cyb_dlsym(handle, 'cutensornetDestroyStateProjectionMPS')
-
-        global __cutensornetCreateNetwork
-        __cutensornetCreateNetwork = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateNetwork')
-        if __cutensornetCreateNetwork == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateNetwork = _cyb_dlsym(handle, 'cutensornetCreateNetwork')
-
-        global __cutensornetDestroyNetwork
-        __cutensornetDestroyNetwork = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyNetwork')
-        if __cutensornetDestroyNetwork == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyNetwork = _cyb_dlsym(handle, 'cutensornetDestroyNetwork')
-
-        global __cutensornetNetworkAppendTensor
-        __cutensornetNetworkAppendTensor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkAppendTensor')
-        if __cutensornetNetworkAppendTensor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkAppendTensor = _cyb_dlsym(handle, 'cutensornetNetworkAppendTensor')
-
-        global __cutensornetNetworkSetOutputTensor
-        __cutensornetNetworkSetOutputTensor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkSetOutputTensor')
-        if __cutensornetNetworkSetOutputTensor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkSetOutputTensor = _cyb_dlsym(handle, 'cutensornetNetworkSetOutputTensor')
-
-        global __cutensornetNetworkSetOptimizerInfo
-        __cutensornetNetworkSetOptimizerInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkSetOptimizerInfo')
-        if __cutensornetNetworkSetOptimizerInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkSetOptimizerInfo = _cyb_dlsym(handle, 'cutensornetNetworkSetOptimizerInfo')
-
-        global __cutensornetNetworkPrepareContraction
-        __cutensornetNetworkPrepareContraction = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkPrepareContraction')
-        if __cutensornetNetworkPrepareContraction == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkPrepareContraction = _cyb_dlsym(handle, 'cutensornetNetworkPrepareContraction')
-
-        global __cutensornetNetworkAutotuneContraction
-        __cutensornetNetworkAutotuneContraction = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkAutotuneContraction')
-        if __cutensornetNetworkAutotuneContraction == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkAutotuneContraction = _cyb_dlsym(handle, 'cutensornetNetworkAutotuneContraction')
-
-        global __cutensornetCreateNetworkAutotunePreference
-        __cutensornetCreateNetworkAutotunePreference = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateNetworkAutotunePreference')
-        if __cutensornetCreateNetworkAutotunePreference == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateNetworkAutotunePreference = _cyb_dlsym(handle, 'cutensornetCreateNetworkAutotunePreference')
-
-        global __cutensornetNetworkAutotunePreferenceGetAttribute
-        __cutensornetNetworkAutotunePreferenceGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkAutotunePreferenceGetAttribute')
-        if __cutensornetNetworkAutotunePreferenceGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkAutotunePreferenceGetAttribute = _cyb_dlsym(handle, 'cutensornetNetworkAutotunePreferenceGetAttribute')
-
-        global __cutensornetNetworkAutotunePreferenceSetAttribute
-        __cutensornetNetworkAutotunePreferenceSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkAutotunePreferenceSetAttribute')
-        if __cutensornetNetworkAutotunePreferenceSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkAutotunePreferenceSetAttribute = _cyb_dlsym(handle, 'cutensornetNetworkAutotunePreferenceSetAttribute')
-
-        global __cutensornetDestroyNetworkAutotunePreference
-        __cutensornetDestroyNetworkAutotunePreference = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyNetworkAutotunePreference')
-        if __cutensornetDestroyNetworkAutotunePreference == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyNetworkAutotunePreference = _cyb_dlsym(handle, 'cutensornetDestroyNetworkAutotunePreference')
-
-        global __cutensornetNetworkSetInputTensorMemory
-        __cutensornetNetworkSetInputTensorMemory = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkSetInputTensorMemory')
-        if __cutensornetNetworkSetInputTensorMemory == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkSetInputTensorMemory = _cyb_dlsym(handle, 'cutensornetNetworkSetInputTensorMemory')
-
-        global __cutensornetNetworkSetOutputTensorMemory
-        __cutensornetNetworkSetOutputTensorMemory = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkSetOutputTensorMemory')
-        if __cutensornetNetworkSetOutputTensorMemory == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkSetOutputTensorMemory = _cyb_dlsym(handle, 'cutensornetNetworkSetOutputTensorMemory')
-
-        global __cutensornetNetworkSetGradientTensorMemory
-        __cutensornetNetworkSetGradientTensorMemory = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkSetGradientTensorMemory')
-        if __cutensornetNetworkSetGradientTensorMemory == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkSetGradientTensorMemory = _cyb_dlsym(handle, 'cutensornetNetworkSetGradientTensorMemory')
-
-        global __cutensornetNetworkSetAdjointTensorMemory
-        __cutensornetNetworkSetAdjointTensorMemory = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkSetAdjointTensorMemory')
-        if __cutensornetNetworkSetAdjointTensorMemory == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkSetAdjointTensorMemory = _cyb_dlsym(handle, 'cutensornetNetworkSetAdjointTensorMemory')
-
-        global __cutensornetNetworkContract
-        __cutensornetNetworkContract = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkContract')
-        if __cutensornetNetworkContract == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkContract = _cyb_dlsym(handle, 'cutensornetNetworkContract')
-
-        global __cutensornetNetworkPrepareGradientsBackward
-        __cutensornetNetworkPrepareGradientsBackward = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkPrepareGradientsBackward')
-        if __cutensornetNetworkPrepareGradientsBackward == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkPrepareGradientsBackward = _cyb_dlsym(handle, 'cutensornetNetworkPrepareGradientsBackward')
-
-        global __cutensornetNetworkComputeGradientsBackward
-        __cutensornetNetworkComputeGradientsBackward = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetNetworkComputeGradientsBackward')
-        if __cutensornetNetworkComputeGradientsBackward == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetNetworkComputeGradientsBackward = _cyb_dlsym(handle, 'cutensornetNetworkComputeGradientsBackward')
-
-        global __cutensornetStateApplyDiagonalTensorOperator
-        __cutensornetStateApplyDiagonalTensorOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateApplyDiagonalTensorOperator')
-        if __cutensornetStateApplyDiagonalTensorOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateApplyDiagonalTensorOperator = _cyb_dlsym(handle, 'cutensornetStateApplyDiagonalTensorOperator')
-
-        global __cutensornetStateApplyTensorOperatorWithGradient
-        __cutensornetStateApplyTensorOperatorWithGradient = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateApplyTensorOperatorWithGradient')
-        if __cutensornetStateApplyTensorOperatorWithGradient == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateApplyTensorOperatorWithGradient = _cyb_dlsym(handle, 'cutensornetStateApplyTensorOperatorWithGradient')
-
-        global __cutensornetStateUpdateTensorOperatorGradient
-        __cutensornetStateUpdateTensorOperatorGradient = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateUpdateTensorOperatorGradient')
-        if __cutensornetStateUpdateTensorOperatorGradient == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateUpdateTensorOperatorGradient = _cyb_dlsym(handle, 'cutensornetStateUpdateTensorOperatorGradient')
-
-        global __cutensornetExpectationComputeWithGradientsBackward
-        __cutensornetExpectationComputeWithGradientsBackward = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetExpectationComputeWithGradientsBackward')
-        if __cutensornetExpectationComputeWithGradientsBackward == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetExpectationComputeWithGradientsBackward = _cyb_dlsym(handle, 'cutensornetExpectationComputeWithGradientsBackward')
-
-        global __cutensornetStateProjectionMPSUpdateCoefficients
-        __cutensornetStateProjectionMPSUpdateCoefficients = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateProjectionMPSUpdateCoefficients')
-        if __cutensornetStateProjectionMPSUpdateCoefficients == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateProjectionMPSUpdateCoefficients = _cyb_dlsym(handle, 'cutensornetStateProjectionMPSUpdateCoefficients')
-
-        global __cutensornetStateProjectionMPSUpdateDualTensors
-        __cutensornetStateProjectionMPSUpdateDualTensors = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetStateProjectionMPSUpdateDualTensors')
-        if __cutensornetStateProjectionMPSUpdateDualTensors == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetStateProjectionMPSUpdateDualTensors = _cyb_dlsym(handle, 'cutensornetStateProjectionMPSUpdateDualTensors')
-
-        global __cutensornetGetLastError
-        __cutensornetGetLastError = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetGetLastError')
-        if __cutensornetGetLastError == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetGetLastError = _cyb_dlsym(handle, 'cutensornetGetLastError')
-
-        global __cutensornetCreateMarginalDiagonal
-        __cutensornetCreateMarginalDiagonal = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateMarginalDiagonal')
-        if __cutensornetCreateMarginalDiagonal == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateMarginalDiagonal = _cyb_dlsym(handle, 'cutensornetCreateMarginalDiagonal')
-
-        global __cutensornetCreateDistributedTensorDescriptor
-        __cutensornetCreateDistributedTensorDescriptor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateDistributedTensorDescriptor')
-        if __cutensornetCreateDistributedTensorDescriptor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateDistributedTensorDescriptor = _cyb_dlsym(handle, 'cutensornetCreateDistributedTensorDescriptor')
-
-        global __cutensornetCreateBinaryTensorContraction
-        __cutensornetCreateBinaryTensorContraction = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetCreateBinaryTensorContraction')
-        if __cutensornetCreateBinaryTensorContraction == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetCreateBinaryTensorContraction = _cyb_dlsym(handle, 'cutensornetCreateBinaryTensorContraction')
-
-        global __cutensornetBinaryTensorContractionPrepare
-        __cutensornetBinaryTensorContractionPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetBinaryTensorContractionPrepare')
-        if __cutensornetBinaryTensorContractionPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetBinaryTensorContractionPrepare = _cyb_dlsym(handle, 'cutensornetBinaryTensorContractionPrepare')
-
-        global __cutensornetBinaryTensorContractionCompute
-        __cutensornetBinaryTensorContractionCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetBinaryTensorContractionCompute')
-        if __cutensornetBinaryTensorContractionCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetBinaryTensorContractionCompute = _cyb_dlsym(handle, 'cutensornetBinaryTensorContractionCompute')
-
-        global __cutensornetDestroyBinaryTensorContraction
-        __cutensornetDestroyBinaryTensorContraction = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetDestroyBinaryTensorContraction')
-        if __cutensornetDestroyBinaryTensorContraction == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetDestroyBinaryTensorContraction = _cyb_dlsym(handle, 'cutensornetDestroyBinaryTensorContraction')
-
-        global __cutensornetTensorDescriptorGetAttribute
-        __cutensornetTensorDescriptorGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cutensornetTensorDescriptorGetAttribute')
-        if __cutensornetTensorDescriptorGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cutensornetTensorDescriptorGetAttribute = _cyb_dlsym(handle, 'cutensornetTensorDescriptorGetAttribute')
+        for i in range(_cyb_cutensornet_n_functions):
+            _cyb_cutensornet_slots[i][0] = _cyb_dlsym(_cyb_RTLD_DEFAULT, _cyb_cutensornet_names[i])
+            if _cyb_cutensornet_slots[i][0] == NULL:
+                if handle == NULL:
+                    handle = load_library()
+                _cyb_cutensornet_slots[i][0] = _cyb_dlsym(handle, _cyb_cutensornet_names[i])
 
         _cyb_atomic_int_store(<int *>&_cyb___py_cutensornet_init, 1)
         return 0
@@ -1342,473 +418,9 @@ cpdef dict _inspect_function_pointers():
 
     _check_or_init_cutensornet()
     cdef dict data = {}
-    global __cutensornetCreate
-    data["__cutensornetCreate"] = <intptr_t>__cutensornetCreate
-
-    global __cutensornetDestroy
-    data["__cutensornetDestroy"] = <intptr_t>__cutensornetDestroy
-
-    global __cutensornetCreateNetworkDescriptor
-    data["__cutensornetCreateNetworkDescriptor"] = <intptr_t>__cutensornetCreateNetworkDescriptor
-
-    global __cutensornetDestroyNetworkDescriptor
-    data["__cutensornetDestroyNetworkDescriptor"] = <intptr_t>__cutensornetDestroyNetworkDescriptor
-
-    global __cutensornetGetOutputTensorDescriptor
-    data["__cutensornetGetOutputTensorDescriptor"] = <intptr_t>__cutensornetGetOutputTensorDescriptor
-
-    global __cutensornetGetTensorDetails
-    data["__cutensornetGetTensorDetails"] = <intptr_t>__cutensornetGetTensorDetails
-
-    global __cutensornetCreateWorkspaceDescriptor
-    data["__cutensornetCreateWorkspaceDescriptor"] = <intptr_t>__cutensornetCreateWorkspaceDescriptor
-
-    global __cutensornetWorkspaceComputeContractionSizes
-    data["__cutensornetWorkspaceComputeContractionSizes"] = <intptr_t>__cutensornetWorkspaceComputeContractionSizes
-
-    global __cutensornetWorkspaceGetMemorySize
-    data["__cutensornetWorkspaceGetMemorySize"] = <intptr_t>__cutensornetWorkspaceGetMemorySize
-
-    global __cutensornetWorkspaceSetMemory
-    data["__cutensornetWorkspaceSetMemory"] = <intptr_t>__cutensornetWorkspaceSetMemory
-
-    global __cutensornetWorkspaceGetMemory
-    data["__cutensornetWorkspaceGetMemory"] = <intptr_t>__cutensornetWorkspaceGetMemory
-
-    global __cutensornetDestroyWorkspaceDescriptor
-    data["__cutensornetDestroyWorkspaceDescriptor"] = <intptr_t>__cutensornetDestroyWorkspaceDescriptor
-
-    global __cutensornetCreateContractionOptimizerConfig
-    data["__cutensornetCreateContractionOptimizerConfig"] = <intptr_t>__cutensornetCreateContractionOptimizerConfig
-
-    global __cutensornetDestroyContractionOptimizerConfig
-    data["__cutensornetDestroyContractionOptimizerConfig"] = <intptr_t>__cutensornetDestroyContractionOptimizerConfig
-
-    global __cutensornetContractionOptimizerConfigGetAttribute
-    data["__cutensornetContractionOptimizerConfigGetAttribute"] = <intptr_t>__cutensornetContractionOptimizerConfigGetAttribute
-
-    global __cutensornetContractionOptimizerConfigSetAttribute
-    data["__cutensornetContractionOptimizerConfigSetAttribute"] = <intptr_t>__cutensornetContractionOptimizerConfigSetAttribute
-
-    global __cutensornetDestroyContractionOptimizerInfo
-    data["__cutensornetDestroyContractionOptimizerInfo"] = <intptr_t>__cutensornetDestroyContractionOptimizerInfo
-
-    global __cutensornetCreateContractionOptimizerInfo
-    data["__cutensornetCreateContractionOptimizerInfo"] = <intptr_t>__cutensornetCreateContractionOptimizerInfo
-
-    global __cutensornetContractionOptimize
-    data["__cutensornetContractionOptimize"] = <intptr_t>__cutensornetContractionOptimize
-
-    global __cutensornetContractionOptimizerInfoGetAttribute
-    data["__cutensornetContractionOptimizerInfoGetAttribute"] = <intptr_t>__cutensornetContractionOptimizerInfoGetAttribute
-
-    global __cutensornetContractionOptimizerInfoSetAttribute
-    data["__cutensornetContractionOptimizerInfoSetAttribute"] = <intptr_t>__cutensornetContractionOptimizerInfoSetAttribute
-
-    global __cutensornetContractionOptimizerInfoGetPackedSize
-    data["__cutensornetContractionOptimizerInfoGetPackedSize"] = <intptr_t>__cutensornetContractionOptimizerInfoGetPackedSize
-
-    global __cutensornetContractionOptimizerInfoPackData
-    data["__cutensornetContractionOptimizerInfoPackData"] = <intptr_t>__cutensornetContractionOptimizerInfoPackData
-
-    global __cutensornetCreateContractionOptimizerInfoFromPackedData
-    data["__cutensornetCreateContractionOptimizerInfoFromPackedData"] = <intptr_t>__cutensornetCreateContractionOptimizerInfoFromPackedData
-
-    global __cutensornetUpdateContractionOptimizerInfoFromPackedData
-    data["__cutensornetUpdateContractionOptimizerInfoFromPackedData"] = <intptr_t>__cutensornetUpdateContractionOptimizerInfoFromPackedData
-
-    global __cutensornetCreateContractionPlan
-    data["__cutensornetCreateContractionPlan"] = <intptr_t>__cutensornetCreateContractionPlan
-
-    global __cutensornetDestroyContractionPlan
-    data["__cutensornetDestroyContractionPlan"] = <intptr_t>__cutensornetDestroyContractionPlan
-
-    global __cutensornetContractionAutotune
-    data["__cutensornetContractionAutotune"] = <intptr_t>__cutensornetContractionAutotune
-
-    global __cutensornetCreateContractionAutotunePreference
-    data["__cutensornetCreateContractionAutotunePreference"] = <intptr_t>__cutensornetCreateContractionAutotunePreference
-
-    global __cutensornetContractionAutotunePreferenceGetAttribute
-    data["__cutensornetContractionAutotunePreferenceGetAttribute"] = <intptr_t>__cutensornetContractionAutotunePreferenceGetAttribute
-
-    global __cutensornetContractionAutotunePreferenceSetAttribute
-    data["__cutensornetContractionAutotunePreferenceSetAttribute"] = <intptr_t>__cutensornetContractionAutotunePreferenceSetAttribute
-
-    global __cutensornetDestroyContractionAutotunePreference
-    data["__cutensornetDestroyContractionAutotunePreference"] = <intptr_t>__cutensornetDestroyContractionAutotunePreference
-
-    global __cutensornetCreateSliceGroupFromIDRange
-    data["__cutensornetCreateSliceGroupFromIDRange"] = <intptr_t>__cutensornetCreateSliceGroupFromIDRange
-
-    global __cutensornetCreateSliceGroupFromIDs
-    data["__cutensornetCreateSliceGroupFromIDs"] = <intptr_t>__cutensornetCreateSliceGroupFromIDs
-
-    global __cutensornetDestroySliceGroup
-    data["__cutensornetDestroySliceGroup"] = <intptr_t>__cutensornetDestroySliceGroup
-
-    global __cutensornetContractSlices
-    data["__cutensornetContractSlices"] = <intptr_t>__cutensornetContractSlices
-
-    global __cutensornetCreateTensorDescriptor
-    data["__cutensornetCreateTensorDescriptor"] = <intptr_t>__cutensornetCreateTensorDescriptor
-
-    global __cutensornetDestroyTensorDescriptor
-    data["__cutensornetDestroyTensorDescriptor"] = <intptr_t>__cutensornetDestroyTensorDescriptor
-
-    global __cutensornetCreateTensorSVDConfig
-    data["__cutensornetCreateTensorSVDConfig"] = <intptr_t>__cutensornetCreateTensorSVDConfig
-
-    global __cutensornetDestroyTensorSVDConfig
-    data["__cutensornetDestroyTensorSVDConfig"] = <intptr_t>__cutensornetDestroyTensorSVDConfig
-
-    global __cutensornetTensorSVDConfigGetAttribute
-    data["__cutensornetTensorSVDConfigGetAttribute"] = <intptr_t>__cutensornetTensorSVDConfigGetAttribute
-
-    global __cutensornetTensorSVDConfigSetAttribute
-    data["__cutensornetTensorSVDConfigSetAttribute"] = <intptr_t>__cutensornetTensorSVDConfigSetAttribute
-
-    global __cutensornetWorkspaceComputeSVDSizes
-    data["__cutensornetWorkspaceComputeSVDSizes"] = <intptr_t>__cutensornetWorkspaceComputeSVDSizes
-
-    global __cutensornetWorkspaceComputeQRSizes
-    data["__cutensornetWorkspaceComputeQRSizes"] = <intptr_t>__cutensornetWorkspaceComputeQRSizes
-
-    global __cutensornetCreateTensorSVDInfo
-    data["__cutensornetCreateTensorSVDInfo"] = <intptr_t>__cutensornetCreateTensorSVDInfo
-
-    global __cutensornetTensorSVDInfoGetAttribute
-    data["__cutensornetTensorSVDInfoGetAttribute"] = <intptr_t>__cutensornetTensorSVDInfoGetAttribute
-
-    global __cutensornetDestroyTensorSVDInfo
-    data["__cutensornetDestroyTensorSVDInfo"] = <intptr_t>__cutensornetDestroyTensorSVDInfo
-
-    global __cutensornetTensorSVD
-    data["__cutensornetTensorSVD"] = <intptr_t>__cutensornetTensorSVD
-
-    global __cutensornetTensorQR
-    data["__cutensornetTensorQR"] = <intptr_t>__cutensornetTensorQR
-
-    global __cutensornetWorkspaceComputeGateSplitSizes
-    data["__cutensornetWorkspaceComputeGateSplitSizes"] = <intptr_t>__cutensornetWorkspaceComputeGateSplitSizes
-
-    global __cutensornetGateSplit
-    data["__cutensornetGateSplit"] = <intptr_t>__cutensornetGateSplit
-
-    global __cutensornetGetDeviceMemHandler
-    data["__cutensornetGetDeviceMemHandler"] = <intptr_t>__cutensornetGetDeviceMemHandler
-
-    global __cutensornetSetDeviceMemHandler
-    data["__cutensornetSetDeviceMemHandler"] = <intptr_t>__cutensornetSetDeviceMemHandler
-
-    global __cutensornetLoggerSetCallback
-    data["__cutensornetLoggerSetCallback"] = <intptr_t>__cutensornetLoggerSetCallback
-
-    global __cutensornetLoggerSetCallbackData
-    data["__cutensornetLoggerSetCallbackData"] = <intptr_t>__cutensornetLoggerSetCallbackData
-
-    global __cutensornetLoggerSetFile
-    data["__cutensornetLoggerSetFile"] = <intptr_t>__cutensornetLoggerSetFile
-
-    global __cutensornetLoggerOpenFile
-    data["__cutensornetLoggerOpenFile"] = <intptr_t>__cutensornetLoggerOpenFile
-
-    global __cutensornetLoggerSetLevel
-    data["__cutensornetLoggerSetLevel"] = <intptr_t>__cutensornetLoggerSetLevel
-
-    global __cutensornetLoggerSetMask
-    data["__cutensornetLoggerSetMask"] = <intptr_t>__cutensornetLoggerSetMask
-
-    global __cutensornetLoggerForceDisable
-    data["__cutensornetLoggerForceDisable"] = <intptr_t>__cutensornetLoggerForceDisable
-
-    global __cutensornetGetVersion
-    data["__cutensornetGetVersion"] = <intptr_t>__cutensornetGetVersion
-
-    global __cutensornetGetCudartVersion
-    data["__cutensornetGetCudartVersion"] = <intptr_t>__cutensornetGetCudartVersion
-
-    global __cutensornetGetErrorString
-    data["__cutensornetGetErrorString"] = <intptr_t>__cutensornetGetErrorString
-
-    global __cutensornetDistributedResetConfiguration
-    data["__cutensornetDistributedResetConfiguration"] = <intptr_t>__cutensornetDistributedResetConfiguration
-
-    global __cutensornetDistributedGetNumRanks
-    data["__cutensornetDistributedGetNumRanks"] = <intptr_t>__cutensornetDistributedGetNumRanks
-
-    global __cutensornetDistributedGetProcRank
-    data["__cutensornetDistributedGetProcRank"] = <intptr_t>__cutensornetDistributedGetProcRank
-
-    global __cutensornetDistributedSynchronize
-    data["__cutensornetDistributedSynchronize"] = <intptr_t>__cutensornetDistributedSynchronize
-
-    global __cutensornetNetworkGetAttribute
-    data["__cutensornetNetworkGetAttribute"] = <intptr_t>__cutensornetNetworkGetAttribute
-
-    global __cutensornetNetworkSetAttribute
-    data["__cutensornetNetworkSetAttribute"] = <intptr_t>__cutensornetNetworkSetAttribute
-
-    global __cutensornetWorkspacePurgeCache
-    data["__cutensornetWorkspacePurgeCache"] = <intptr_t>__cutensornetWorkspacePurgeCache
-
-    global __cutensornetCreateState
-    data["__cutensornetCreateState"] = <intptr_t>__cutensornetCreateState
-
-    global __cutensornetStateApplyTensor
-    data["__cutensornetStateApplyTensor"] = <intptr_t>__cutensornetStateApplyTensor
-
-    global __cutensornetStateUpdateTensor
-    data["__cutensornetStateUpdateTensor"] = <intptr_t>__cutensornetStateUpdateTensor
-
-    global __cutensornetDestroyState
-    data["__cutensornetDestroyState"] = <intptr_t>__cutensornetDestroyState
-
-    global __cutensornetCreateMarginal
-    data["__cutensornetCreateMarginal"] = <intptr_t>__cutensornetCreateMarginal
-
-    global __cutensornetMarginalConfigure
-    data["__cutensornetMarginalConfigure"] = <intptr_t>__cutensornetMarginalConfigure
-
-    global __cutensornetMarginalPrepare
-    data["__cutensornetMarginalPrepare"] = <intptr_t>__cutensornetMarginalPrepare
-
-    global __cutensornetMarginalCompute
-    data["__cutensornetMarginalCompute"] = <intptr_t>__cutensornetMarginalCompute
-
-    global __cutensornetDestroyMarginal
-    data["__cutensornetDestroyMarginal"] = <intptr_t>__cutensornetDestroyMarginal
-
-    global __cutensornetCreateSampler
-    data["__cutensornetCreateSampler"] = <intptr_t>__cutensornetCreateSampler
-
-    global __cutensornetSamplerConfigure
-    data["__cutensornetSamplerConfigure"] = <intptr_t>__cutensornetSamplerConfigure
-
-    global __cutensornetSamplerPrepare
-    data["__cutensornetSamplerPrepare"] = <intptr_t>__cutensornetSamplerPrepare
-
-    global __cutensornetSamplerSample
-    data["__cutensornetSamplerSample"] = <intptr_t>__cutensornetSamplerSample
-
-    global __cutensornetDestroySampler
-    data["__cutensornetDestroySampler"] = <intptr_t>__cutensornetDestroySampler
-
-    global __cutensornetStateFinalizeMPS
-    data["__cutensornetStateFinalizeMPS"] = <intptr_t>__cutensornetStateFinalizeMPS
-
-    global __cutensornetStateConfigure
-    data["__cutensornetStateConfigure"] = <intptr_t>__cutensornetStateConfigure
-
-    global __cutensornetStatePrepare
-    data["__cutensornetStatePrepare"] = <intptr_t>__cutensornetStatePrepare
-
-    global __cutensornetStateCompute
-    data["__cutensornetStateCompute"] = <intptr_t>__cutensornetStateCompute
-
-    global __cutensornetGetOutputStateDetails
-    data["__cutensornetGetOutputStateDetails"] = <intptr_t>__cutensornetGetOutputStateDetails
-
-    global __cutensornetCreateNetworkOperator
-    data["__cutensornetCreateNetworkOperator"] = <intptr_t>__cutensornetCreateNetworkOperator
-
-    global __cutensornetNetworkOperatorAppendProduct
-    data["__cutensornetNetworkOperatorAppendProduct"] = <intptr_t>__cutensornetNetworkOperatorAppendProduct
-
-    global __cutensornetDestroyNetworkOperator
-    data["__cutensornetDestroyNetworkOperator"] = <intptr_t>__cutensornetDestroyNetworkOperator
-
-    global __cutensornetCreateAccessor
-    data["__cutensornetCreateAccessor"] = <intptr_t>__cutensornetCreateAccessor
-
-    global __cutensornetAccessorConfigure
-    data["__cutensornetAccessorConfigure"] = <intptr_t>__cutensornetAccessorConfigure
-
-    global __cutensornetAccessorPrepare
-    data["__cutensornetAccessorPrepare"] = <intptr_t>__cutensornetAccessorPrepare
-
-    global __cutensornetAccessorCompute
-    data["__cutensornetAccessorCompute"] = <intptr_t>__cutensornetAccessorCompute
-
-    global __cutensornetDestroyAccessor
-    data["__cutensornetDestroyAccessor"] = <intptr_t>__cutensornetDestroyAccessor
-
-    global __cutensornetCreateExpectation
-    data["__cutensornetCreateExpectation"] = <intptr_t>__cutensornetCreateExpectation
-
-    global __cutensornetExpectationConfigure
-    data["__cutensornetExpectationConfigure"] = <intptr_t>__cutensornetExpectationConfigure
-
-    global __cutensornetExpectationPrepare
-    data["__cutensornetExpectationPrepare"] = <intptr_t>__cutensornetExpectationPrepare
-
-    global __cutensornetExpectationCompute
-    data["__cutensornetExpectationCompute"] = <intptr_t>__cutensornetExpectationCompute
-
-    global __cutensornetDestroyExpectation
-    data["__cutensornetDestroyExpectation"] = <intptr_t>__cutensornetDestroyExpectation
-
-    global __cutensornetStateApplyTensorOperator
-    data["__cutensornetStateApplyTensorOperator"] = <intptr_t>__cutensornetStateApplyTensorOperator
-
-    global __cutensornetStateApplyControlledTensorOperator
-    data["__cutensornetStateApplyControlledTensorOperator"] = <intptr_t>__cutensornetStateApplyControlledTensorOperator
-
-    global __cutensornetStateUpdateTensorOperator
-    data["__cutensornetStateUpdateTensorOperator"] = <intptr_t>__cutensornetStateUpdateTensorOperator
-
-    global __cutensornetStateApplyNetworkOperator
-    data["__cutensornetStateApplyNetworkOperator"] = <intptr_t>__cutensornetStateApplyNetworkOperator
-
-    global __cutensornetStateInitializeMPS
-    data["__cutensornetStateInitializeMPS"] = <intptr_t>__cutensornetStateInitializeMPS
-
-    global __cutensornetStateGetInfo
-    data["__cutensornetStateGetInfo"] = <intptr_t>__cutensornetStateGetInfo
-
-    global __cutensornetNetworkOperatorAppendMPO
-    data["__cutensornetNetworkOperatorAppendMPO"] = <intptr_t>__cutensornetNetworkOperatorAppendMPO
-
-    global __cutensornetAccessorGetInfo
-    data["__cutensornetAccessorGetInfo"] = <intptr_t>__cutensornetAccessorGetInfo
-
-    global __cutensornetExpectationGetInfo
-    data["__cutensornetExpectationGetInfo"] = <intptr_t>__cutensornetExpectationGetInfo
-
-    global __cutensornetMarginalGetInfo
-    data["__cutensornetMarginalGetInfo"] = <intptr_t>__cutensornetMarginalGetInfo
-
-    global __cutensornetSamplerGetInfo
-    data["__cutensornetSamplerGetInfo"] = <intptr_t>__cutensornetSamplerGetInfo
-
-    global __cutensornetStateApplyUnitaryChannel
-    data["__cutensornetStateApplyUnitaryChannel"] = <intptr_t>__cutensornetStateApplyUnitaryChannel
-
-    global __cutensornetStateCaptureMPS
-    data["__cutensornetStateCaptureMPS"] = <intptr_t>__cutensornetStateCaptureMPS
-
-    global __cutensornetStateApplyGeneralChannel
-    data["__cutensornetStateApplyGeneralChannel"] = <intptr_t>__cutensornetStateApplyGeneralChannel
-
-    global __cutensornetCreateStateProjectionMPS
-    data["__cutensornetCreateStateProjectionMPS"] = <intptr_t>__cutensornetCreateStateProjectionMPS
-
-    global __cutensornetStateProjectionMPSConfigure
-    data["__cutensornetStateProjectionMPSConfigure"] = <intptr_t>__cutensornetStateProjectionMPSConfigure
-
-    global __cutensornetStateProjectionMPSPrepare
-    data["__cutensornetStateProjectionMPSPrepare"] = <intptr_t>__cutensornetStateProjectionMPSPrepare
-
-    global __cutensornetStateProjectionMPSComputeTensorEnv
-    data["__cutensornetStateProjectionMPSComputeTensorEnv"] = <intptr_t>__cutensornetStateProjectionMPSComputeTensorEnv
-
-    global __cutensornetStateProjectionMPSGetTensorInfo
-    data["__cutensornetStateProjectionMPSGetTensorInfo"] = <intptr_t>__cutensornetStateProjectionMPSGetTensorInfo
-
-    global __cutensornetStateProjectionMPSExtractTensor
-    data["__cutensornetStateProjectionMPSExtractTensor"] = <intptr_t>__cutensornetStateProjectionMPSExtractTensor
-
-    global __cutensornetStateProjectionMPSInsertTensor
-    data["__cutensornetStateProjectionMPSInsertTensor"] = <intptr_t>__cutensornetStateProjectionMPSInsertTensor
-
-    global __cutensornetDestroyStateProjectionMPS
-    data["__cutensornetDestroyStateProjectionMPS"] = <intptr_t>__cutensornetDestroyStateProjectionMPS
-
-    global __cutensornetCreateNetwork
-    data["__cutensornetCreateNetwork"] = <intptr_t>__cutensornetCreateNetwork
-
-    global __cutensornetDestroyNetwork
-    data["__cutensornetDestroyNetwork"] = <intptr_t>__cutensornetDestroyNetwork
-
-    global __cutensornetNetworkAppendTensor
-    data["__cutensornetNetworkAppendTensor"] = <intptr_t>__cutensornetNetworkAppendTensor
-
-    global __cutensornetNetworkSetOutputTensor
-    data["__cutensornetNetworkSetOutputTensor"] = <intptr_t>__cutensornetNetworkSetOutputTensor
-
-    global __cutensornetNetworkSetOptimizerInfo
-    data["__cutensornetNetworkSetOptimizerInfo"] = <intptr_t>__cutensornetNetworkSetOptimizerInfo
-
-    global __cutensornetNetworkPrepareContraction
-    data["__cutensornetNetworkPrepareContraction"] = <intptr_t>__cutensornetNetworkPrepareContraction
-
-    global __cutensornetNetworkAutotuneContraction
-    data["__cutensornetNetworkAutotuneContraction"] = <intptr_t>__cutensornetNetworkAutotuneContraction
-
-    global __cutensornetCreateNetworkAutotunePreference
-    data["__cutensornetCreateNetworkAutotunePreference"] = <intptr_t>__cutensornetCreateNetworkAutotunePreference
-
-    global __cutensornetNetworkAutotunePreferenceGetAttribute
-    data["__cutensornetNetworkAutotunePreferenceGetAttribute"] = <intptr_t>__cutensornetNetworkAutotunePreferenceGetAttribute
-
-    global __cutensornetNetworkAutotunePreferenceSetAttribute
-    data["__cutensornetNetworkAutotunePreferenceSetAttribute"] = <intptr_t>__cutensornetNetworkAutotunePreferenceSetAttribute
-
-    global __cutensornetDestroyNetworkAutotunePreference
-    data["__cutensornetDestroyNetworkAutotunePreference"] = <intptr_t>__cutensornetDestroyNetworkAutotunePreference
-
-    global __cutensornetNetworkSetInputTensorMemory
-    data["__cutensornetNetworkSetInputTensorMemory"] = <intptr_t>__cutensornetNetworkSetInputTensorMemory
-
-    global __cutensornetNetworkSetOutputTensorMemory
-    data["__cutensornetNetworkSetOutputTensorMemory"] = <intptr_t>__cutensornetNetworkSetOutputTensorMemory
-
-    global __cutensornetNetworkSetGradientTensorMemory
-    data["__cutensornetNetworkSetGradientTensorMemory"] = <intptr_t>__cutensornetNetworkSetGradientTensorMemory
-
-    global __cutensornetNetworkSetAdjointTensorMemory
-    data["__cutensornetNetworkSetAdjointTensorMemory"] = <intptr_t>__cutensornetNetworkSetAdjointTensorMemory
-
-    global __cutensornetNetworkContract
-    data["__cutensornetNetworkContract"] = <intptr_t>__cutensornetNetworkContract
-
-    global __cutensornetNetworkPrepareGradientsBackward
-    data["__cutensornetNetworkPrepareGradientsBackward"] = <intptr_t>__cutensornetNetworkPrepareGradientsBackward
-
-    global __cutensornetNetworkComputeGradientsBackward
-    data["__cutensornetNetworkComputeGradientsBackward"] = <intptr_t>__cutensornetNetworkComputeGradientsBackward
-
-    global __cutensornetStateApplyDiagonalTensorOperator
-    data["__cutensornetStateApplyDiagonalTensorOperator"] = <intptr_t>__cutensornetStateApplyDiagonalTensorOperator
-
-    global __cutensornetStateApplyTensorOperatorWithGradient
-    data["__cutensornetStateApplyTensorOperatorWithGradient"] = <intptr_t>__cutensornetStateApplyTensorOperatorWithGradient
-
-    global __cutensornetStateUpdateTensorOperatorGradient
-    data["__cutensornetStateUpdateTensorOperatorGradient"] = <intptr_t>__cutensornetStateUpdateTensorOperatorGradient
-
-    global __cutensornetExpectationComputeWithGradientsBackward
-    data["__cutensornetExpectationComputeWithGradientsBackward"] = <intptr_t>__cutensornetExpectationComputeWithGradientsBackward
-
-    global __cutensornetStateProjectionMPSUpdateCoefficients
-    data["__cutensornetStateProjectionMPSUpdateCoefficients"] = <intptr_t>__cutensornetStateProjectionMPSUpdateCoefficients
-
-    global __cutensornetStateProjectionMPSUpdateDualTensors
-    data["__cutensornetStateProjectionMPSUpdateDualTensors"] = <intptr_t>__cutensornetStateProjectionMPSUpdateDualTensors
-
-    global __cutensornetGetLastError
-    data["__cutensornetGetLastError"] = <intptr_t>__cutensornetGetLastError
-
-    global __cutensornetCreateMarginalDiagonal
-    data["__cutensornetCreateMarginalDiagonal"] = <intptr_t>__cutensornetCreateMarginalDiagonal
-
-    global __cutensornetCreateDistributedTensorDescriptor
-    data["__cutensornetCreateDistributedTensorDescriptor"] = <intptr_t>__cutensornetCreateDistributedTensorDescriptor
-
-    global __cutensornetCreateBinaryTensorContraction
-    data["__cutensornetCreateBinaryTensorContraction"] = <intptr_t>__cutensornetCreateBinaryTensorContraction
-
-    global __cutensornetBinaryTensorContractionPrepare
-    data["__cutensornetBinaryTensorContractionPrepare"] = <intptr_t>__cutensornetBinaryTensorContractionPrepare
-
-    global __cutensornetBinaryTensorContractionCompute
-    data["__cutensornetBinaryTensorContractionCompute"] = <intptr_t>__cutensornetBinaryTensorContractionCompute
-
-    global __cutensornetDestroyBinaryTensorContraction
-    data["__cutensornetDestroyBinaryTensorContraction"] = <intptr_t>__cutensornetDestroyBinaryTensorContraction
-
-    global __cutensornetTensorDescriptorGetAttribute
-    data["__cutensornetTensorDescriptorGetAttribute"] = <intptr_t>__cutensornetTensorDescriptorGetAttribute
+    cdef Py_ssize_t i
+    for i in range(_cyb_cutensornet_n_functions):
+        data['__' + _cyb_cutensornet_names[i].decode()] = <intptr_t>_cyb_cutensornet_slots[i][0]
     _cyb_func_ptrs = data
     return data
 

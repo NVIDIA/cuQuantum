@@ -1,5 +1,4 @@
-# Copyright (c) 2023-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import sys
@@ -12,7 +11,7 @@ import pytest
 
 from nvmath.internal.utils import infer_object_package
 
-from cuquantum import MemoryLimitExceeded
+from cuquantum import ComputeType, MemoryLimitExceeded
 from cuquantum.tensornet import tensor, OptimizerInfo
 from cuquantum.tensornet.experimental import contract_decompose, ContractDecomposeAlgorithm, ContractDecomposeInfo
 from cuquantum.tensornet.experimental._internal.utils import is_gate_split
@@ -20,7 +19,8 @@ from cuquantum.tensornet._internal.decomposition_utils import DECOMPOSITION_DTYP
 
 from ..test_options import _OptionsBase
 from ..utils.approxTN_utils import split_contract_decompose, tensor_decompose, verify_split_QR, verify_split_SVD, SingularValueDegeneracyError
-from ..utils.data import BACKEND_MEMSPACE, contract_decompose_expr
+from ..utils.data import BACKEND_MEMSPACE, contract_decompose_expr, svd_compute_type_cases
+from ..utils.data import mismatched_svd_compute_type_cases
 from ..utils.helpers import cleanup_between_tests
 from ..utils.helpers import DecomposeFactory, Deselector, get_svd_methods_for_test
 from ..utils.helpers import get_stream_for_backend, _BaseTester
@@ -186,6 +186,61 @@ class TestContractDecompose(BaseContractDecomposeTester):
             order, stream = next(config_iter)
             algorithm = ContractDecomposeAlgorithm(qr_method=qr_method, svd_method=svd_method)
             self._run_contract_decompose(decompose_expr, xp, dtype, order, stream, algorithm, rng)
+
+@pytest.mark.parametrize("dtype,compute_type", svd_compute_type_cases)
+class TestContractDecomposeComputeType(BaseContractDecomposeTester):
+    """The SVD compute type reaches the gate split kernel (direct and QR-assisted) and the generic path."""
+
+    @pytest.mark.parametrize(
+        "decompose_expr,qr_method", [
+            ('ijk,klm,jlpq->kpi,qmk', False),  # gate split, direct
+            ('ijk,klm,jlpq->kpi,qmk', {}),     # gate split, QR-assisted
+            ('ab,bc->ax,xc', False),           # contraction followed by SVD
+        ]
+    )
+    def test_svd_compute_type(self, dtype, compute_type, decompose_expr, qr_method):
+        algorithm = ContractDecomposeAlgorithm(qr_method=qr_method, svd_method={'compute_type': compute_type})
+        assert algorithm.svd_method.compute_type == compute_type
+        xp = self._get_xp(decompose_expr, dtype, compute_type, qr_method, "compute_type")
+        rng = self._get_rng(decompose_expr, xp, dtype, compute_type, qr_method, "compute_type")
+        self._run_contract_decompose(decompose_expr, xp, dtype, "C", None, algorithm, rng)
+
+
+@pytest.mark.parametrize(
+    "decompose_expr,qr_method", [
+        ('ijk,klm,jlpq->kpi,qmk', False),  # gate split, direct
+        ('ijk,klm,jlpq->kpi,qmk', {}),     # gate split, QR-assisted
+        ('ab,bc->ax,xc', False),           # contraction followed by SVD
+    ]
+)
+def test_default_compute_type_option(decompose_expr, qr_method):
+    """NetworkOptions.compute_type=COMPUTE_DEFAULT behaves like an unset compute type."""
+    factory = DecomposeFactory(decompose_expr, np.random.default_rng(7))
+    operands = factory.generate_operands(factory.input_shapes, "numpy", "float64", "C")
+    algorithm = ContractDecomposeAlgorithm(qr_method=qr_method, svd_method={})
+    reference = contract_decompose(decompose_expr, *operands, algorithm=algorithm)
+    result = contract_decompose(decompose_expr, *operands, algorithm=algorithm,
+                                options={'compute_type': ComputeType.COMPUTE_DEFAULT})
+    for ref, out in zip(reference, result):
+        np.testing.assert_array_equal(out, ref)
+
+
+@pytest.mark.parametrize("dtype,compute_type", mismatched_svd_compute_type_cases)
+@pytest.mark.parametrize(
+    "decompose_expr,qr_method", [
+        ('ijk,klm,jlpq->kpi,qmk', False),  # gate split, direct
+        ('ijk,klm,jlpq->kpi,qmk', {}),     # gate split, QR-assisted
+        ('ab,bc->ax,xc', False),           # contraction followed by SVD
+    ]
+)
+def test_mismatched_svd_compute_type_raises(dtype, compute_type, decompose_expr, qr_method):
+    """An SVD compute type of the other precision is rejected before any computation."""
+    factory = DecomposeFactory(decompose_expr, np.random.default_rng(3))
+    operands = factory.generate_operands(factory.input_shapes, "numpy", dtype, "C")
+    algorithm = ContractDecomposeAlgorithm(qr_method=qr_method, svd_method={'compute_type': compute_type})
+    with pytest.raises(ValueError, match=f"SVD compute_type {compute_type.name} is not supported for {dtype} operands"):
+        contract_decompose(decompose_expr, *operands, algorithm=algorithm)
+
 
 def test_memory_limit():
     decompose_expr = 'il->ix,lx'

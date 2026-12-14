@@ -1,5 +1,4 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Operator eigen-decomposition."""
@@ -18,8 +17,8 @@ from nvmath.internal.tensor_wrapper import wrap_operand
 
 from cuquantum.bindings import cudensitymat as cudm
 from .operators import Operator, _handle_callback_params
-from .state import State
-from .svd import SVDConfig, _build_svd_config_handle
+from .state import DenseState, MPSPureState, State
+from .svd import SVDConfig, _as_svd_config, _build_svd_config_handle
 from .work_stream import WorkStream
 from ._internal import utils
 from ._internal.utils import (
@@ -28,7 +27,7 @@ from ._internal.utils import (
     resolve_enum as _resolve_enum,
     set_config_attribute as _set_config_attribute,
 )
-from ._internal.typemaps import CUDENSITYMAT_COMPUTE_TYPE_MAP
+from ._internal.typemaps import ComputeTypeLike, effective_compute_type, resolve_compute_type
 
 
 __all__ = [
@@ -112,9 +111,10 @@ class DMRGConfig:
             Shift-invert supports both values for MPS containing at least two
             tensors.
         svd_config: SVD truncation policy for the 2-site sweep
-            (:class:`SVDConfig`).
+            (:class:`SVDConfig`, or a ``dict`` of its fields).
         max_sweeps: Maximum number of full L-R-L sweeps. For shift-invert,
-            this is the fitting-sweep cap for each inverse application.
+            this is the number of fitting sweeps for each inverse application
+            (always run in full).
             Defaults to ``20`` when ``None``.
         energy_tolerance: Convergence threshold on the change in variational
             energy between consecutive sweeps for ground-state DMRG, or
@@ -140,11 +140,7 @@ class DMRGConfig:
         if self.energy_tolerance is not None:
             if not np.isfinite(self.energy_tolerance) or self.energy_tolerance < 0.0:
                 raise ValueError("DMRGConfig.energy_tolerance must be finite and non-negative.")
-        if self.svd_config is not None and not isinstance(self.svd_config, SVDConfig):
-            raise TypeError(
-                f"DMRGConfig.svd_config must be an SVDConfig instance, got "
-                f"{type(self.svd_config).__name__}."
-            )
+        self.svd_config = _as_svd_config(self.svd_config, "DMRGConfig")
 
 
 @dataclass
@@ -155,16 +151,14 @@ class EigenDecompositionResult:
     convergence information and residual norms for analysis of solution quality.
 
     Attributes:
-        evals: The computed eigenvalues as a 1D array. For batched computations,
-            this will be a 2D array with shape ``[num_eigvals, batch_size]``. Elements are ordered 
-            according to the ``which`` parameter used in the solver initialization.
+        evals: The computed eigenvalues as a 2D array with shape ``[num_eigvals, batch_size]``
+            (``[1, 1]`` in the currently supported cases), so the eigenvalue is ``evals[0, 0]``.
         evecs: The computed eigenstates as a sequence of :class:`State` objects.
             Each state corresponds to one (or batch of) eigenvalue(s) and contains the eigenstate data. For batched
             computations, each State object contains all batch elements for that particular eigenstate.
         residual_norms: Achieved solver residuals with shape
             ``[num_eigvals, batch_size]``, always returned as a NumPy array.
-            For full-state eigen-decomposition, each value is the global
-            eigenpair residual ``||A*x - lambda*x||``. For ground-state DMRG,
+            For ground-state DMRG,
             it is the achieved local Krylov residual from the final local
             update, not the global MPS eigenpair residual. For shift-invert
             DMRG, it is the maximum achieved absolute post-insertion (and, for
@@ -179,9 +173,25 @@ class EigenDecompositionResult:
 
 class EigenDecomposition:
     """
-    EigenDecomposition(operator, which="SA", is_hermitian=True, scope="full", approach="krylov", split="dmrg", scope_config=None, approach_config=None)
+    EigenDecomposition(operator, which="SA", is_hermitian=True, scope=None, approach="krylov", split="dmrg", scope_config=None, approach_config=None)
 
     Eigen-decomposition of a quantum operator.
+
+    .. note::
+        Current restrictions:
+
+        - Only split scope is supported. With the default ``scope=None``, :meth:`prepare` selects it when the
+          representative state is an :class:`MPSPureState`; an explicit ``scope="full"``, or a dense representative
+          state (which selects full scope), is currently not supported and is rejected when the object is prepared.
+        - The state must be a non-batched :class:`MPSPureState` with at least two sites and data type
+          ``float64`` or ``complex128``; one eigenpair is computed (``max_num_eigvals=1`` and one state).
+        - The operator must be Hermitian and non-batched, and must consist of products of
+          :class:`MatrixProductOperator` instances (see :func:`mpo_product`) appended to the :class:`Operator`
+          with duality ``False``.
+        - Ground-state DMRG (``split="dmrg"``) requires ``approach="krylov"`` and supports only ``which="SA"``;
+          ``which="LA"`` is rejected when the object is prepared. Shift-invert DMRG
+          (``split="shift_invert_dmrg"``) requires ``approach="linear"``.
+        - Distributed execution is not supported.
 
     Args:
         operator: The :class:`Operator` whose eigenvalues and eigenstates are to be computed.
@@ -190,12 +200,17 @@ class EigenDecomposition:
             - ``"SA"``: Smallest Algebraic - eigenvalues with smallest real parts,
               ordered ascending. For shift-invert DMRG this inherited default means
               the eigenvalue nearest ``target_energy``.
-            - ``"LA"``: Largest Algebraic - eigenvalues with largest real parts, ordered descending
+            - ``"LA"``: Largest Algebraic - eigenvalues with largest real parts, ordered descending.
+              Currently not supported (see the restrictions above).
 
             A ``cudm.EigenDecompositionSpectrumKind`` enum value is also accepted.
-        is_hermitian: Whether the operator is Hermitian. Currently only Hermitian operators are supported.
+        is_hermitian: Whether the operator is Hermitian. Currently only
+            Hermitian operators are supported.
         scope: Decomposition scope. Accepts ``"full"``, ``"split"``, or
-            a ``cudm.EigenDecompositionScopeKind`` enum value.
+            a ``cudm.EigenDecompositionScopeKind`` enum value. If ``None``,
+            the first :meth:`prepare` infers the scope from the representative
+            state (MPS selects split scope and a dense state selects full
+            scope). The inferred scope is fixed after successful validation.
         approach: Decomposition approach. Accepts ``"krylov"``, ``"linear"`` or
             a ``cudm.EigenDecompositionApproachKind`` enum value. The ``"linear"``
             (iterative linear solver) approach is used by shift-invert DMRG.
@@ -203,6 +218,9 @@ class EigenDecomposition:
             ``"dmrg"``, ``"shift_invert_dmrg"`` or a
             ``cudm.EigenDecompositionScopeSplitKind`` enum value. Shift-invert DMRG
             pairs ``scope="split"``, ``split="shift_invert_dmrg"``, ``approach="linear"``.
+            Prepare also rejects unsupported top-level operator-term duality
+            and elementary-operator products; per-MPO-mode duality is a
+            separate unsupported restriction.
         scope_config: Optional scope-specific configuration
             (:class:`DMRGConfig`; shared by both split kinds).
         approach_config: Optional approach-specific configuration
@@ -216,7 +234,7 @@ class EigenDecomposition:
         operator: Operator,
         which: Union[str, "cudm.EigenDecompositionSpectrumKind"] = "SA",
         is_hermitian: bool = True,
-        scope: Union[str, "cudm.EigenDecompositionScopeKind"] = "full",
+        scope: Union[str, "cudm.EigenDecompositionScopeKind", None] = None,
         approach: Union[str, "cudm.EigenDecompositionApproachKind"] = "krylov",
         split: Union[str, "cudm.EigenDecompositionScopeSplitKind"] = "dmrg",
         scope_config: Union[DMRGConfig, None] = None,
@@ -234,74 +252,20 @@ class EigenDecomposition:
                 "EigenDecomposition does not currently support non-Hermitian operators."
             )
 
-        self._scope_kind = _resolve_enum(scope, _SCOPE_KIND_MAP, "scope")
+        self._scope_kind = (
+            None if scope is None else _resolve_enum(scope, _SCOPE_KIND_MAP, "scope")
+        )
         self._approach_kind = _resolve_enum(approach, _APPROACH_KIND_MAP, "approach")
         self._split_kind = _resolve_enum(split, _SPLIT_KIND_MAP, "split")
-        if (
-            self._scope_kind != cudm.EigenDecompositionScopeKind.EIGEN_SCOPE_SPLIT
-            and self._split_kind
-            != cudm.EigenDecompositionScopeSplitKind.EIGEN_SCOPE_SPLIT_DMRG
-        ):
-            raise ValueError(
-                "split is only meaningful when scope='split'; "
-                "non-default split kinds cannot be used with another scope."
-            )
-        if (
-            self._scope_kind == cudm.EigenDecompositionScopeKind.EIGEN_SCOPE_FULL
-            and self._approach_kind
-            != cudm.EigenDecompositionApproachKind.EIGEN_APPROACH_KRYLOV
-        ):
-            raise ValueError("scope='full' requires approach='krylov'.")
-        if self._scope_kind == cudm.EigenDecompositionScopeKind.EIGEN_SCOPE_SPLIT:
-            shift_invert = (
-                self._split_kind
-                == cudm.EigenDecompositionScopeSplitKind.EIGEN_SCOPE_SPLIT_SHIFT_INVERT_DMRG
-            )
-            dmrg = (
-                self._split_kind
-                == cudm.EigenDecompositionScopeSplitKind.EIGEN_SCOPE_SPLIT_DMRG
-            )
-            linear = (
-                self._approach_kind
-                == cudm.EigenDecompositionApproachKind.EIGEN_APPROACH_LINEAR
-            )
-            krylov = (
-                self._approach_kind
-                == cudm.EigenDecompositionApproachKind.EIGEN_APPROACH_KRYLOV
-            )
-            if shift_invert and not linear:
-                raise ValueError(
-                    "split='shift_invert_dmrg' requires approach='linear'."
-                )
-            if dmrg and not krylov:
-                raise ValueError("split='dmrg' requires approach='krylov'.")
+        if self._scope_kind is not None:
+            self._validate_scope(self._scope_kind)
 
         self._which = which
-        is_shift_invert = (
-            self._scope_kind
-            == cudm.EigenDecompositionScopeKind.EIGEN_SCOPE_SPLIT
-            and self._split_kind
-            == cudm.EigenDecompositionScopeSplitKind.EIGEN_SCOPE_SPLIT_SHIFT_INVERT_DMRG
-            and self._approach_kind
-            == cudm.EigenDecompositionApproachKind.EIGEN_APPROACH_LINEAR
+        self._spectrum_kind = (
+            None
+            if self._scope_kind is None
+            else self._resolve_scope_dependent_options(self._scope_kind)
         )
-        if is_shift_invert and which == "SA":
-            self._spectrum_kind = (
-                cudm.EigenDecompositionSpectrumKind.EIGEN_SPECTRUM_SMALLEST
-            )
-        else:
-            self._spectrum_kind = _resolve_enum(
-                which, _SPECTRUM_KIND_MAP, "which"
-            )
-        if (
-            is_shift_invert
-            and self._spectrum_kind
-            != cudm.EigenDecompositionSpectrumKind.EIGEN_SPECTRUM_SMALLEST
-        ):
-            raise ValueError(
-                "Shift-invert DMRG requires the smallest-magnitude spectrum "
-                "selection (the eigenvalue nearest target_energy)."
-            )
 
         if self._batch_size != 1:
             raise NotImplementedError(
@@ -317,7 +281,83 @@ class EigenDecomposition:
         self._last_compute_event: Optional[cp.cuda.Event] = None
         self._upstream_finalizers = collections.OrderedDict()
         self._requires_configuration = scope_config is not None or approach_config is not None
-        self._current_compute_type: Optional[str] = None
+        self._current_compute_type: Optional[ComputeTypeLike] = None
+
+    def _validate_scope(self, scope_kind) -> None:
+        """Validate options whose meaning depends on the selected scope."""
+        if (
+            scope_kind != cudm.EigenDecompositionScopeKind.EIGEN_SCOPE_SPLIT
+            and self._split_kind
+            != cudm.EigenDecompositionScopeSplitKind.EIGEN_SCOPE_SPLIT_DMRG
+        ):
+            raise ValueError(
+                "split is only meaningful when scope='split'; "
+                "non-default split kinds cannot be used with another scope."
+            )
+        if (
+            scope_kind == cudm.EigenDecompositionScopeKind.EIGEN_SCOPE_FULL
+            and self._approach_kind
+            != cudm.EigenDecompositionApproachKind.EIGEN_APPROACH_KRYLOV
+        ):
+            raise ValueError("scope='full' requires approach='krylov'.")
+        if scope_kind == cudm.EigenDecompositionScopeKind.EIGEN_SCOPE_SPLIT:
+            shift_invert = (
+                self._split_kind
+                == cudm.EigenDecompositionScopeSplitKind.EIGEN_SCOPE_SPLIT_SHIFT_INVERT_DMRG
+            )
+            linear = (
+                self._approach_kind
+                == cudm.EigenDecompositionApproachKind.EIGEN_APPROACH_LINEAR
+            )
+            krylov = (
+                self._approach_kind
+                == cudm.EigenDecompositionApproachKind.EIGEN_APPROACH_KRYLOV
+            )
+            if shift_invert and not linear:
+                raise ValueError("split='shift_invert_dmrg' requires approach='linear'.")
+            if not shift_invert and not krylov:
+                raise ValueError("split='dmrg' requires approach='krylov'.")
+
+    def _resolve_scope_dependent_options(self, scope_kind):
+        """Validate a scope and resolve its spectrum selector atomically."""
+        self._validate_scope(scope_kind)
+        is_shift_invert = (
+            scope_kind == cudm.EigenDecompositionScopeKind.EIGEN_SCOPE_SPLIT
+            and self._split_kind
+            == cudm.EigenDecompositionScopeSplitKind.EIGEN_SCOPE_SPLIT_SHIFT_INVERT_DMRG
+            and self._approach_kind
+            == cudm.EigenDecompositionApproachKind.EIGEN_APPROACH_LINEAR
+        )
+        if is_shift_invert and self._which == "SA":
+            spectrum_kind = cudm.EigenDecompositionSpectrumKind.EIGEN_SPECTRUM_SMALLEST
+        else:
+            spectrum_kind = _resolve_enum(self._which, _SPECTRUM_KIND_MAP, "which")
+        if (
+            is_shift_invert
+            and spectrum_kind
+            != cudm.EigenDecompositionSpectrumKind.EIGEN_SPECTRUM_SMALLEST
+        ):
+            raise ValueError(
+                "Shift-invert DMRG requires the smallest-magnitude spectrum "
+                "selection (the eigenvalue nearest target_energy)."
+            )
+        return spectrum_kind
+
+    def _resolve_scope_from_state(self, repr_state: State) -> None:
+        """Infer and commit scope and spectrum from the first representative state."""
+        if self._scope_kind is not None:
+            return
+        if isinstance(repr_state, MPSPureState):
+            candidate_scope = cudm.EigenDecompositionScopeKind.EIGEN_SCOPE_SPLIT
+        elif isinstance(repr_state, DenseState):
+            candidate_scope = cudm.EigenDecompositionScopeKind.EIGEN_SCOPE_FULL
+        else:
+            raise TypeError(
+                f"Unsupported representative state type: {type(repr_state).__name__}."
+            )
+        candidate_spectrum = self._resolve_scope_dependent_options(candidate_scope)
+        self._scope_kind = candidate_scope
+        self._spectrum_kind = candidate_spectrum
 
     @property
     def _valid_state(self):
@@ -498,13 +538,9 @@ class EigenDecomposition:
                             handle, dmrg_ptr, enum_val, value,
                         )
                 # SVDConfig nested attach 
-                if self._scope_config.svd_config is not None:
-                    if not isinstance(self._scope_config.svd_config, SVDConfig):
-                        raise TypeError(
-                            f"DMRGConfig.svd_config must be an SVDConfig instance, got "
-                            f"{type(self._scope_config.svd_config).__name__}."
-                        )
-                    svd_ptr = _build_svd_config_handle(handle, self._scope_config.svd_config)
+                svd_config = _as_svd_config(self._scope_config.svd_config, "DMRGConfig")
+                if svd_config is not None:
+                    svd_ptr = _build_svd_config_handle(handle, svd_config)
                     try:
                         _set_config_attribute(
                             cudm.eigen_decomposition_scope_split_dmrg_config_set_attribute,
@@ -612,7 +648,7 @@ class EigenDecomposition:
         ctx: WorkStream,
         repr_state: State,
         max_num_eigvals: int = 1,
-        compute_type: Optional[str] = None,
+        compute_type: Optional[ComputeTypeLike] = None,
     ) -> None:
         """
         Prepare the eigen-decomposition for computation.
@@ -622,15 +658,18 @@ class EigenDecomposition:
             repr_state: Representative quantum state used to size the plan.
             max_num_eigvals: Maximum number of eigenpairs that subsequent
                 :meth:`compute` calls may request.
-            compute_type: CUDA compute type string (e.g. ``"complex128"``).
-                Defaults to ``ctx.compute_type`` when set, otherwise to the
-                operator's dtype.
+            compute_type: The compute type (see :meth:`Operator.prepare_action`). ``None`` or ``COMPUTE_DEFAULT``
+                (default) select the default compute type of the data type of the operator. The
+                eigen-decomposition requires double-precision arithmetic: it replaces every compute type other than
+                ``COMPUTE_64F`` and ``COMPUTE_64F_FIXEDPOINT_EMULATED`` by ``COMPUTE_64F``. Its computations on matrix product states
+                honor ``COMPUTE_64F_FIXEDPOINT_EMULATED`` from Hopper on and use ``COMPUTE_64F`` otherwise (see :class:`WorkStream`).
         """
         if max_num_eigvals < 1:
             raise ValueError(
                 f"max_num_eigvals must be >= 1, got {max_num_eigvals}."
             )
 
+        self._resolve_scope_from_state(repr_state)
         if not self._valid_state:
             self._maybe_instantiate(ctx)
         else:
@@ -654,21 +693,20 @@ class EigenDecomposition:
                 f"and representative State, {repr_state.hilbert_space_dims}, do not match."
             )
 
-        default_compute_type = (
-            self._ctx.compute_type if self._ctx.compute_type is not None else self.operator.dtype
-        )
-        self._current_compute_type = compute_type if compute_type else default_compute_type
+        compute_type = effective_compute_type(compute_type, self.operator.dtype)
+        resolved_compute_type = resolve_compute_type(compute_type, self.operator.dtype)  # validated before the preparation
 
         cudm.eigen_decomposition_prepare(
             self._ctx._handle._validated_ptr,
             self._ptr,
             max_num_eigvals,
             repr_state._validated_ptr,
-            CUDENSITYMAT_COMPUTE_TYPE_MAP[self._current_compute_type],
+            resolved_compute_type,
             self._ctx._memory_limit,
             self._ctx._validated_ptr,
             0,
         )
+        self._current_compute_type = compute_type  # recorded after a successful preparation
         self._work_size, _ = self._ctx._update_required_size_upper_bound()
         self._max_num_eigvals = max_num_eigvals
 
@@ -685,14 +723,14 @@ class EigenDecomposition:
 
         Args:
             t: Current time value passed to all callback functions.
-            params: Additional callback parameters. Element type must be ``float64``.
+            params: Additional callback parameters: ``None``, a sequence of floats, or a
+                2-dimensional ``float64`` array of shape ``(num_params, batch_size)``.
             states: Initial state or block of linearly-independent initial
                 states for the selected iterative solver. The states are
                 updated in place with the final eigenstates.
                 The number of requested eigenstates is equal to the number of provided initial states.
-            tol: Requested solver tolerance. For full-state eigen-decomposition,
-                this is the global eigenpair residual tolerance; for ground-state
-                DMRG, the local Krylov residual tolerance; and for shift-invert
+            tol: Requested solver tolerance. For ground-state
+                DMRG, this is the local Krylov residual tolerance, and for shift-invert
                 DMRG, the per-site relative normal-equation residual tolerance.
                 Can be a scalar or an array of shape
                 ``[num_eigvals, batch_size]``. If ``None``, the square root of
@@ -704,7 +742,9 @@ class EigenDecomposition:
                 distinct eigenvalue.
                 Supplying a target for any other decomposition mode is an error.
                 Changing only this value after a successful Prepare requires
-                no Configure or Prepare.
+                no Configure or Prepare (since shift-invert :meth:`compute`
+                does not prepare implicitly, call :meth:`prepare` again after
+                :meth:`WorkStream.release_workspace`).
 
         Returns:
             :class:`EigenDecompositionResult`: Dataclass holding the requested

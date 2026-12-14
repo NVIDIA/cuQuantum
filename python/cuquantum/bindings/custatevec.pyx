@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 23.03.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 23.03.0 to 26.12.0. Do not modify it directly.
 
 
 # <<<< PREAMBLE CONTENT >>>>
@@ -2618,7 +2618,7 @@ cpdef set_device_mem_handler(intptr_t handle, handler):
         handlerPtr = <_DeviceMemHandler*><intptr_t>handler
     elif cpython.PySequence_Check(handler):
         name = handler[-1].encode('ascii')
-        if len(name) > CUSTATEVEC_ALLOCATOR_NAME_LEN:
+        if len(name) >= CUSTATEVEC_ALLOCATOR_NAME_LEN:
             raise ValueError("the handler name is too long")
         our_handler.name[:len(name)] = name
         our_handler.name[len(name)] = 0

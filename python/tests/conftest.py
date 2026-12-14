@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 # The following configs are needed to deselect/ignore collected tests for

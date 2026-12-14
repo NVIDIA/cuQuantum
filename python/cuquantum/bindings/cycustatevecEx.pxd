@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 26.09.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 26.09.0 to 26.12.0. Do not modify it directly.
 # This layer exposes the C header to Cython as-is.
 
 
@@ -77,6 +77,7 @@ ctypedef enum custatevecExStateVectorProperty_t "custatevecExStateVectorProperty
     CUSTATEVEC_EX_SV_PROP_MAX_NUM_INTERPROC_DEVICE_WIRES "CUSTATEVEC_EX_SV_PROP_MAX_NUM_INTERPROC_DEVICE_WIRES" = 17
     CUSTATEVEC_EX_SV_PROP_MAX_NUM_INPROC_DEVICE_WIRES "CUSTATEVEC_EX_SV_PROP_MAX_NUM_INPROC_DEVICE_WIRES" = 18
     CUSTATEVEC_EX_SV_PROP_MAX_NUM_MIGRATION_WIRES "CUSTATEVEC_EX_SV_PROP_MAX_NUM_MIGRATION_WIRES" = 19
+    CUSTATEVEC_EX_SV_PROP_NUM_LOCALITY_DOMAINS "CUSTATEVEC_EX_SV_PROP_NUM_LOCALITY_DOMAINS" = 20
 
 ctypedef enum custatevecExPermutationType_t "custatevecExPermutationType_t":
     CUSTATEVEC_EX_PERMUTATION_SCATTER "CUSTATEVEC_EX_PERMUTATION_SCATTER" = 0

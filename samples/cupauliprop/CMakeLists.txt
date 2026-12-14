@@ -1,5 +1,5 @@
 ##
-## SPDX-FileCopyrightText: Copyright (c) 2024-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+## SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 ## SPDX-License-Identifier: BSD-3-Clause
 ##
 ## Redistribution and use in source and binary forms, with or without
@@ -255,6 +255,106 @@ target_link_directories(fused_operators_example
     ${CUPAULIPROP_LIB_DIR}
 )
 target_link_libraries(fused_operators_example
+  PUBLIC
+    cupauliprop
+    CUDA::cudart
+)
+
+# Spinless fermions hopping on a 100 x 100 lattice (10,000 qubits)
+add_executable(fermion_checkerboard_example
+  fermion_checkerboard_example.cpp
+)
+set_target_properties(fermion_checkerboard_example
+  PROPERTIES
+    CXX_STANDARD ${CMAKE_CXX_STANDARD}
+    CUDA_STANDARD ${CMAKE_CUDA_STANDARD}
+    POSITION_INDEPENDENT_CODE ON
+)
+target_include_directories(fermion_checkerboard_example
+  PUBLIC
+    ${CUPAULIPROP_INC_DIR}
+    ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES}
+)
+target_link_directories(fermion_checkerboard_example
+  PUBLIC
+    ${CUPAULIPROP_LIB_DIR}
+)
+target_link_libraries(fermion_checkerboard_example
+  PUBLIC
+    cupauliprop
+    CUDA::cudart
+)
+
+# Expansion encoding example: manual Pauli string packing, in both Pauli encodings
+add_executable(expansion_encoding_example
+  expansion_encoding_example.cpp
+)
+set_target_properties(expansion_encoding_example
+  PROPERTIES
+    CXX_STANDARD ${CMAKE_CXX_STANDARD}
+    CUDA_STANDARD ${CMAKE_CUDA_STANDARD}
+    POSITION_INDEPENDENT_CODE ON
+)
+target_include_directories(expansion_encoding_example
+  PUBLIC
+    ${CUPAULIPROP_INC_DIR}
+    ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES}
+)
+target_link_directories(expansion_encoding_example
+  PUBLIC
+    ${CUPAULIPROP_LIB_DIR}
+)
+target_link_libraries(expansion_encoding_example
+  PUBLIC
+    cupauliprop
+    CUDA::cudart
+)
+
+# Breadth-first and depth-first hybrid propagation demo
+add_executable(bfs_dfs_hybrid_example
+  bfs_dfs_hybrid_example.cpp
+)
+set_target_properties(bfs_dfs_hybrid_example
+  PROPERTIES
+    CXX_STANDARD ${CMAKE_CXX_STANDARD}
+    CUDA_STANDARD ${CMAKE_CUDA_STANDARD}
+    POSITION_INDEPENDENT_CODE ON
+)
+target_include_directories(bfs_dfs_hybrid_example
+  PUBLIC
+    ${CUPAULIPROP_INC_DIR}
+    ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES}
+)
+target_link_directories(bfs_dfs_hybrid_example
+  PUBLIC
+    ${CUPAULIPROP_LIB_DIR}
+)
+target_link_libraries(bfs_dfs_hybrid_example
+  PUBLIC
+    cupauliprop
+    CUDA::cudart
+)
+
+# Deduplication frequency sweep on a Trotterized transverse-field Ising model
+add_executable(deduplication_frequency_example
+  deduplication_frequency_example.cpp
+)
+set_target_properties(deduplication_frequency_example
+  PROPERTIES
+    CXX_STANDARD ${CMAKE_CXX_STANDARD}
+    CUDA_STANDARD ${CMAKE_CUDA_STANDARD}
+    POSITION_INDEPENDENT_CODE ON
+)
+target_include_directories(deduplication_frequency_example
+  PUBLIC
+    ${CUPAULIPROP_INC_DIR}
+    ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES}
+)
+target_link_directories(deduplication_frequency_example
+  PUBLIC
+    ${CUPAULIPROP_LIB_DIR}
+)
+target_link_libraries(deduplication_frequency_example
   PUBLIC
     cupauliprop
     CUDA::cudart

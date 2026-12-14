@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 23.03.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 23.03.0 to 26.12.0. Do not modify it directly.
 
 
 
@@ -104,6 +104,7 @@ ctypedef cutensornetNetworkAutotunePreferenceAttributes_t _NetworkAutotunePrefer
 ctypedef cutensornetMarginalKind_t _MarginalKind
 ctypedef cutensornetStateProjectionMPSMaxExtentPreparePolicy_t _StateProjectionMPSMaxExtentPreparePolicy
 ctypedef cutensornetTensorDescriptorAttributes_t _TensorDescriptorAttribute
+ctypedef cutensornetGraphPartitioner_t _GraphPartitioner
 
 
 ###############################################################################

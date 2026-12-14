@@ -61,7 +61,7 @@
 // LIBRARY VERSION
 
 #define CUSTABILIZER_MAJOR 0 //!< cuStabilizer major version.
-#define CUSTABILIZER_MINOR 5 //!< cuStabilizer minor version.
+#define CUSTABILIZER_MINOR 6 //!< cuStabilizer minor version.
 #define CUSTABILIZER_PATCH 0 //!< cuStabilizer patch version.
 #define CUSTABILIZER_VERSION \
   (CUSTABILIZER_MAJOR * 10000 + CUSTABILIZER_MINOR * 100 + CUSTABILIZER_PATCH) //!< cuStabilizer version
@@ -130,6 +130,13 @@ typedef void* custabilizerFrameSimulator_t;
  *
  */
 typedef void* custabilizerLeakageFrameSimulator_t;
+
+/**
+ * \ingroup TableauEnsemble
+ * \brief Opaque data structure holding the tableau ensemble dimensions and stride.
+ *
+ */
+typedef void* custabilizerTableauEnsemble_t;
 
 /**
  * \brief Opaque data structure holding the library context.
@@ -268,15 +275,20 @@ typedef enum {
   CUSTABILIZER_CIRCUIT_NUM_1Q_GATES = 5,
   /** Number of two-qubit Clifford gates (one per control-target pair). */
   CUSTABILIZER_CIRCUIT_NUM_2Q_GATES = 6,
-  /** 1 if any noise/error or leakage instruction is present, else 0. */
+  /** 1 if the circuit has an error channel, a leakage or loss channel, or a herald with a
+   *  nonzero flip probability, else 0. */
   CUSTABILIZER_CIRCUIT_HAS_NOISE = 7,
   /** Total leakage instructions across all blocks. */
   CUSTABILIZER_CIRCUIT_NUM_LEAKAGE_INSTRUCTIONS = 8,
   /** Number of herald leakage readouts (HERALD_LEAKAGE_EVENT targets). */
   CUSTABILIZER_CIRCUIT_NUM_LEAKAGE_READOUTS = 9,
-  /** Measurement bits per shot = M/MX/MY/MR* targets + HERALD_LEAKAGE_EVENT targets;
-   *  pass this as `numMeasurements` when creating any FrameSimulator. */
+  /** Measurement bits per shot = M/MX/MY/MR* targets + HERALD_LEAKAGE_EVENT targets
+   *  + HERALD_LOSS_EVENT targets; pass this as `numMeasurements` when creating a
+   *  simulator. */
   CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS = 10,
+  /** Total loss instructions (LOSS1, LOSS2, LOSS_PROPAGATE, LOSS_RESET,
+   *  HERALD_LOSS_EVENT) across all blocks. */
+  CUSTABILIZER_CIRCUIT_NUM_LOSS_INSTRUCTIONS = 11,
 } custabilizerCircuitAttributes_t;
 
 /**
@@ -354,12 +366,15 @@ custabilizerStatus_t custabilizerDestroyFrameSimulator(custabilizerFrameSimulato
 /**
  * \brief Run Pauli frame simulation using the circuit
  *
+ * Circuits containing leakage or loss instructions, or shot-masking
+ * instructions with record targets, are rejected.
+ *
  * \param[in] handle Library handle.
  * \param[in] frameSimulator An instance of FrameSimulator with parameters
  *            consistent with the bit tables
- * \param[in] circuit A circuit acting on at most `numQubits` qubits and
- *            producing at most `numMeasurements` measurement bits
- *            (see \ref CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS).
+ * \param[in] circuit Circuit acting on at most `numQubits` qubits and
+ *            producing at most `numMeasurements` measurement bits.
+ *            See \ref CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS.
  * \param[in] randomizeFrameAfterMeasurement Disabling the randomization is
  *            helpful in some cases to focus on the error frame propagation.
  * \param[in] seed Random seed.
@@ -373,10 +388,12 @@ custabilizerStatus_t custabilizerDestroyFrameSimulator(custabilizerFrameSimulato
  *            (`numDetectors = \ref CUSTABILIZER_CIRCUIT_NUM_DETECTORS`).
  *            Must be of size at least
  *            `(numMeasurements + numDetectors) * tableStrideMajor`.
- * \param[in] stream CUDA stream.
+ * \param[in] stream CUDA stream the simulation is enqueued on; the tables are complete once it
+ *            is synchronized.
  * \return custabilizerStatus_t
  *
  * \see custabilizerLeakageFrameSimulatorApplyCircuit
+ * \see https://docs.nvidia.com/cuda/cuquantum/latest/custabilizer/overview.html#supported-circuit-instructions
  *
  * \details
  * Use \ref custabilizerCreateFrameSimulator to create a frame simulator with
@@ -523,12 +540,15 @@ custabilizerStatus_t custabilizerDestroyLeakageFrameSimulator(
 /**
  * \brief Run leakage-aware Pauli frame simulation using the circuit
  *
+ * Circuits containing loss instructions or shot-masking instructions with
+ * record targets are rejected.
+ *
  * \param[in] handle Library handle.
  * \param[in] leakageFrameSimulator An instance of LeakageFrameSimulator with
  *            parameters consistent with the bit tables.
- * \param[in] circuit A circuit acting on at most `numQubits` qubits and
- *            producing at most `numMeasurements` measurement bits
- *            (see \ref CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS).
+ * \param[in] circuit Circuit acting on at most `numQubits` qubits and
+ *            producing at most `numMeasurements` measurement bits.
+ *            See \ref CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS.
  * \param[in] randomizeFrameAfterMeasurement Disabling the randomization is
  *            helpful in some cases to focus on the error frame propagation.
  * \param[in] seed Random seed.
@@ -546,10 +566,12 @@ custabilizerStatus_t custabilizerDestroyLeakageFrameSimulator(
  *            (`numDetectors = \ref CUSTABILIZER_CIRCUIT_NUM_DETECTORS`).
  *            Must be of size at least
  *            `(numMeasurements + numDetectors) * tableStrideMajor`.
- * \param[in] stream CUDA stream.
+ * \param[in] stream CUDA stream the simulation is enqueued on; the tables are complete once it
+ *            is synchronized.
  * \return custabilizerStatus_t
  *
  * \see custabilizerFrameSimulatorApplyCircuit
+ * \see https://docs.nvidia.com/cuda/cuquantum/latest/custabilizer/overview.html#supported-circuit-instructions
  *
  * \details
  * Use \ref custabilizerCreateLeakageFrameSimulator to create a leakage frame
@@ -562,10 +584,6 @@ custabilizerStatus_t custabilizerDestroyLeakageFrameSimulator(
  * The `xTableDevice` and `zTableDevice` specify the initial Pauli frame in a
  * qubit-major format. The operator on Pauli string `I` and qubit `J` is encoded
  * by bits `I` on row `J` in x_table and z_table.
- *
- * The `lTableDevice` tracks leakage flags independently of the Pauli frame.
- * `HERALD_LEAKAGE_EVENT` instructions copy `l_table[q, shot]` into the next
- * measurement-table row so detectors can refer to herald readouts via `rec[-k]`.
  *
  * \code
  * int64_t numQubits = 3;
@@ -617,6 +635,240 @@ custabilizerStatus_t custabilizerLeakageFrameSimulatorApplyCircuit(
 
 /** \} */
 // -- </ Leakage frame simulator methods > --
+
+
+// -- < Tableau ensemble methods > --
+
+/**
+ * \defgroup TableauEnsemble TableauEnsemble
+ * \{
+ */
+
+/**
+ * \brief Create a TableauEnsemble
+ *
+ * \param[in] handle Library handle.
+ * \param[in] numQubits Number of qubits per tableau.
+ * \param[in] numTableaus Number of independent tableaus in the ensemble.
+ * \param[in] tableauStrideBytes Bytes between consecutive tableaus in the X
+ *            and Z buffers: a multiple of 4, at least the per-tableau X (or
+ *            Z) table size.
+ * \param[in] signStrideBytes Bytes between consecutive tableaus' sign vectors:
+ *            a multiple of 4, at least the per-tableau sign vector size.
+ * \param[out] tableauEnsemble Pointer to the created tableau ensemble.
+ * \return custabilizerStatus_t
+ *
+ * \details
+ * A tableau is the inverse tableau of a Clifford U that maps |0...0> to the
+ * current state: row i is U^dagger X_i U and row numQubits + i is
+ * U^dagger Z_i U (0 <= i < numQubits), each with numQubits X bits, numQubits
+ * Z bits and a sign bit. Storage is row-major: a row's bits are contiguous in
+ * words of \ref custabilizerBitInt_t. Per-tableau sizes in bytes:
+ *
+ * \code
+ *   X and Z tables, each                   2*numQubits * ceil(numQubits/32) * 4
+ *   signs                                  ceil(2*numQubits/32) * 4
+ * \endcode
+ *
+ * A stride above the minimum pads between tableaus. Required buffer sizes in
+ * bytes, for every call on the ensemble:
+ *
+ * \code
+ *   xTableDevice, zTableDevice, each   (numTableaus-1)*tableauStrideBytes + 2*numQubits*ceil(numQubits/32)*4
+ *   sTableDevice                       (numTableaus-1)*signStrideBytes + ceil(2*numQubits/32)*4
+ *   maskDevice                         ceil(numTableaus/32)*4
+ *   lTableDevice                       numQubits*ceil(numTableaus/32)*4 per plane
+ *   mTableDevice                       NUM_MEASUREMENT_BITS*ceil(numTableaus/32)*4
+ *   workspaceDevice                    custabilizerTableauEnsembleGetWorkspaceSize
+ * \endcode
+ *
+ * The handle stores dimensions and strides only; all buffers are passed on
+ * every call, and no state crosses calls.
+ */
+custabilizerStatus_t custabilizerCreateTableauEnsemble(const custabilizerHandle_t handle,
+                                                       int64_t numQubits,
+                                                       int64_t numTableaus,
+                                                       int64_t tableauStrideBytes,
+                                                       int64_t signStrideBytes,
+                                                       custabilizerTableauEnsemble_t* tableauEnsemble);
+
+/**
+ * \brief Destroy the TableauEnsemble
+ *
+ * \param[in] tableauEnsemble Tableau ensemble to destroy.
+ * \return custabilizerStatus_t
+ */
+custabilizerStatus_t custabilizerDestroyTableauEnsemble(custabilizerTableauEnsemble_t tableauEnsemble);
+
+/**
+ * \brief Query the workspace size needed to apply a circuit
+ *
+ * \param[in] handle Library handle.
+ * \param[in] tableauEnsemble Tableau ensemble.
+ * \param[in] circuit Circuit to be applied with
+ *            \ref custabilizerTableauEnsembleApplyMeasurementFreeCircuit or
+ *            \ref custabilizerTableauEnsembleApplyCircuit.
+ * \param[out] workspaceSizeBytes Required workspace size in bytes.
+ * \return custabilizerStatus_t
+ *
+ * \details
+ * The size depends on the circuit and the device the ensemble runs on;
+ * query on that device. A larger workspace is valid. Nothing in the
+ * workspace persists across calls.
+ */
+custabilizerStatus_t custabilizerTableauEnsembleGetWorkspaceSize(
+    const custabilizerHandle_t handle,
+    const custabilizerTableauEnsemble_t tableauEnsemble,
+    const custabilizerCircuit_t circuit,
+    size_t* workspaceSizeBytes);
+
+/**
+ * \brief Write the identity tableau into every unmasked tableau and clear its leakage flags
+ *
+ * \param[in] handle Library handle.
+ * \param[in] tableauEnsemble Tableau ensemble.
+ * \param[in] maskDevice Device buffer of ceil(numTableaus/32) words; bit r
+ *            selects tableau r. NULL selects all tableaus.
+ * \param[out] xTableDevice Device buffer of the X tables, one per tableau.
+ * \param[out] zTableDevice Device buffer of the Z tables, one per tableau.
+ * \param[out] sTableDevice Device buffer of the sign vectors.
+ * \param[in,out] lTableDevice Device buffer of the leakage table in qubit-major
+ *            order with numTableaus along the minor axis, two row planes of
+ *            numQubits rows of ceil(numTableaus/32) words (leaked, then lost)
+ *            as in \ref custabilizerTableauEnsembleApplyMeasurementFreeCircuit.
+ *            The selected tableaus' bits are cleared in every row of both
+ *            planes; the other bits are kept.
+ *            NULL leaves no table to clear.
+ * \param[in] stream CUDA stream.
+ * \return custabilizerStatus_t
+ *
+ * \details
+ * Row i becomes X_i and row i + numQubits becomes Z_i with all signs zero,
+ * which represents the state |0...0>.
+ */
+custabilizerStatus_t custabilizerTableauEnsembleInitialize(const custabilizerHandle_t handle,
+                                                           custabilizerTableauEnsemble_t tableauEnsemble,
+                                                           const custabilizerBitInt_t* maskDevice,
+                                                           custabilizerBitInt_t* xTableDevice,
+                                                           custabilizerBitInt_t* zTableDevice,
+                                                           custabilizerBitInt_t* sTableDevice,
+                                                           custabilizerBitInt_t* lTableDevice,
+                                                           cudaStream_t stream);
+
+/**
+ * \brief Apply a measurement-free circuit to the tableau ensemble
+ *
+ * Instructions that collapse the state or use the measurement table are
+ * rejected: measurement and reset instructions, `LOSS_RESET`, herald
+ * instructions, and shot-masking instructions with record targets.
+ *
+ * \param[in] handle Library handle.
+ * \param[in] tableauEnsemble Tableau ensemble.
+ * \param[in] circuit Circuit acting on at most `numQubits` qubits.
+ * \param[in] seed Random seed for error channels, leakage and loss draws.
+ * \param[in,out] maskDevice Device buffer of ceil(numTableaus/32) words; bit r
+ *            enables tableau r. Updated by shot-masking instructions.
+ * \param[in,out] xTableDevice Device buffer of the X tables, one per tableau.
+ * \param[in,out] zTableDevice Device buffer of the Z tables, one per tableau.
+ * \param[in,out] sTableDevice Device buffer of the sign vectors.
+ * \param[in,out] lTableDevice Leakage table in qubit-major order with
+ *            numTableaus along the minor axis: two row planes of numQubits
+ *            rows of ceil(numTableaus/32) words, leaked then lost. Bit (q, r)
+ *            of a plane is 1 when qubit q of tableau r is leaked (lost).
+ *            NULL when no leakage or loss table is required.
+ * \param[in] workspaceDevice Device workspace of at least the size returned by
+ *            \ref custabilizerTableauEnsembleGetWorkspaceSize.
+ * \param[in] workspaceSizeBytes Size of \p workspaceDevice in bytes.
+ * \param[in] stream CUDA stream.
+ * \return custabilizerStatus_t
+ *
+ * \see https://docs.nvidia.com/cuda/cuquantum/latest/custabilizer/overview.html#supported-circuit-instructions
+ *
+ * \details
+ * Operations skip a masked tableau; shot-masking instructions can change the mask.
+ * Applying a circuit in parts yields the same distribution as applying it
+ * whole. The same part with the same seed yields the same bits. Reusing a
+ * seed between parts correlates their draws.
+ *
+ * A workspace serves one apply at a time; calls whose GPU work may overlap use
+ * separate workspaces. An ensemble likewise serves one apply at a time.
+ */
+custabilizerStatus_t custabilizerTableauEnsembleApplyMeasurementFreeCircuit(
+    const custabilizerHandle_t handle,
+    custabilizerTableauEnsemble_t tableauEnsemble,
+    const custabilizerCircuit_t circuit,
+    uint64_t seed,
+    custabilizerBitInt_t* maskDevice,
+    custabilizerBitInt_t* xTableDevice,
+    custabilizerBitInt_t* zTableDevice,
+    custabilizerBitInt_t* sTableDevice,
+    custabilizerBitInt_t* lTableDevice,
+    void* workspaceDevice,
+    size_t workspaceSizeBytes,
+    cudaStream_t stream);
+
+/**
+ * \brief Apply a supported circuit to the tableau ensemble and record measurement outcomes
+ *
+ * \param[in] handle Library handle.
+ * \param[in] tableauEnsemble Tableau ensemble.
+ * \param[in] circuit Any circuit accepted by
+ *            \ref custabilizerTableauEnsembleApplyMeasurementFreeCircuit, which may
+ *            additionally include measurement and reset instructions, `LOSS_RESET`,
+ *            herald instructions, and shot-masking instructions with record targets.
+ * \param[in] seed Random seed for error channels and measurement outcomes.
+ * \param[in,out] maskDevice Device buffer of ceil(numTableaus/32) words; bit r
+ *            enables tableau r. Updated by shot-masking instructions.
+ * \param[in,out] xTableDevice Device buffer of the X tables, one per tableau.
+ * \param[in,out] zTableDevice Device buffer of the Z tables, one per tableau.
+ * \param[in,out] sTableDevice Device buffer of the sign vectors.
+ * \param[in,out] lTableDevice Leakage table as in
+ *            \ref custabilizerTableauEnsembleApplyMeasurementFreeCircuit, or NULL.
+ * \param[out] mTableDevice Device buffer of the measurement table in
+ *            measurement-major order with numTableaus along the minor axis,
+ *            packed as in \ref custabilizerFrameSimulatorApplyCircuit. The call
+ *            writes rows 0 .. \ref CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS - 1
+ *            of the circuit and no other row.
+ * \param[in] workspaceDevice Device workspace of at least the size returned by
+ *            \ref custabilizerTableauEnsembleGetWorkspaceSize.
+ * \param[in] workspaceSizeBytes Size of \p workspaceDevice in bytes.
+ * \param[in] stream CUDA stream.
+ * \return custabilizerStatus_t
+ *
+ * \see https://docs.nvidia.com/cuda/cuquantum/latest/custabilizer/overview.html#supported-circuit-instructions
+ *
+ * \details
+ * Measurement outcomes are written to \p mTableDevice.
+ * Operations skip a masked tableau and its measurement bits; shot-masking instructions can
+ * change the mask.
+ * Detector and observable annotations produce no output.
+ *
+ * Applying a circuit in parts yields the same distribution as applying it
+ * whole if each part includes the measurement records it reads. The same
+ * part with the same seed yields the same bits. Reusing a seed between
+ * parts correlates their draws. Advance \p mTableDevice by the number of
+ * rows written before applying the next part.
+ *
+ * A workspace serves one apply at a time; calls whose GPU work may overlap use
+ * separate workspaces. An ensemble likewise serves one apply at a time.
+ */
+custabilizerStatus_t custabilizerTableauEnsembleApplyCircuit(
+    const custabilizerHandle_t handle,
+    custabilizerTableauEnsemble_t tableauEnsemble,
+    const custabilizerCircuit_t circuit,
+    uint64_t seed,
+    custabilizerBitInt_t* maskDevice,
+    custabilizerBitInt_t* xTableDevice,
+    custabilizerBitInt_t* zTableDevice,
+    custabilizerBitInt_t* sTableDevice,
+    custabilizerBitInt_t* lTableDevice,
+    custabilizerBitInt_t* mTableDevice,
+    void* workspaceDevice,
+    size_t workspaceSizeBytes,
+    cudaStream_t stream);
+
+/** \} */
+// -- </ Tableau ensemble methods > --
 
 // -- < RNG methods > --
 

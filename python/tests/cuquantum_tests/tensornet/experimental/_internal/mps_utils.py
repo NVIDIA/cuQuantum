@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import math
@@ -10,6 +9,7 @@ import numpy as np
 import opt_einsum as oe
 
 from cuquantum.tensornet import CircuitToEinsum
+from cuquantum.tensornet.experimental.network_state import NetworkState
 from cuquantum.tensornet._internal.decomposition_utils import compute_mid_extent
 
 from ...utils.approxTN_utils import gate_decompose, tensor_decompose, SVD_TOLERANCE, verify_unitary
@@ -557,7 +557,7 @@ class MPS:
             for x, direction in swaps[::-1]:
                 self._swap(x, direction, exact=self.is_exact_mps)
     
-    def apply_gate(self, qudits, operand, *, unitary=True):
+    def apply_gate(self, qudits, operand, *, unitary=None):
         gauge_option = self.gauge_option             
         if gauge_option == 'simple':
             assert self.svd_options['partition'] is None, "For MPS with gauges, SVD partition must be set to None"
@@ -565,6 +565,11 @@ class MPS:
             assert self.svd_options['partition'] == 'UV', "For MPS without gauges, SVD partition must be set to UV"
 
         sites = [self.qudits.index(q) for q in qudits]
+        if unitary is None:
+            # Match NetworkState.apply_tensor_operator default (unitary=None):
+            # classify from the operand. Diagonal operands have one axis per site.
+            unitary = NetworkState._operand_is_unitary(
+                operand, diagonal=(operand.ndim == len(sites)))
         if len(sites) == 1:
             self._apply_gate_1q(*sites, operand)
         elif len(sites) == 2:
@@ -783,12 +788,13 @@ class MPS:
                     # MPO
                     mps.apply_mpo(modes, op)
                 else:
-                    # Match NetworkState.apply_tensor_operator default (unitary=False).
-                    mps.apply_gate(modes, op, unitary=False)
+                    # Match NetworkState.apply_tensor_operator default (unitary=None).
+                    mps.apply_gate(modes, op)
             else:
                 if 'diagonal_gate' in gate_info:
-                    # diagonal_gate is inferred from operand shape in apply_gate
-                    mps.apply_gate(modes, op, unitary=False)
+                    # Shape infers diagonal; unitary=None classifies (factory
+                    # diagonals are unitary phases).
+                    mps.apply_gate(modes, op)
                 elif 'control_values' in gate_info and 'control_modes' in gate_info:
                     ctrl_modes, ctrl_vals = gate_info['control_modes'], gate_info['control_values']
                     ct_tensors = factory.compute_ct_mpo_tensors(ctrl_modes, ctrl_vals, modes, op) 
@@ -796,7 +802,7 @@ class MPS:
                     new_modes = sorted(new_modes)
                     mps.apply_mpo(new_modes, ct_tensors)
                 elif 'unitary' in gate_info or 'gradient' in gate_info:
-                    mps.apply_gate(modes, op, unitary=gate_info.get('unitary', True))
+                    mps.apply_gate(modes, op, unitary=gate_info.get('unitary'))
                 else:
                     raise RuntimeError("Not expected code path")
         mps.canonicalize()

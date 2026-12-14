@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 23.03.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 23.03.0 to 26.12.0. Do not modify it directly.
 
 
 # <<<< PREAMBLE CONTENT >>>>
@@ -22,6 +22,10 @@ from libc.stdint cimport (
     int64_t,
     intptr_t,
     uint64_t,
+)
+from libc.stdlib cimport (
+    calloc as _cyb_calloc,
+    free as _cyb_free,
 )
 from libcpp.vector cimport vector as _cyb_vector
 
@@ -87,16 +91,21 @@ import warnings as _warnings
 ###############################################################################
 
 cdef _get_mps_env_bounds_dtype_offsets():
-    cdef cutensornetMPSEnvBounds_t pod
-    return _numpy.dtype({
-        'names': ['lower_bound', 'upper_bound'],
-        'formats': [_numpy.int32, _numpy.int32],
-        'offsets': [
-            (<intptr_t>&(pod.lowerBound)) - (<intptr_t>&pod),
-            (<intptr_t>&(pod.upperBound)) - (<intptr_t>&pod),
-        ],
-        'itemsize': sizeof(cutensornetMPSEnvBounds_t),
-    })
+    cdef cutensornetMPSEnvBounds_t *pod = <cutensornetMPSEnvBounds_t *>_cyb_calloc(1, sizeof(cutensornetMPSEnvBounds_t))
+    if pod == NULL:
+        raise MemoryError("Error allocating cutensornetMPSEnvBounds_t")
+    try:
+        return _numpy.dtype({
+            'names': ['lower_bound', 'upper_bound'],
+            'formats': [_numpy.int32, _numpy.int32],
+            'offsets': [
+                (<intptr_t>&(pod.lowerBound)) - (<intptr_t>pod),
+                (<intptr_t>&(pod.upperBound)) - (<intptr_t>pod),
+            ],
+            'itemsize': sizeof(cutensornetMPSEnvBounds_t),
+        })
+    finally:
+        _cyb_free(pod)
 
 mps_env_bounds_dtype = _get_mps_env_bounds_dtype_offsets()
 cdef object mps_env_bounds_dtype_record = _numpy.dtype((_numpy.record, mps_env_bounds_dtype))
@@ -292,21 +301,25 @@ class Status(_cyb_IntEnum):
 
 class ComputeType(_cyb_IntEnum):
     """
-    Encodes cuTensorNet's compute type (see "User Guide - Accuracy
-    Guarantees" for details).
+    Encodes cuTensorNet's compute type (see "cuTENSOR's User Guide -
+    Accuracy Guarantees" for details). Includes emulation types.
 
     See `cutensornetComputeType_t`.
     """
+    COMPUTE_DEFAULT = CUTENSORNET_COMPUTE_DEFAULT
     COMPUTE_16F = CUTENSORNET_COMPUTE_16F
-    COMPUTE_16BF = CUTENSORNET_COMPUTE_16BF
-    COMPUTE_TF32 = CUTENSORNET_COMPUTE_TF32
-    COMPUTE_3XTF32 = CUTENSORNET_COMPUTE_3XTF32
     COMPUTE_32F = CUTENSORNET_COMPUTE_32F
     COMPUTE_64F = CUTENSORNET_COMPUTE_64F
     COMPUTE_8U = CUTENSORNET_COMPUTE_8U
     COMPUTE_8I = CUTENSORNET_COMPUTE_8I
     COMPUTE_32U = CUTENSORNET_COMPUTE_32U
     COMPUTE_32I = CUTENSORNET_COMPUTE_32I
+    COMPUTE_16BF = CUTENSORNET_COMPUTE_16BF
+    COMPUTE_TF32 = CUTENSORNET_COMPUTE_TF32
+    COMPUTE_3XTF32 = CUTENSORNET_COMPUTE_3XTF32
+    COMPUTE_9X16BF = CUTENSORNET_COMPUTE_9X16BF
+    COMPUTE_64F_FIXEDPOINT_EMULATED = CUTENSORNET_COMPUTE_64F_FIXEDPOINT_EMULATED
+    COMPUTE_4X16F = CUTENSORNET_COMPUTE_4X16F
 
 class GraphAlgo(_cyb_IntEnum):
     """
@@ -364,6 +377,7 @@ class ContractionOptimizerConfigAttribute(_cyb_IntEnum):
     CACHE_REUSE_NRUNS = CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_CACHE_REUSE_NRUNS
     SMART_OPTION = CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_SMART_OPTION
     GPU_ARCH = CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_GPU_ARCH
+    GRAPH_PARTITIONER = CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_GRAPH_PARTITIONER
 
 class ContractionOptimizerInfoAttribute(_cyb_IntEnum):
     """
@@ -439,6 +453,7 @@ class TensorSVDConfigAttribute(_cyb_IntEnum):
     ALGO = CUTENSORNET_TENSOR_SVD_CONFIG_ALGO
     ALGO_PARAMS = CUTENSORNET_TENSOR_SVD_CONFIG_ALGO_PARAMS
     DISCARDED_WEIGHT_CUTOFF = CUTENSORNET_TENSOR_SVD_CONFIG_DISCARDED_WEIGHT_CUTOFF
+    COMPUTE_TYPE = CUTENSORNET_TENSOR_SVD_CONFIG_COMPUTE_TYPE
 
 class TensorSVDPartition(_cyb_IntEnum):
     """
@@ -537,6 +552,7 @@ class MarginalAttribute(_cyb_IntEnum):
     """
     OPT_NUM_HYPER_SAMPLES = CUTENSORNET_MARGINAL_OPT_NUM_HYPER_SAMPLES
     CONFIG_NUM_HYPER_SAMPLES = CUTENSORNET_MARGINAL_CONFIG_NUM_HYPER_SAMPLES
+    CONFIG_COMPUTE_TYPE = CUTENSORNET_MARGINAL_CONFIG_COMPUTE_TYPE
     INFO_FLOPS = CUTENSORNET_MARGINAL_INFO_FLOPS
     INFO_KIND = CUTENSORNET_MARGINAL_INFO_KIND
 
@@ -550,6 +566,7 @@ class SamplerAttribute(_cyb_IntEnum):
     OPT_NUM_HYPER_SAMPLES = CUTENSORNET_SAMPLER_OPT_NUM_HYPER_SAMPLES
     CONFIG_NUM_HYPER_SAMPLES = CUTENSORNET_SAMPLER_CONFIG_NUM_HYPER_SAMPLES
     CONFIG_DETERMINISTIC = CUTENSORNET_SAMPLER_CONFIG_DETERMINISTIC
+    CONFIG_COMPUTE_TYPE = CUTENSORNET_SAMPLER_CONFIG_COMPUTE_TYPE
     INFO_FLOPS = CUTENSORNET_SAMPLER_INFO_FLOPS
 
 class AccessorAttribute(_cyb_IntEnum):
@@ -561,6 +578,7 @@ class AccessorAttribute(_cyb_IntEnum):
     """
     OPT_NUM_HYPER_SAMPLES = CUTENSORNET_ACCESSOR_OPT_NUM_HYPER_SAMPLES
     CONFIG_NUM_HYPER_SAMPLES = CUTENSORNET_ACCESSOR_CONFIG_NUM_HYPER_SAMPLES
+    CONFIG_COMPUTE_TYPE = CUTENSORNET_ACCESSOR_CONFIG_COMPUTE_TYPE
     INFO_FLOPS = CUTENSORNET_ACCESSOR_INFO_FLOPS
 
 class ExpectationAttribute(_cyb_IntEnum):
@@ -572,6 +590,7 @@ class ExpectationAttribute(_cyb_IntEnum):
     """
     OPT_NUM_HYPER_SAMPLES = CUTENSORNET_EXPECTATION_OPT_NUM_HYPER_SAMPLES
     CONFIG_NUM_HYPER_SAMPLES = CUTENSORNET_EXPECTATION_CONFIG_NUM_HYPER_SAMPLES
+    CONFIG_COMPUTE_TYPE = CUTENSORNET_EXPECTATION_CONFIG_COMPUTE_TYPE
     INFO_FLOPS = CUTENSORNET_EXPECTATION_INFO_FLOPS
 
 class BoundaryCondition(_cyb_IntEnum):
@@ -608,6 +627,7 @@ class StateAttribute(_cyb_IntEnum):
     CONFIG_MPS_MPO_APPLICATION = CUTENSORNET_STATE_CONFIG_MPS_MPO_APPLICATION
     CONFIG_MPS_GAUGE_OPTION = CUTENSORNET_STATE_CONFIG_MPS_GAUGE_OPTION
     CONFIG_NUM_HYPER_SAMPLES = CUTENSORNET_STATE_CONFIG_NUM_HYPER_SAMPLES
+    CONFIG_COMPUTE_TYPE = CUTENSORNET_STATE_CONFIG_COMPUTE_TYPE
     INFO_FLOPS = CUTENSORNET_STATE_INFO_FLOPS
 
 class StateMPOApplication(_cyb_IntEnum):
@@ -655,6 +675,7 @@ class StateProjectionMPSAttribute(_cyb_IntEnum):
     CONFIG_MAX_EXTENT_PREPARE_POLICY = CUTENSORNET_STATE_PROJECTION_MPS_CONFIG_MAX_EXTENT_PREPARE_POLICY
     CONFIG_SVD_MAX_EXTENT = CUTENSORNET_STATE_PROJECTION_MPS_CONFIG_SVD_MAX_EXTENT
     CONFIG_NUM_HYPER_SAMPLES = CUTENSORNET_STATE_PROJECTION_MPS_CONFIG_NUM_HYPER_SAMPLES
+    CONFIG_COMPUTE_TYPE = CUTENSORNET_STATE_PROJECTION_MPS_CONFIG_COMPUTE_TYPE
 
 class NetworkAutotunePreferenceAttribute(_cyb_IntEnum):
     """
@@ -690,12 +711,13 @@ class StateProjectionMPSMaxExtentPreparePolicy(_cyb_IntEnum):
 class TensorDescriptorAttribute(_cyb_IntEnum):
     """
     This enum lists attributes of a `cutensornetTensorDescriptor_t` that
-    can be queried via `cutensornetTensorDescriptorGetAttribute`.  Array-
-    valued attributes expect a buffer of length `numModes` (as returned by
-    `cutensornetGetTensorDetails`). For a non-distributed descriptor,
-    distributed-only attributes are still defined: block sizes and
-    `nranksPerMode` entries are treated as fully local (`nranksPerMode[i]
-    == 1`, block size `0` meaning a single contiguous partition).
+    can be queried via `cutensornetTensorDescriptorGetAttribute`.
+    Array-valued attributes expect a buffer of length `numModes` (as
+    returned by `cutensornetGetTensorDetails`). For a non-distributed
+    descriptor, distributed-only attributes are still defined: block sizes
+    and `nranksPerMode` entries are treated as fully local
+    (`nranksPerMode[i] == 1`, block size `0` meaning a single contiguous
+    partition).
 
     See `cutensornetTensorDescriptorAttributes_t`.
     """
@@ -706,6 +728,15 @@ class TensorDescriptorAttribute(_cyb_IntEnum):
     NRANKS_PER_MODE = CUTENSORNET_TENSOR_DESCRIPTOR_NRANKS_PER_MODE
     LOCAL_DATA_SIZE = CUTENSORNET_TENSOR_DESCRIPTOR_LOCAL_DATA_SIZE
     LOCAL_EXTENTS = CUTENSORNET_TENSOR_DESCRIPTOR_LOCAL_EXTENTS
+
+class GraphPartitioner(_cyb_IntEnum):
+    """
+    This enum lists graph partitioners that can be used by the pathfinder.
+
+    See `cutensornetGraphPartitioner_t`.
+    """
+    METIS = CUTENSORNET_GRAPH_PARTITIONER_METIS
+    MTKAHYPAR = CUTENSORNET_GRAPH_PARTITIONER_MTKAHYPAR
 
 
 ###############################################################################
@@ -1152,6 +1183,7 @@ cdef dict contraction_optimizer_config_attribute_sizes = {
     CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_CACHE_REUSE_NRUNS: _numpy.int32,
     CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_SMART_OPTION: _numpy.int32,
     CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_GPU_ARCH: _numpy.int32,
+    CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_GRAPH_PARTITIONER: _numpy.int32,
 }
 
 cpdef get_contraction_optimizer_config_attribute_dtype(int attr):
@@ -1859,6 +1891,7 @@ cdef dict tensor_svd_config_attribute_sizes = {
     CUTENSORNET_TENSOR_SVD_CONFIG_S_PARTITION: _numpy.int32,
     CUTENSORNET_TENSOR_SVD_CONFIG_ALGO: _numpy.int32,
     CUTENSORNET_TENSOR_SVD_CONFIG_DISCARDED_WEIGHT_CUTOFF: _numpy.float64,
+    CUTENSORNET_TENSOR_SVD_CONFIG_COMPUTE_TYPE: _numpy.int32,
 }
 
 cpdef get_tensor_svd_config_attribute_dtype(int attr):
@@ -1938,8 +1971,8 @@ cpdef workspace_compute_svd_sizes(intptr_t handle, intptr_t desc_tensor_in, intp
             metadata information for the output tensor U.
         desc_tensor_v (intptr_t): Describes the modes, extents and other
             metadata information for the output tensor V.
-        svd_config (intptr_t): This data structure holds the user-
-            requested svd parameters.
+        svd_config (intptr_t): This data structure holds the
+            user-requested svd parameters.
         work_desc (intptr_t): The workspace descriptor in which the
             information is collected.
 
@@ -2081,9 +2114,9 @@ cpdef tensor_svd(intptr_t handle, intptr_t desc_tensor_in, intptr_t raw_data_in,
             metadata information of the output tensor V.
         v (intptr_t): Pointer to the output tensor data V (in device
             memory).
-        svd_config (intptr_t): This data structure holds the user-
-            requested SVD parameters. Can be ``NULL`` if users do not need
-            to perform value-based truncation or singular value
+        svd_config (intptr_t): This data structure holds the
+            user-requested SVD parameters. Can be ``NULL`` if users do not
+            need to perform value-based truncation or singular value
             partitioning.
         svd_info (intptr_t): Opaque structure holding all information
             about the truncation at runtime. Can be ``NULL`` if runtime
@@ -2160,8 +2193,12 @@ cpdef workspace_compute_gate_split_sizes(intptr_t handle, intptr_t desc_tensor_i
             tensor onto tensor A and B.
         svd_config (intptr_t): Opaque structure holding the user-requested
             SVD parameters.
-        compute_type (ComputeType): Denotes the compute type used
-            throughout the computation.
+        compute_type (ComputeType): The compute type of the tensor
+            contractions; the supported combinations with the data type
+            are listed in :func:`create_network`. The SVD, and with
+            ``CUTENSORNET_GATE_SPLIT_ALGO_REDUCED`` the QRs, use the
+            ``CUTENSORNET_TENSOR_SVD_CONFIG_COMPUTE_TYPE`` of
+            ``svd_config`` instead (see :func:`create_tensor_svd_config`).
         work_desc (intptr_t): Opaque structure describing the workspace.
 
     .. seealso:: `cutensornetWorkspaceComputeGateSplitSizes`
@@ -2210,8 +2247,12 @@ cpdef gate_split(intptr_t handle, intptr_t desc_tensor_in_a, intptr_t raw_data_i
             tensor into tensor A and B.
         svd_config (intptr_t): Opaque structure holding the user-requested
             SVD parameters.
-        compute_type (ComputeType): Denotes the compute type used
-            throughout the computation.
+        compute_type (ComputeType): The compute type of the tensor
+            contractions; the supported combinations with the data type
+            are listed in :func:`create_network`. The SVD, and with
+            ``CUTENSORNET_GATE_SPLIT_ALGO_REDUCED`` the QRs, use the
+            ``CUTENSORNET_TENSOR_SVD_CONFIG_COMPUTE_TYPE`` of
+            ``svd_config`` instead (see :func:`create_tensor_svd_config`).
         svd_info (intptr_t): Opaque structure holding all information
             about the truncation at runtime.
         work_desc (intptr_t): Opaque structure describing the workspace.
@@ -2507,7 +2548,9 @@ cpdef intptr_t create_state(intptr_t handle, int purity, int32_t num_state_modes
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int64_t``.
-        data_type (int): Data type of the state tensor.
+        data_type (int): Data type of the state tensor: CUDA_R_32F,
+            CUDA_C_32F, CUDA_R_64F or CUDA_C_64F; other data types return
+            CUTENSORNET_STATUS_NOT_SUPPORTED.
 
     Returns:
         intptr_t: Tensor network state (empty at this point, aka vacuum).
@@ -2633,8 +2676,8 @@ cpdef intptr_t create_marginal(intptr_t handle, intptr_t tensor_network_state, i
             - a Python sequence of ``int32_t``.
         marginal_tensor_strides (object): Storage strides for the marginal
             tensor (number of tensor modes is twice the number of the
-            defining open modes). If NULL, the default generalized column-
-            major strides will be assumed. It can be:
+            defining open modes). If NULL, the default generalized
+            column-major strides will be assumed. It can be:
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int64_t``.
@@ -2662,6 +2705,7 @@ cpdef intptr_t create_marginal(intptr_t handle, intptr_t tensor_network_state, i
 cdef dict marginal_attribute_sizes = {
     CUTENSORNET_MARGINAL_OPT_NUM_HYPER_SAMPLES: _numpy.int32,
     CUTENSORNET_MARGINAL_CONFIG_NUM_HYPER_SAMPLES: _numpy.int32,
+    CUTENSORNET_MARGINAL_CONFIG_COMPUTE_TYPE: _numpy.int32,
     CUTENSORNET_MARGINAL_INFO_FLOPS: _numpy.float64,
     CUTENSORNET_MARGINAL_INFO_KIND: _numpy.int32,
 }
@@ -2801,6 +2845,7 @@ cdef dict sampler_attribute_sizes = {
     CUTENSORNET_SAMPLER_OPT_NUM_HYPER_SAMPLES: _numpy.int32,
     CUTENSORNET_SAMPLER_CONFIG_NUM_HYPER_SAMPLES: _numpy.int32,
     CUTENSORNET_SAMPLER_CONFIG_DETERMINISTIC: _numpy.int32,
+    CUTENSORNET_SAMPLER_CONFIG_COMPUTE_TYPE: _numpy.int32,
     CUTENSORNET_SAMPLER_INFO_FLOPS: _numpy.float64,
 }
 
@@ -2962,6 +3007,7 @@ cdef dict state_attribute_sizes = {
     CUTENSORNET_STATE_CONFIG_MPS_MPO_APPLICATION: _numpy.int32,
     CUTENSORNET_STATE_CONFIG_MPS_GAUGE_OPTION: _numpy.int32,
     CUTENSORNET_STATE_CONFIG_NUM_HYPER_SAMPLES: _numpy.int32,
+    CUTENSORNET_STATE_CONFIG_COMPUTE_TYPE: _numpy.int32,
     CUTENSORNET_STATE_INFO_FLOPS: _numpy.float64,
 }
 
@@ -3169,6 +3215,7 @@ cpdef intptr_t create_accessor(intptr_t handle, intptr_t tensor_network_state, i
 cdef dict accessor_attribute_sizes = {
     CUTENSORNET_ACCESSOR_OPT_NUM_HYPER_SAMPLES: _numpy.int32,
     CUTENSORNET_ACCESSOR_CONFIG_NUM_HYPER_SAMPLES: _numpy.int32,
+    CUTENSORNET_ACCESSOR_CONFIG_COMPUTE_TYPE: _numpy.int32,
     CUTENSORNET_ACCESSOR_INFO_FLOPS: _numpy.float64,
 }
 
@@ -3302,6 +3349,7 @@ cpdef intptr_t create_expectation(intptr_t handle, intptr_t tensor_network_state
 cdef dict expectation_attribute_sizes = {
     CUTENSORNET_EXPECTATION_OPT_NUM_HYPER_SAMPLES: _numpy.int32,
     CUTENSORNET_EXPECTATION_CONFIG_NUM_HYPER_SAMPLES: _numpy.int32,
+    CUTENSORNET_EXPECTATION_CONFIG_COMPUTE_TYPE: _numpy.int32,
     CUTENSORNET_EXPECTATION_INFO_FLOPS: _numpy.float64,
 }
 
@@ -4043,6 +4091,7 @@ cdef dict state_projection_mps_attribute_sizes = {
     CUTENSORNET_STATE_PROJECTION_MPS_CONFIG_MAX_EXTENT_PREPARE_POLICY: _numpy.int32,
     CUTENSORNET_STATE_PROJECTION_MPS_CONFIG_SVD_MAX_EXTENT: _numpy.int64,
     CUTENSORNET_STATE_PROJECTION_MPS_CONFIG_NUM_HYPER_SAMPLES: _numpy.int32,
+    CUTENSORNET_STATE_PROJECTION_MPS_CONFIG_COMPUTE_TYPE: _numpy.int32,
 }
 
 cpdef get_state_projection_mps_attribute_dtype(int attr):
@@ -4249,8 +4298,8 @@ cpdef state_projection_mps_insert_tensor(intptr_t handle, intptr_t tensor_networ
             identical to ``env_spec``. For insertion of a 0-site
             environment, the orthogonality center must be a 1-site region
             adjacent to the bond. For insertion of a 2-site environment,
-            the orthogonality center must be one of the two 1-site sub-
-            regions of ``env_spec`` (left or right site).
+            the orthogonality center must be one of the two 1-site
+            sub-regions of ``env_spec`` (left or right site).
         strides (object): Strides of the externally provided MPS
             representation tensor for the specified environment. A nullptr
             for this argument will use default (column-major) strides. It can be:
@@ -4959,8 +5008,8 @@ cpdef expectation_compute_with_gradients_backward(intptr_t handle, intptr_t tens
             chain rule (host-accessible pointer, same type as state).
         work_desc (intptr_t): The workspace descriptor with SCRATCH
             workspace set.
-        expectation_value (intptr_t): Computed expectation value (host-
-            accessible pointer, same type as state).
+        expectation_value (intptr_t): Computed expectation value
+            (host-accessible pointer, same type as state).
         state_norm (intptr_t): Host-accessible pointer to store the
             squared 2-norm of the state.
         cuda_stream (intptr_t): The CUDA stream on which the computation
@@ -5654,7 +5703,7 @@ cpdef set_device_mem_handler(intptr_t handle, handler):
         handlerPtr = <_DeviceMemHandler*><intptr_t>handler
     elif cpython.PySequence_Check(handler):
         name = handler[-1].encode('ascii')
-        if len(name) > CUTENSORNET_ALLOCATOR_NAME_LEN:
+        if len(name) >= CUTENSORNET_ALLOCATOR_NAME_LEN:
             raise ValueError("the handler name is too long")
         our_handler.name[:len(name)] = name
         our_handler.name[len(name)] = 0

@@ -19,7 +19,6 @@
 #include <cupauliprop.h>
 #include <cuda_runtime.h>
 
-#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -95,23 +94,6 @@ struct GateRecord {
   bool isX{};
 };
 
-std::vector<cupaulipropPackedIntegerType_t> getPauliStringAsPackedIntegers(
-    const std::vector<cupaulipropPauliKind_t>& paulis,
-    const std::vector<int32_t>& qubits) {
-  int32_t numPacked = 0;
-  HANDLE_CUPP_ERROR(cupaulipropGetNumPackedIntegers(NUM_CIRCUIT_QUBITS, &numPacked));
-  std::vector<cupaulipropPackedIntegerType_t> out(2 * static_cast<size_t>(numPacked), 0);
-  auto* x = out.data();
-  auto* z = out.data() + numPacked;
-  for (size_t i = 0; i < paulis.size(); ++i) {
-    const int32_t intInd = qubits[i] / 64;
-    const int32_t bitInd = qubits[i] % 64;
-    if (paulis[i] == CUPAULIPROP_PAULI_X || paulis[i] == CUPAULIPROP_PAULI_Y) x[intInd] |= (1ULL << bitInd);
-    if (paulis[i] == CUPAULIPROP_PAULI_Z || paulis[i] == CUPAULIPROP_PAULI_Y) z[intInd] |= (1ULL << bitInd);
-  }
-  return out;
-}
-
 void appendXLayer(cupaulipropHandle_t handle, double angle, std::vector<GateRecord>& out) {
   const cupaulipropPauliKind_t paulis[1] = {CUPAULIPROP_PAULI_X};
   for (int32_t q = 0; q < NUM_CIRCUIT_QUBITS; ++q) {
@@ -173,43 +155,51 @@ int main() {
   // ========================================================================
   // Observable
   // ========================================================================
-  std::cout << "Observable: Z_62\n" << std::endl;
 
-  void *dInXZ = nullptr, *dInCoef = nullptr, *dOutXZ = nullptr, *dOutCoef = nullptr;
-  void *dCot0XZ = nullptr, *dCot0Coef = nullptr, *dCot1XZ = nullptr, *dCot1Coef = nullptr;
-  HANDLE_CUDA_ERROR(cudaMalloc(&dInXZ, EXPANSION_PAULI_MEM));
+  void *dInPaulis = nullptr, *dInCoef = nullptr, *dOutPaulis = nullptr, *dOutCoef = nullptr;
+  void *dCot0Paulis = nullptr, *dCot0Coef = nullptr, *dCot1Paulis = nullptr, *dCot1Coef = nullptr;
+  HANDLE_CUDA_ERROR(cudaMalloc(&dInPaulis, EXPANSION_PAULI_MEM));
   HANDLE_CUDA_ERROR(cudaMalloc(&dInCoef, EXPANSION_COEF_MEM));
-  HANDLE_CUDA_ERROR(cudaMalloc(&dOutXZ, EXPANSION_PAULI_MEM));
+  HANDLE_CUDA_ERROR(cudaMalloc(&dOutPaulis, EXPANSION_PAULI_MEM));
   HANDLE_CUDA_ERROR(cudaMalloc(&dOutCoef, EXPANSION_COEF_MEM));
-  HANDLE_CUDA_ERROR(cudaMalloc(&dCot0XZ, EXPANSION_PAULI_MEM));
+  HANDLE_CUDA_ERROR(cudaMalloc(&dCot0Paulis, EXPANSION_PAULI_MEM));
   HANDLE_CUDA_ERROR(cudaMalloc(&dCot0Coef, EXPANSION_COEF_MEM));
-  HANDLE_CUDA_ERROR(cudaMalloc(&dCot1XZ, EXPANSION_PAULI_MEM));
+  HANDLE_CUDA_ERROR(cudaMalloc(&dCot1Paulis, EXPANSION_PAULI_MEM));
   HANDLE_CUDA_ERROR(cudaMalloc(&dCot1Coef, EXPANSION_COEF_MEM));
-
-  auto observablePacked = getPauliStringAsPackedIntegers({CUPAULIPROP_PAULI_Z}, {62});
-  double observableCoef = 1.0;
-  HANDLE_CUDA_ERROR(cudaMemcpy(dInXZ, observablePacked.data(),
-      observablePacked.size() * sizeof(observablePacked[0]), cudaMemcpyHostToDevice));
-  HANDLE_CUDA_ERROR(cudaMemcpy(dInCoef, &observableCoef,
-      sizeof(observableCoef), cudaMemcpyHostToDevice));
 
   // Sphinx: #1
   cupaulipropPauliExpansion_t inExpansion{}, outExpansion{}, cot0Expansion{}, cot1Expansion{};
   const auto sortOrder = CUPAULIPROP_SORT_ORDER_NONE;
+  const auto pauliEncoding = CUPAULIPROP_PAULI_ENCODING_CRUMB_I_X_Y_Z;
   HANDLE_CUPP_ERROR(cupaulipropCreatePauliExpansion(
-      handle, NUM_CIRCUIT_QUBITS, dInXZ, EXPANSION_PAULI_MEM, dInCoef, EXPANSION_COEF_MEM,
-      CUDA_R_64F, 1, sortOrder, 0, &inExpansion));
+      handle, NUM_CIRCUIT_QUBITS, pauliEncoding,
+      dInPaulis, EXPANSION_PAULI_MEM, dInCoef, EXPANSION_COEF_MEM,
+      CUDA_R_64F, 0, sortOrder, 0, &inExpansion));
   HANDLE_CUPP_ERROR(cupaulipropCreatePauliExpansion(
-      handle, NUM_CIRCUIT_QUBITS, dOutXZ, EXPANSION_PAULI_MEM, dOutCoef, EXPANSION_COEF_MEM,
+      handle, NUM_CIRCUIT_QUBITS, pauliEncoding,
+      dOutPaulis, EXPANSION_PAULI_MEM, dOutCoef, EXPANSION_COEF_MEM,
       CUDA_R_64F, 0, sortOrder, 0, &outExpansion));
   HANDLE_CUPP_ERROR(cupaulipropCreatePauliExpansion(
-      handle, NUM_CIRCUIT_QUBITS, dCot0XZ, EXPANSION_PAULI_MEM, dCot0Coef, EXPANSION_COEF_MEM,
+      handle, NUM_CIRCUIT_QUBITS, pauliEncoding,
+      dCot0Paulis, EXPANSION_PAULI_MEM, dCot0Coef, EXPANSION_COEF_MEM,
       CUDA_R_64F, 0, sortOrder, 0, &cot0Expansion));
   HANDLE_CUPP_ERROR(cupaulipropCreatePauliExpansion(
-      handle, NUM_CIRCUIT_QUBITS, dCot1XZ, EXPANSION_PAULI_MEM, dCot1Coef, EXPANSION_COEF_MEM,
+      handle, NUM_CIRCUIT_QUBITS, pauliEncoding,
+      dCot1Paulis, EXPANSION_PAULI_MEM, dCot1Coef, EXPANSION_COEF_MEM,
       CUDA_R_64F, 0, sortOrder, 0, &cot1Expansion));
 
   // Sphinx: #2
+  // The initial expansion is the experimental observable Z_62 with a coefficient of unity.
+  std::cout << "Observable: Z_62\n" << std::endl;
+  const cupaulipropPauliKind_t observablePaulis[] = {CUPAULIPROP_PAULI_Z};
+  const int32_t observableQubits[] = {62};
+  const int32_t numQubitsPerObservableTerm[] = {1};
+  const double observableCoef = 1.0;
+  const int64_t numObservableTerms = 1;
+  HANDLE_CUPP_ERROR(cupaulipropPauliExpansionPopulateFromLists(
+      handle, observablePaulis, observableQubits, numQubitsPerObservableTerm,
+      &observableCoef, numObservableTerms, inExpansion, stream));
+
   // ========================================================================
   // Workspace
   // ========================================================================
@@ -255,16 +245,16 @@ int main() {
   int64_t maxNumTerms = 0;
 
   for (int i = static_cast<int>(circuit.size()) - 1; i >= 0; --i) {
-    int64_t inTerms = 0, reqXZ = 0, reqCoef = 0, reqWs = 0;
+    int64_t inTerms = 0, reqPauliBytes = 0, reqCoef = 0, reqWs = 0;
     cupaulipropPauliExpansionView_t inView{};
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetNumTerms(handle, inExpansion, &inTerms));
     if (inTerms > maxNumTerms) maxNumTerms = inTerms;
-    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetContiguousRange(handle, inExpansion, 0, inTerms, &inView));
+    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionCreateContiguousView(handle, inExpansion, 0, inTerms, &inView));
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionViewPrepareOperatorApplication(
-        handle, inView, circuit[i].op, sortOrder, 0, 2, truncStrats, WORKSPACE_MEM, &reqXZ, &reqCoef, workspace));
+        handle, inView, circuit[i].op, 1, sortOrder, 0, 2, truncStrats, WORKSPACE_MEM, &reqPauliBytes, &reqCoef, workspace));
     HANDLE_CUPP_ERROR(cupaulipropWorkspaceGetMemorySize(
         handle, workspace, CUPAULIPROP_MEMSPACE_DEVICE, CUPAULIPROP_WORKSPACE_SCRATCH, &reqWs));
-    if (reqXZ   > static_cast<int64_t>(EXPANSION_PAULI_MEM) ||
+    if (reqPauliBytes > static_cast<int64_t>(EXPANSION_PAULI_MEM) ||
         reqCoef > static_cast<int64_t>(EXPANSION_COEF_MEM)  ||
         reqWs   > static_cast<int64_t>(WORKSPACE_MEM))
     {
@@ -294,7 +284,7 @@ int main() {
   cupaulipropPauliExpansionView_t finalView{};
   HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetNumTerms(handle, inExpansion, &finalTerms));
   if (finalTerms > maxNumTerms) maxNumTerms = finalTerms;
-  HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetContiguousRange(handle, inExpansion, 0, finalTerms, &finalView));
+  HANDLE_CUPP_ERROR(cupaulipropPauliExpansionCreateContiguousView(handle, inExpansion, 0, finalTerms, &finalView));
   HANDLE_CUPP_ERROR(cupaulipropPauliExpansionViewPrepareTraceWithZeroState(handle, finalView, WORKSPACE_MEM, workspace));
   reattachWorkspace(handle, workspace, dWorkspace);
   double s = 0.0, p = 0.0;
@@ -314,10 +304,10 @@ int main() {
   // ========================================================================
   const double cotS = std::exp2(p);
   const double cotP = s * std::exp2(p) * std::log(2.0);
-  int64_t reqCotXZ = 0, reqCotCoef = 0;
+  int64_t reqCotPauliBytes = 0, reqCotCoef = 0;
   HANDLE_CUPP_ERROR(cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff(
-      handle, finalView, WORKSPACE_MEM, &reqCotXZ, &reqCotCoef, workspace));
-  if (reqCotXZ   > static_cast<int64_t>(EXPANSION_PAULI_MEM) ||
+      handle, finalView, WORKSPACE_MEM, &reqCotPauliBytes, &reqCotCoef, workspace));
+  if (reqCotPauliBytes > static_cast<int64_t>(EXPANSION_PAULI_MEM) ||
       reqCotCoef > static_cast<int64_t>(EXPANSION_COEF_MEM))
   {
     std::cout
@@ -341,10 +331,10 @@ int main() {
     int64_t inTerms = 0;
     cupaulipropPauliExpansionView_t inView{};
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetNumTerms(handle, inExpansion, &inTerms));
-    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetContiguousRange(handle, inExpansion, 0, inTerms, &inView));
+    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionCreateContiguousView(handle, inExpansion, 0, inTerms, &inView));
     // Sphinx: #9
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionViewPrepareOperatorApplication(
-        handle, inView, circuit[i].op, sortOrder, 0, 2, truncStrats, WORKSPACE_MEM, &reqCotXZ, &reqCotCoef, workspace));
+        handle, inView, circuit[i].op, 0, sortOrder, 0, 2, truncStrats, WORKSPACE_MEM, &reqCotPauliBytes, &reqCotCoef, workspace));
     reattachWorkspace(handle, workspace, dWorkspace);
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionViewComputeOperatorApplication(
         handle, inView, outExpansion, circuit[i].op, 0, sortOrder, 0, 2, truncStrats, workspace, stream));
@@ -352,17 +342,17 @@ int main() {
     std::swap(inExpansion, outExpansion);
 
     // Sphinx: #10
-    int64_t cotTerms = 0, reqXZ = 0, reqCoef = 0, reqWs = 0;
+    int64_t cotTerms = 0, reqPauliBytes = 0, reqCoef = 0, reqWs = 0;
     cupaulipropPauliExpansionView_t viewIn{}, cotOutView{};
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetNumTerms(handle, inExpansion, &inTerms));
-    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetContiguousRange(handle, inExpansion, 0, inTerms, &viewIn));
+    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionCreateContiguousView(handle, inExpansion, 0, inTerms, &viewIn));
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetNumTerms(handle, cot0Expansion, &cotTerms));
-    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetContiguousRange(handle, cot0Expansion, 0, cotTerms, &cotOutView));
+    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionCreateContiguousView(handle, cot0Expansion, 0, cotTerms, &cotOutView));
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff(
-        handle, viewIn, cotOutView, circuit[i].op, sortOrder, 0, 2, truncStrats, WORKSPACE_MEM, &reqXZ, &reqCoef, workspace));
+        handle, viewIn, cotOutView, circuit[i].op, 1, sortOrder, 0, 2, truncStrats, WORKSPACE_MEM, &reqPauliBytes, &reqCoef, workspace));
     HANDLE_CUPP_ERROR(cupaulipropWorkspaceGetMemorySize(
         handle, workspace, CUPAULIPROP_MEMSPACE_DEVICE, CUPAULIPROP_WORKSPACE_SCRATCH, &reqWs));
-    if (reqXZ   > static_cast<int64_t>(EXPANSION_PAULI_MEM) ||
+    if (reqPauliBytes > static_cast<int64_t>(EXPANSION_PAULI_MEM) ||
         reqCoef > static_cast<int64_t>(EXPANSION_COEF_MEM)  ||
         reqWs   > static_cast<int64_t>(WORKSPACE_MEM))
     {
@@ -419,13 +409,13 @@ int main() {
   HANDLE_CUPP_ERROR(cupaulipropDestroy(handle));
 
   HANDLE_CUDA_ERROR(cudaFree(dWorkspace));
-  HANDLE_CUDA_ERROR(cudaFree(dInXZ));
+  HANDLE_CUDA_ERROR(cudaFree(dInPaulis));
   HANDLE_CUDA_ERROR(cudaFree(dInCoef));
-  HANDLE_CUDA_ERROR(cudaFree(dOutXZ));
+  HANDLE_CUDA_ERROR(cudaFree(dOutPaulis));
   HANDLE_CUDA_ERROR(cudaFree(dOutCoef));
-  HANDLE_CUDA_ERROR(cudaFree(dCot0XZ));
+  HANDLE_CUDA_ERROR(cudaFree(dCot0Paulis));
   HANDLE_CUDA_ERROR(cudaFree(dCot0Coef));
-  HANDLE_CUDA_ERROR(cudaFree(dCot1XZ));
+  HANDLE_CUDA_ERROR(cudaFree(dCot1Paulis));
   HANDLE_CUDA_ERROR(cudaFree(dCot1Coef));
   return EXIT_SUCCESS;
 }

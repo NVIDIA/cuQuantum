@@ -466,8 +466,8 @@ void exampleWorkflow(cudensitymatHandle_t handle)
     std::cout << "OperatorActionCompute completed\n";
 
   // --- 9. Report the output MPS bond extents ---
-  // Bond extents reported here are the as-allocated ones; the ALS fit cannot
-  // exceed them but may use a subset internally.
+  // The fitting keeps the current bond extents of stateOut, which here equal
+  // its maximum (as-allocated) bond extents reported below.
   if (verbose) {
     std::cout << "\nOutput MPS component shapes (column-major modes):\n";
     for (int32_t c = 0; c < numComponents; ++c) {

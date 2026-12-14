@@ -1,5 +1,4 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Configuration dataclasses for the State-Fitting (``OperatorAction``) family."""
@@ -9,7 +8,7 @@ from typing import Optional
 
 from cuquantum.bindings import cudensitymat as cudm
 
-from .svd import SVDConfig, _build_svd_config_handle
+from .svd import SVDConfig, _as_svd_config, _build_svd_config_handle
 from ._internal.utils import set_config_attribute as _set_config_attribute
 
 
@@ -24,19 +23,32 @@ class ALSConfig:
     """Configuration for ALS (Alternating Least Squares) split-scope state fitting.
 
     Args:
-        num_sites: Number of sites swept per local update. ``1`` for 1-site
-            ALS, ``2`` for 2-site ALS. Defaults to ``1`` when ``None``.
-        svd_config: SVD truncation policy for the 2-site sweep
-            (:class:`SVDConfig`).
+        num_sites: Number of sites swept per local update. Defaults to ``1``
+            when ``None``. Only ``1`` (1-site ALS) is currently supported;
+            other values, including ``2`` for 2-site ALS, are rejected when the
+            operator action is prepared.
+        svd_config: SVD truncation policy for multi-site sweeps
+            (:class:`SVDConfig`, or a ``dict`` of its fields). Currently has
+            no effect because only 1-site ALS is supported.
         max_sweeps: Maximum number of full forward+backward sweeps. Defaults
             to ``20`` when ``None``.
-        tolerance: Sweep-to-sweep convergence tolerance. Defaults to ``1e-10``
-            when ``None``.
+        tolerance: Tolerance on the relative sweep-to-sweep change of the
+            squared norm ``n(k)`` of the fitted state: the fitting stops after
+            the first sweep ``k >= 2`` with
+            ``|n(k) - n(k-1)| / max(n(k-1), eps) < tolerance`` (``eps`` being
+            the machine epsilon of double precision), or after ``max_sweeps``
+            sweeps, which is not an error. It must be non-negative;
+            :meth:`MPSPureState.inplace_accumulate` rejects a non-finite value,
+            whereas :class:`OperatorAction` currently rejects only NaN. Defaults
+            to ``1e-10`` when ``None``.
     """
     num_sites: Optional[int] = None
     svd_config: Optional[SVDConfig] = None
     max_sweeps: Optional[int] = None
     tolerance: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        self.svd_config = _as_svd_config(self.svd_config, "ALSConfig")
 
 
 @dataclass
@@ -45,7 +57,8 @@ class StateFittingApproachLinSolveConfig:
 
     Args:
         tolerance: Orthonormality residual tolerance. Defaults to ``0`` when
-            ``None``, resolved to machine epsilon of the compute precision.
+            ``None``, resolved to the machine epsilon of double precision.
+            Currently has no effect.
     """
     tolerance: Optional[float] = None
 
@@ -68,13 +81,9 @@ def _build_als_config_handle(handle: int, als_config: "ALSConfig") -> int:
                 cudm.get_state_fitting_scope_split_als_config_attribute_dtype,
                 handle, ptr, enum_val, value,
             )
-        if als_config.svd_config is not None:
-            if not isinstance(als_config.svd_config, SVDConfig):
-                raise TypeError(
-                    f"ALSConfig.svd_config must be an SVDConfig instance, got "
-                    f"{type(als_config.svd_config).__name__}."
-                )
-            svd_ptr = _build_svd_config_handle(handle, als_config.svd_config)
+        svd_config = _as_svd_config(als_config.svd_config, "ALSConfig")
+        if svd_config is not None:
+            svd_ptr = _build_svd_config_handle(handle, svd_config)
             try:
                 _set_config_attribute(
                     cudm.state_fitting_scope_split_als_config_set_attribute,

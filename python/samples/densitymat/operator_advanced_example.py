@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import cupy as cp
@@ -32,10 +31,11 @@ print("========================")
 hilbert_space_dims = (4, 5, 2, 6, 3, 7)  # six quantum degrees of freedom
 
 # define some elementary tensor operators
+# the elementary operators must have the same data type as the quantum states they act on (complex128 here)
 # a time-independent multidiagonal operator
 n_diags = 3
 offsets = [-2, 0, 2]
-a = np.random.random((hilbert_space_dims[3], n_diags))  # one-body multidiagonal elementary tensor operator
+a = np.random.random((hilbert_space_dims[3], n_diags)).astype(np.complex128)  # one-body multidiagonal elementary tensor operator
 A = MultidiagonalOperator(a, offsets)
 
 b = np.random.random(  # two-body elementary tensor operator, arbitrary strides also supported
@@ -44,7 +44,7 @@ b = np.random.random(  # two-body elementary tensor operator, arbitrary strides 
         hilbert_space_dims[5],
     )
     * 2
-)
+).astype(np.complex128)
 
 # a time-independent dense tensor operator
 # We can wrap the NDArray in a TensorOperator, which is useful if we want to use the same tensor multiple times.
@@ -60,7 +60,7 @@ def c_op_callback(t: float, args: np.ndarray):
     args = args[:, 0]
     omega = args[0]
 
-    return np.sin(omega * np.pi * t) * np.arange(1, hilbert_space_dims[1] ** 2 + 1).reshape((hilbert_space_dims[1],) * 2)
+    return (np.sin(omega * np.pi * t) * np.arange(1, hilbert_space_dims[1] ** 2 + 1).reshape((hilbert_space_dims[1],) * 2)).astype(np.complex128)
 
 
 c_representative_tensor = c_op_callback(

@@ -14,7 +14,7 @@
 // The benchmark measures and prints:
 //   * Prepare CUDA-event elapsed time (cudensitymatOperatorActionPrepare).
 //   * Average and minimum Compute CUDA-event elapsed time over repeated
-//     cudensitymatOperatorActionCompute calls on a single prepared plan.
+//     cudensitymatOperatorActionCompute calls after a single preparation.
 //
 // Hamiltonian (superconducting transmon chain):
 //
@@ -77,8 +77,8 @@ constexpr bool verbose = true;
 // Problem parameters.
 //
 // The defaults are a 40-site / chi=128 workload. The benchmark prepares the
-// operator action once and then times a loop of repeated Compute calls on the
-// same prepared plan.
+// operator action once and then times a loop of repeated Compute calls after
+// the same preparation.
 // ---------------------------------------------------------------------------
 constexpr int32_t NUM_SITES     = 40;     // number of chain sites
 constexpr int64_t MAX_BOND_DIM  = 128;    // output MPS bond dimension budget
@@ -574,16 +574,16 @@ void benchmarkWorkflow(cudensitymatHandle_t handle)
 
   // --- 9. Compute (timed via cudaEvent_t) ---
   //
-  // The first Compute after Prepare is an untimed warm-up that primes the
-  // prepared plan. We then run a timed loop of NUM_REPEATS Compute calls on
-  // the SAME prepared plan, re-zeroing stateOut before each one so every
+  // The first Compute after Prepare is an untimed warm-up. We then run a
+  // timed loop of NUM_REPEATS Compute calls after the SAME preparation,
+  // re-zeroing stateOut before each one so every
   // iteration performs an identical assignment-mode workload, to measure
   // repeated-Compute throughput.
   cudaEvent_t cStart, cEnd;
   HANDLE_CUDA_ERROR(cudaEventCreate(&cStart));
   HANDLE_CUDA_ERROR(cudaEventCreate(&cEnd));
 
-  // Warm-up assignment Compute (untimed; primes plan/caches).
+  // Warm-up assignment Compute (untimed).
   HANDLE_CUDM_ERROR(cudensitymatOperatorActionCompute(handle,
                       operatorAction,
                       /*time=*/0.0,

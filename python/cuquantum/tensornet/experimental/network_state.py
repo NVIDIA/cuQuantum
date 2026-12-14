@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 __all__ = ['NetworkState']
@@ -32,8 +31,9 @@ from ._internal.network_state_utils import (
 )
 from ..tensor_network import Network
 from ..circuit_converter import CircuitToEinsum
-from ..configuration import NetworkOptions
+from ..configuration import ExecutionCUDA, NetworkOptions
 from .._internal.circuit_converter_utils import EMPTY_DICT, split_mixed_fixed, split_mixed_bitstring
+from .._internal.deprecation import replace_internal, resolve_execution_device_id
 from .._internal.decomposition_utils import update_tensor_extents_strides
 from nvmath.internal.tensor_wrapper import infer_tensor_package
 import importlib
@@ -69,10 +69,18 @@ class NetworkState:
         options : Specify options for the state computation as a :class:`cuquantum.tensornet.NetworkOptions` object. 
             Alternatively, a `dict` containing the parameters for the ``NetworkOptions`` constructor can also be provided. 
             If not specified, the value will be set to the default-constructed ``NetworkOptions`` object.
-    
+            Its :attr:`~cuquantum.tensornet.NetworkOptions.compute_type` sets the compute type of all tensor contractions,
+            SVDs and QRs performed by the state: ``COMPUTE_32F`` or ``COMPUTE_9X16BF`` for single-precision states,
+            ``COMPUTE_64F`` or ``COMPUTE_64F_FIXEDPOINT_EMULATED`` for double-precision states; other values raise ``ValueError``. If not
+            specified (or ``COMPUTE_DEFAULT``), the library default is used, currently the native compute type. See
+            :ref:`python compute types` for the behavior of emulated compute types.
+        execution : CUDA execution options, provided as a :class:`cuquantum.tensornet.ExecutionCUDA` object, ``"cuda"``,
+            or a `dict` containing the parameters for the ``ExecutionCUDA`` constructor. ``device_id`` selects the device for the state.
+            If not specified, CUDA device 0 is used.
+
     Notes:
         - Currently :class:`NetworkState` only supports pure state representation.
-        - The state is placed on CUDA device 0 by default. To use a different device, specify it explicitly via :attr:`NetworkOptions.device_id`, and ensure that all input operands reside on that same device.
+        - The state is placed on CUDA device 0 by default. To use a different device, specify it explicitly via ``execution``, and ensure that all input operands reside on that same device.
         - For MPS simulation, currently only open boundary condition is supported.
         - MPS simulation requires at least two state modes. A :class:`NetworkState` with a single state mode and an :class:`MPSConfig` raises a ``ValueError``; use :class:`TNConfig` instead.
     
@@ -131,11 +139,15 @@ class NetworkState:
         Alternatively, simulations can leverage exact or approximate matrix product state (MPS) method by specifing ``options`` as an :class:`MPSConfig` instance.
         More detailed examples can be found in our `NetworkState examples directory <https://github.com/NVIDIA/cuQuantum/blob/main/python/samples/tensornet/experimental/network_state/>`_.
     """
-    def __init__(self, state_mode_extents, *, dtype=STATE_DEFAULT_DTYPE, pure_state=True, config=None, state_labels=None, options=None):
+    def __init__(self, state_mode_extents, *, dtype=STATE_DEFAULT_DTYPE, pure_state=True, config=None, state_labels=None, options=None, execution=None):
 
         options = nvmath_utils.check_or_create_options(NetworkOptions, options, "network options")
         self.options = options
-        self.device_id = self.options.device_id
+        self.device_id = resolve_execution_device_id(options, execution)
+        # NetworkOperator rejects a compute type (operators hold tensors only; the state performs the computation),
+        # so the operators this state creates internally get its options without it, and the state's device.
+        self._operator_options = replace_internal(options, compute_type=None, device_id=None)
+        self._operator_execution = ExecutionCUDA(device_id=self.device_id)
         if state_labels is not None:
             if any(isinstance(element, int) for element in state_labels):
                 raise ValueError("ints are currently not supported in state_labels to avoid potential conflicting usage")
@@ -214,6 +226,8 @@ class NetworkState:
         self.state = cutn.create_state(self.handle, 
             cutn.StatePurity.PURE if self.is_pure else cutn.StatePurity.MIXED,
             self.n, state_mode_extents, self.cuda_dtype)
+        if options.compute_type is not None:
+            self._configure_compute_type(options.compute_type)
         
         # Workspace attributes.
         self.workspace_desc = cutn.create_workspace_descriptor(self.handle)
@@ -323,7 +337,8 @@ class NetworkState:
             pauli_dict,
             backend=self.backend,
             dtype=self.dtype,
-            options=self.options,
+            options=self._operator_options,
+            execution=self._operator_execution,
             stream=stream,
         )
         self._pauli_network_operator_cache[cache_key] = op
@@ -476,7 +491,7 @@ The memory limit specified is {self.memory_limit}, while the minimum workspace s
     # classmethod for one-step initialization #
     ###########################################
     @classmethod
-    def from_circuit(cls, circuit, *, dtype=STATE_DEFAULT_DTYPE, backend="auto", pure_state=True, config=None, options=None, stream=None):
+    def from_circuit(cls, circuit, *, dtype=STATE_DEFAULT_DTYPE, backend="auto", pure_state=True, config=None, options=None, execution=None, stream=None):
         """
         Create a state object from the given circuit.
 
@@ -499,6 +514,9 @@ The memory limit specified is {self.memory_limit}, while the minimum workspace s
             options : Specify options for the computation as a :class:`~cuquantum.tensornet.NetworkOptions` object. Alternatively, a `dict`
                 containing the parameters for the ``NetworkOptions`` constructor can also be provided. If not specified,
                 the value will be set to the default-constructed ``NetworkOptions`` object.
+            execution : CUDA execution options, provided as a :class:`~cuquantum.tensornet.ExecutionCUDA` object, ``"cuda"``,
+                or a `dict` containing the parameters for the ``ExecutionCUDA`` constructor. ``device_id`` selects the device for the state.
+                If not specified, CUDA device 0 is used.
             stream : Provide the CUDA stream to use for state initialization, which is needed for stream-ordered operations such as allocating memory. 
                 Acceptable inputs include ``cudaStream_t`` (as Python :class:`int`), :class:`cuda.core.Stream` for NumPy operands, 
                 :class:`cupy.cuda.Stream` for CuPy operands, and :class:`torch.cuda.Stream` for PyTorch operands. 
@@ -513,15 +531,15 @@ The memory limit specified is {self.memory_limit}, while the minimum workspace s
         else:
             # cirq.Circuit does not support decompose_gates option
             parser_options = {'check_diagonal': True}
-        with nvmath_utils.device_ctx(options.device_id):
+        with nvmath_utils.device_ctx(resolve_execution_device_id(options, execution)):
             # CircuitToEinsum auto-detects channels; NetworkState purity (including trajectory
             # simulation of a noisy circuit as a pure state) is controlled by ``pure_state`` here.
             converter = CircuitToEinsum(circuit, dtype=dtype, backend=backend, options=parser_options)
-        return cls.from_converter(converter, pure_state=pure_state, config=config, options=options, stream=stream)
+        return cls.from_converter(converter, pure_state=pure_state, config=config, options=options, execution=execution, stream=stream)
     
     
     @classmethod
-    def from_converter(cls, converter, *, pure_state=True, config=None, options=None, stream=None):
+    def from_converter(cls, converter, *, pure_state=True, config=None, options=None, execution=None, stream=None):
         """
         Create a :class:`NetworkState` object from the given :class:`cuquantum.tensornet.CircuitToEinsum` converter.
 
@@ -538,6 +556,9 @@ The memory limit specified is {self.memory_limit}, while the minimum workspace s
             options : Specify options for the state computation as a :class:`cuquantum.tensornet.NetworkOptions` object. Alternatively, a `dict`
                 containing the parameters for the ``NetworkOptions`` constructor can also be provided. If not specified,
                 the value will be set to the default-constructed ``NetworkOptions`` object.
+            execution : CUDA execution options, provided as a :class:`cuquantum.tensornet.ExecutionCUDA` object, ``"cuda"``,
+                or a `dict` containing the parameters for the ``ExecutionCUDA`` constructor. ``device_id`` selects the device for the state.
+                If not specified, CUDA device 0 is used.
             stream : Provide the CUDA stream to use for state initialization, which is needed for stream-ordered operations such as allocating memory. 
                 Acceptable inputs include ``cudaStream_t`` (as Python :class:`int`), :class:`cuda.core.Stream` for NumPy operands, 
                 :class:`cupy.cuda.Stream` for CuPy operands, and :class:`torch.cuda.Stream` for PyTorch operands. 
@@ -545,7 +566,7 @@ The memory limit specified is {self.memory_limit}, while the minimum workspace s
         """
         dtype = getattr(converter.dtype, '__name__', str(converter.dtype).split('.')[-1])
         state_mode_extents = (2, ) * len(converter.qubits)
-        simulator = cls(state_mode_extents, dtype=dtype, pure_state=pure_state, config=config, options=options, state_labels=converter.qubits)
+        simulator = cls(state_mode_extents, dtype=dtype, pure_state=pure_state, config=config, options=options, execution=execution, state_labels=converter.qubits)
 
         for entry in converter._gate_entries:
             if entry.kind == 'unitary_channel':
@@ -1035,7 +1056,7 @@ The memory limit specified is {self.memory_limit}, while the minimum workspace s
         Returns:
             An integer `network_id` specifying the location of the MPO.
         """
-        mpo = NetworkOperator(self.state_mode_extents, dtype=self.dtype, options=self.options)
+        mpo = NetworkOperator(self.state_mode_extents, dtype=self.dtype, options=self._operator_options, execution=self._operator_execution)
         mpo.append_mpo(1, modes, mpo_tensors, stream=stream)
         network_id = self.apply_network_operator(mpo, immutable=immutable, adjoint=adjoint, unitary=unitary)
         # The `mpo` object is now internally owned by the state
@@ -1059,6 +1080,42 @@ The memory limit specified is {self.memory_limit}, while the minimum workspace s
             return None
         else:
             return get_mps_key(self.mps_tensors)
+
+    def _configure_compute_type(self, compute_type):
+        """
+        Configure the compute type of all contractions, SVDs and QRs of the state; the library validates it against the
+        state data type. On failure the state (and an owned handle) is released, since construction does not complete.
+        """
+        value = np.asarray(compute_type, dtype=cutn.state_get_attribute_dtype(cutn.StateAttribute.CONFIG_COMPUTE_TYPE))
+        try:
+            cutn.state_configure(self.handle, self.state, cutn.StateAttribute.CONFIG_COMPUTE_TYPE,
+                                 value.ctypes.data, value.dtype.itemsize)
+        except cutn.cuTensorNetError as e:
+            cutn.destroy_state(self.state)
+            self.state = None
+            if self.own_handle:
+                cutn.destroy(self.handle)
+                self.handle = None
+            raise ValueError(f"compute_type {compute_type.name} is not supported for NetworkState with dtype {self.dtype}") from e
+        self.logger.info(f"The state compute type has been set to {compute_type.name}.")
+
+    _TASK_ATTRIBUTES = {
+        'expectation': cutn.ExpectationAttribute,
+        'accessor': cutn.AccessorAttribute,
+        'marginal': cutn.MarginalAttribute,
+        'sampler': cutn.SamplerAttribute,
+    }
+
+    def _configure_task_compute_type(self, cutn_task, task_obj):
+        """
+        The expectation, accessor, marginal and sampler objects have their own compute type in the library;
+        ``NetworkOptions.compute_type`` covers them as well, so it is configured on every such object.
+        """
+        if self.options.compute_type is None:
+            return
+        attr = self._TASK_ATTRIBUTES[cutn_task].CONFIG_COMPUTE_TYPE
+        value = np.asarray(self.options.compute_type, dtype=getattr(cutn, f'{cutn_task}_get_attribute_dtype')(attr))
+        getattr(cutn, f'{cutn_task}_configure')(self.handle, task_obj, attr, value.ctypes.data, value.dtype.itemsize)
 
     def _maybe_configure_state(self):
         if not self.state_configured:
@@ -1191,6 +1248,7 @@ The memory limit specified is {self.memory_limit}, while the minimum workspace s
                     self.last_compute_event = None
                 self._free_task_object_resources()
                 self.cached_task_obj[task_key] = task_obj = create_func(self.handle, self.state, *create_args)
+                self._configure_task_compute_type(cutn_task, task_obj)
                 self._cached_task_state_key = self._get_current_key()
                 self.logger.info(f"A new {task} object has been created")
         

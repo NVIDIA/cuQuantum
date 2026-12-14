@@ -30,6 +30,10 @@ To execute the serial sample in a command shell, simply use:
 ```
 ./tensornet_example
 ```
+To execute the Mt-KaHyPar pathfinder sample:
+```
+./tensornet_example_mtkahypar
+```
 To execute the parallel MPI sample with automatic MPI parallelization, run:
 ```
 mpiexec -n N ./tensornet_example_mpi_auto
@@ -84,7 +88,22 @@ This sample consists of:
 * Performing the computation of the contraction using `cutensornetContractSlices` for a group of slices (in this case, all of the slices) created (destroyed) using the `cutensornetCreateSliceGroupFromIDRange` (`cutensornetDestroySliceGroup`) API.
 * Freeing the cuTensorNet resources.
 
-### 2. Parallel execution (`tensornet_example_mpi_auto.cu`)
+### 2. Mt-KaHyPar pathfinder (`tensornet_example_mtkahypar.cu`)
+
+This sample contracts a 12-tensor network (two 6-tensor clusters joined by a
+bridge) after setting
+`CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_GRAPH_PARTITIONER` to
+`CUTENSORNET_GRAPH_PARTITIONER_MTKAHYPAR`. The runtime default partitioner is
+METIS; this sample selects Mt-KaHyPar and seeds the pathfinder.
+
+This sample demonstrates how to:
+* Set `CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_GRAPH_PARTITIONER` to
+  `CUTENSORNET_GRAPH_PARTITIONER_MTKAHYPAR`.
+* Set `CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_SEED` for a reproducible path.
+* Query `CUTENSORNET_CONTRACTION_OPTIMIZER_INFO_FLOP_COUNT` and
+  `CUTENSORNET_CONTRACTION_OPTIMIZER_INFO_NUM_SLICES`.
+
+### 3. Parallel execution (`tensornet_example_mpi_auto.cu`)
 
 This parallel MPI sample enables automatic distributed parallelization across multiple/many GPUs.
 Specifically, it demonstrates how to activate an automatic distributed parallelization inside
@@ -99,7 +118,7 @@ This sample consists of:
 * Parallel execution of the tensor network contraction path finder (`cutensornetContractionOptimize`).
 * Parallel execution of the tensor network contraction (`cutensornetContractSlices`).
 
-### 3. Parallel execution via explicit MPI calls (`tensornet_example_mpi.cu`)
+### 4. Parallel execution via explicit MPI calls (`tensornet_example_mpi.cu`)
 
 This parallel MPI sample illustrates advanced usage of cuTensorNet. Specifically, it demonstrates
 how to find a contraction path in parallel and how to exploit slice-based parallelism by contracting
@@ -113,7 +132,7 @@ This sample consists of:
 * Broadcasting the winner's `optimizerInfo` object by serializing it using the `cutensornetContractionOptimizerInfoGetPackedSize` and `cutensornetContractionOptimizerInfoPackData` APIs, and deserializing it into an existing `optimizerInfo` object using the `cutensornetUpdateContractionOptimizerInfoFromPackedData` API.
 * Computing the subset of slice IDs (in a relatively load-balanced fashion) for which each process is responsible, contracting them, and performing a global reduction (sum) to get the final result on the root process.
 
-### 4. Tensor QR (`approxTN/tensor_qr_example.cu`)
+### 5. Tensor QR (`approxTN/tensor_qr_example.cu`)
 
 This sample demonstrates how to use cuTensorNet to perform tensor QR operation. 
 
@@ -123,7 +142,7 @@ This sample consists of:
 * Performing the computation of tensor QR using `cutensornetTensorQR`. 
 * Freeing the cuTensorNet resources.
 
-### 5. Tensor SVD (`approxTN/tensor_svd_example.cu`)
+### 6. Tensor SVD (`approxTN/tensor_svd_example.cu`)
 
 This sample demonstrates how to use cuTensorNet to perform tensor SVD operation. 
 
@@ -135,7 +154,7 @@ This sample consists of:
 * Performing the computation of tensor SVD using `cutensornetTensorSVD`. 
 * Freeing the cuTensorNet resources.
 
-### 6. Gate Split (`approxTN/gate_split_example.cu`)
+### 7. Gate Split (`approxTN/gate_split_example.cu`)
 
 This sample demonstrates how to use cuTensorNet to perform a single gate split operation. 
 
@@ -147,7 +166,7 @@ This sample consists of:
 * Performing the computation of tensor SVD using `cutensornetTensorGateSplit`. 
 * Freeing the cuTensorNet resources.
 
-### 7. MPS (`approxTN/mps_example.cu`)
+### 8. MPS (`approxTN/mps_example.cu`)
 
 This sample demonstrates how to integrate cuTensorNet into matrix product states (MPS) simulator. 
 
@@ -161,7 +180,7 @@ Following functionalities are encapsulated in this class:
 * Performing gate split operations for all gates using `cutensornetTensorGateSplit`. 
 * Freeing the cuTensorNet resources.
 
-### 8. Intermediate tensor(s) reuse (`tensornet_example_reuse.cu`)
+### 9. Intermediate tensor(s) reuse (`tensornet_example_reuse.cu`)
 
 This sample demonstrates how to use the "intermediate tensor reuse" feature to accelerate the contractions
 of a network with constant intput tensors, where repeated contractions would change some of the input tensor's data only. This sample largely builds on first sample provided above.
@@ -171,7 +190,7 @@ This sample demonstrates how to:
 * Provide a cache workspace to the contraction plan which will be used to accelerate the subsequent contractions of the same network. It shows how to query the required cache memory size using `cutensornetWorkspaceGetMemorySize` with a `CUTENSORNET_WORKSPACE_CACHE` workspace-kind, and how to the provide the workspace memory using `cutensornetWorkspaceSetMemory`.
 * Provide a predefined contraction path to the contraction optimizer by calling `cutensornetContractionOptimizerInfoSetAttribute` with `CUTENSORNET_CONTRACTION_OPTIMIZER_INFO_PATH` attribute.
 
-### 9. Gradient via back-propagation (`tensornet_example_gradients.cu`)
+### 10. Gradient via back-propagation (`tensornet_example_gradients.cu`)
 
 This sample demonstrates how to perform back-propagation to compute gradients of a tensor-network w.r.t. select input tensors.
 This sample largely builds on first sample provided above.
@@ -182,7 +201,7 @@ This sample demonstrates how to:
 * Call `cutensornetNetworkPrepareGradientsBackward` and `cutensornetNetworkComputeGradientsBackward` to perform the gradient computation.
 * Call `cutensornetWorkspacePurgeCache` to clean up the cache and prepare for the next gradient calculation.
 
-### 10. Distributed truncated SVD (`approxTN/decompose_example_mpi_nccl.cu`)
+### 11. Distributed truncated SVD (`approxTN/decompose_example_mpi_nccl.cu`)
 
 This parallel MPI sample demonstrates distributed truncated SVD on distributed tensors using
 `cutensornetCreateDistributedTensorDescriptor` and `cutensornetTensorSVD`. It performs a bond-swapping

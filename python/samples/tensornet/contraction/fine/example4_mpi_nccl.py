@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2024, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -61,7 +60,7 @@ for operand in operands:
     comm_nccl.broadcast(operand.data.ptr, operand.data.ptr, operand.size, nccl.NCCL_FLOAT64, root, stream_ptr)
 
 # Create network object.
-network = Network(expr, *operands)
+network = Network(expr, *operands, options={'blocking': 'auto'})
 
 # Compute the path on all ranks with 8 samples for hyperoptimization. Force slicing to enable parallel contraction.
 path, info = network.contract_path(optimize={'samples': 8, 'slicing': {'min_slices': max(16, size)}})

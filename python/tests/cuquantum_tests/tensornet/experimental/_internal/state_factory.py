@@ -1,11 +1,10 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import importlib
 import numpy as np
 
-from cuquantum.tensornet import contract, NetworkOptions
+from cuquantum.tensornet import contract, ExecutionCUDA
 from cuquantum.tensornet.experimental import NetworkState, NetworkOperator
 from cuquantum.tensornet.experimental._internal.network_state_utils import get_pauli_map
 
@@ -135,12 +134,22 @@ def _mpo_site_random_unitary(backend_obj, shape, which, dtype, rng):
     return t
 
 
+def _execution_device_id(execution):
+    """Device of an ``execution`` argument (dict or ExecutionCUDA); None if not given."""
+    if isinstance(execution, dict):
+        return execution.get("device_id")
+    if isinstance(execution, ExecutionCUDA):
+        return execution.device_id
+    return None
+
+
 def _build_network_operator(
     state_dims,
     rng,
     backend,
     dtype,
     options=None,
+    execution=None,
     num_repeats=2,
     real_coefficients=True,
     use_random_unitary=False,
@@ -182,7 +191,7 @@ def _build_network_operator(
 
     Parameters
     ----------
-    state_dims, rng, backend, dtype, options
+    state_dims, rng, backend, dtype, options, execution
         Passed through to ``NetworkOperator`` / tensor construction.
     num_repeats : int
         Number of random product terms to append.
@@ -193,16 +202,9 @@ def _build_network_operator(
     add_mpo : bool
         Append one extra MPO term after the products.
     """
-    if isinstance(options, dict):
-        device_id = options.get("device_id", None)
-    elif isinstance(options, NetworkOptions):
-        device_id = options.device_id
-    else:
-        device_id = None
-    if backend == "numpy":
-        device_id = None
+    device_id = None if backend == "numpy" else _execution_device_id(execution)
     backend_obj = TensorBackend(backend=backend, device_id=device_id)
-    operator_obj = NetworkOperator(state_dims, dtype=dtype, options=options)
+    operator_obj = NetworkOperator(state_dims, dtype=dtype, options=options, execution=execution)
     n_modes = len(state_dims)
     if not (use_random_unitary or use_random_hermitian or use_random_non_unitary):
         raise ValueError(
@@ -274,17 +276,10 @@ class NetworkOperatorFactory:
         return _build_network_operator(*self._args, **self._kwargs)
 
 
-def get_random_network_operator(state_dims, rng, backend, *, num_repeats=2, dtype='complex128', options=None):
-    if isinstance(options, dict):
-        device_id = options.get('device_id', None)
-    elif isinstance(options, NetworkOptions):
-        device_id = options.device_id
-    else:
-        device_id = None
-    if backend == "numpy":
-        device_id = None
-    backend = TensorBackend(backend=backend, device_id=device_id)    
-    operator_obj = NetworkOperator(state_dims, dtype=dtype, options=options)
+def get_random_network_operator(state_dims, rng, backend, *, num_repeats=2, dtype='complex128', options=None, execution=None):
+    device_id = None if backend == "numpy" else _execution_device_id(execution)
+    backend = TensorBackend(backend=backend, device_id=device_id)
+    operator_obj = NetworkOperator(state_dims, dtype=dtype, options=options, execution=execution)
     def get_random_modes():
         num_rand_modes = rng.integers(2, len(state_dims))
         rand_modes = list(range(len(state_dims)))
@@ -406,15 +401,17 @@ def apply_factory_sequence(network_state, sequence):
                 # GATE
                 tensor_id = network_state.apply_tensor_operator(modes, op)
         elif 'gradient' in gate_info:
-                # Plain tensor from S/D layers; unitary flag from gate_info (default True).
+                # Plain tensor from S/D layers. Omit unitary when gate_info has no
+                # flag so apply_tensor_operator classifies the operand (default None).
                 tensor_id = network_state.apply_tensor_operator(
                     modes, op,
                     gradient=gate_info['gradient'],
-                    unitary=gate_info.get('unitary', True),
+                    unitary=gate_info.get('unitary'),
                 )
         else:
             if 'diagonal_gate' in gate_info:
-                tensor_id = network_state.apply_tensor_operator(modes, op, diagonal=True, unitary=False)
+                # Factory diagonals are unitary phases; unitary=None classifies them.
+                tensor_id = network_state.apply_tensor_operator(modes, op, diagonal=True)
             elif 'probabilities' in gate_info:
                 is_unitary_channel = gate_info['probabilities'] is not None
                 if is_unitary_channel:

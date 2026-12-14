@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 
@@ -36,7 +35,7 @@ from ._internal.utils import (
     check_and_get_batchsize,
     resolve_enum as _resolve_enum,
 )
-from ._internal.typemaps import CUDENSITYMAT_COMPUTE_TYPE_MAP
+from ._internal.typemaps import ComputeTypeLike, effective_compute_type, resolve_compute_type
 
 
 _FITTING_SCOPE_KIND_MAP = {
@@ -173,7 +172,8 @@ class OperatorTerm:
 
         Args:
             matrix_ops: An iterable of matrix operators.
-            conjugations: An iterable of whether each matrix operator is conjugated.
+            conjugations: An iterable of whether each matrix operator is conjugate-transposed (Hermitian adjoint)
+                instead of applied as is.
             duals: Dualities of the matrix operators.
             coeff: Coefficient associated with this tensor product of matrix operators.
             batch_size: Batch size associated with this product of matrix operators.
@@ -201,11 +201,15 @@ class OperatorTerm:
             modes: An iterable of mode index sequences, one per MPO, specifying which state modes
                 each MPO acts on. The length of each sequence must equal the number of sites in
                 the corresponding MPO.
-            conjugations: An iterable of whether each MPO is conjugated.
+            conjugations: An iterable of whether each MPO is conjugate-transposed (Hermitian adjoint) instead of
+                applied as is.
             duals: An iterable of mode duality sequences, one per MPO. Each inner sequence specifies
                 whether the action on each mode applies to a ket mode (``False``) or a bra mode (``True``).
-            coeff: Coefficient associated with this product of MPOs.
-            batch_size: Batch size associated with this product of MPOs.
+                MPO products act only on :class:`MPSPureState` states, which support only ``False``
+                (currently not checked, except by shift-invert DMRG, which rejects ``True``).
+            coeff: Coefficient associated with this product of MPOs. MPO products are not batched: the coefficient
+                must be a scalar or a non-batched callback.
+            batch_size: Batch size associated with this product of MPOs, which must be 1.
         """
         coeff = CallbackCoefficient.create(coeff, batch_size)
         self._append(mpo_ops, modes, conjugations, duals, coeff)
@@ -651,7 +655,11 @@ class OperatorTerm:
 
     def dag(self) -> "OperatorTerm":
         """
-        Return a new :class:`OperatorTerm` equal to the complex conjugate of this :class:`OperatorTerm`.
+        Return a new :class:`OperatorTerm` equal to the conjugate transpose (Hermitian adjoint) of this :class:`OperatorTerm`.
+
+        The coefficients are complex-conjugated. A coefficient given by an out-of-place callback is conjugated by
+        wrapping that callback: the new coefficient currently has no gradient callback, so it does not contribute to
+        backward differentiation. A coefficient given by an in-place callback raises :class:`RuntimeError`.
 
         .. warning::
             A error will be raised if the :class:`OperatorTerm` contains tensor products of elementary operators acting on both bra and ket modes at the same time.
@@ -726,7 +734,9 @@ class Operator:
     Operator representing a collection of :class:`OperatorTerm` objects.
 
     The action of an :class:`Operator` maps a ``State`` to another ``State``.
-    An :class:`Operator` acts on an instance of ``State`` through its ``compute`` method after its ``prepare`` method is called on the same instance of ``State``.
+    An :class:`Operator` acts on an instance of ``State`` through its :meth:`compute_action` method (and its expectation
+    value is computed by :meth:`compute_expectation`) after its :meth:`prepare_action` (or :meth:`prepare_expectation`)
+    method has been called once.
 
     Args:
         hilbert_space_dims: Hilbert space dimensions of the physical system.
@@ -776,7 +786,8 @@ class Operator:
 
         self._current_expectation_compute_type = None
         self._current_action_compute_type = None
-        self._current_gradient_compute_type = None
+        self._current_action_gradient_compute_type = None
+        self._requested_action_gradient_compute_type = None  # None: follows the compute type of the action
 
         self._upstream_finalizers = collections.OrderedDict()
 
@@ -843,7 +854,9 @@ class Operator:
         Args:
             term: The :class:`OperatorTerm` to be appended.
             coeff: The coefficient associated with this :class:`OperatorTerm`.
-            duality: Whether the elementary operators in ``term`` are applied on ket modes (``False``) or bra modes (``True``).
+            duality: If ``True``, the duality of every operator in ``term`` is flipped: operators specified to act on
+                ket modes act on bra modes, and vice versa. Defaults to ``False`` (the dualities as specified in
+                ``term``).
             batch_size: Batch size associated with the operator term.
         """
         coeff = CallbackCoefficient.create(coeff, batch_size)
@@ -988,7 +1001,7 @@ class Operator:
         ctx: "WorkStream",
         state: "State",
         state_out: Optional["State"] = None,
-        compute_type: Optional[str] = None,
+        compute_type: Optional[ComputeTypeLike] = None,
     ) -> None:
         """
         Prepare the action of this :class:`Operator` on an input state and accumulate into the output state.
@@ -997,11 +1010,22 @@ class Operator:
             ctx: Library context, which contains workspace, stream and other configuration information.
             state: The input quantum state to which the :class:`Operator` is to be applied.
             state_out: The output quantum state to which the action is to be accumulated. Defaults to ``state``.
-            compute_type: The CUDA compute type to be used by the computation.
-
-        .. attention::
-            The ``compute_type`` argument is currently not used and will default to the data type.
+            compute_type: The compute type to be used by the computation: a data type name (``"float32"``,
+                ``"float64"``, ``"complex64"``, ``"complex128"``) for its default compute type, or a
+                :class:`cuquantum.bindings.cudensitymat.ComputeType` enumerator (or the :class:`cuquantum.ComputeType`
+                enumerator of the same name; its integer compute types are not supported).
+                ``None`` or ``cuquantum.ComputeType.COMPUTE_DEFAULT`` (default) select the default compute type of the
+                data type of this :class:`Operator`. The tensor
+                contractions of the action on dense states honor the compute type where they support it for the data
+                type on the GPU; otherwise, and for contractions of tensors of different data types, they use the
+                default compute type of the data type. The implicit preparations of :meth:`compute_action` (and, by
+                default, of :meth:`compute_action_gradient_backward`) reuse the compute type of the last call of
+                this method, for any kind of states.
         """
+        # The compute type is validated before any state change
+        compute_type = effective_compute_type(compute_type, self.dtype)
+        resolved_compute_type = resolve_compute_type(compute_type, self.dtype)
+
         if not self._valid_state:
             self._maybe_instantiate(ctx)
         else:
@@ -1020,19 +1044,18 @@ class Operator:
             )
         self._prepared_compute_batch_size = check_and_get_batchsize(self._batch_size, state.batch_size)
 
-        default_compute_type = self._ctx.compute_type if self._ctx.compute_type is not None else self.dtype
-        self._current_action_compute_type = compute_type if compute_type else default_compute_type
 
         cudm.operator_prepare_action(
             self._ctx._handle._validated_ptr,
             self._ptr,
             state._validated_ptr,
             state_out._validated_ptr if state_out else state._validated_ptr,
-            CUDENSITYMAT_COMPUTE_TYPE_MAP[self._current_action_compute_type],
+            resolved_compute_type,
             self._ctx._memory_limit,
             self._ctx._validated_ptr,
             0,
         )
+        self._current_action_compute_type = compute_type  # recorded after a successful preparation
         self._expectation_work_size = None
         self._work_size, _ = self._ctx._update_required_size_upper_bound()
     
@@ -1041,7 +1064,7 @@ class Operator:
         ctx: "WorkStream",
         state_in: "State",
         state_out_adj: Optional["State"] = None,
-        compute_type: Optional[str] = None,
+        compute_type: Optional[ComputeTypeLike] = None,
     ) -> None:
         """
         Prepare the evaluation of the operator action gradient of this :class:`Operator`.
@@ -1050,11 +1073,26 @@ class Operator:
             ctx: Library context, which contains workspace, stream and other configuration information.
             state_in: The input quantum state to which the :class:`Operator` is to be applied.
             state_out_adj: The output quantum state adjoint with respect to which the gradient is evaluated. Defaults to ``state_in``.
-            compute_type: The CUDA compute type to be used by the computation. 
-
-        .. attention::
-            The ``compute_type`` argument is currently not used and will default to the data type.
+            compute_type: The compute type to be used by the computation (see :meth:`prepare_action`), which must be
+                the compute type the action of this :class:`Operator` was prepared with for states of this kind.
+                ``None`` or ``COMPUTE_DEFAULT`` (default) select the compute type of the last preparation of the action
+                of this :class:`Operator` (also by the implicit re-preparations of
+                :meth:`compute_action_gradient_backward`, which thus follow later changes of the compute type of the
+                action), otherwise the default compute type of the data type.
+                An explicitly requested compute type is reused by the implicit re-preparations of
+                :meth:`compute_action_gradient_backward`; it raises ``cuDensityMatError`` when it no longer matches the
+                compute type of the action. Since the compute type of the action is tracked per :class:`Operator`,
+                prepare the gradient explicitly when the action is prepared on states of different kinds with
+                different compute types.
         """
+        # The backward differentiation is prepared on the plan of the operator action, hence with its compute type
+        # (validated before any state change)
+        default_compute_type = (
+            self._current_action_compute_type if self._current_action_compute_type is not None else self.dtype
+        )
+        current_compute_type = effective_compute_type(compute_type, default_compute_type)
+        resolved_compute_type = resolve_compute_type(current_compute_type, self.dtype)
+
         if not self._valid_state:
             self._maybe_instantiate(ctx)
         else:
@@ -1076,21 +1114,22 @@ class Operator:
         if state_out_adj is not None:
             self._prepared_gradient_batch_size = check_and_get_batchsize(self._batch_size, state_out_adj.batch_size)
 
-        default_compute_type = self._ctx.compute_type if self._ctx.compute_type is not None else self.dtype
-        self._current_action_gradient_compute_type = compute_type if compute_type else default_compute_type
         if self._gradient_dir == cudm.DifferentiationDir.BACKWARD:
             cudm.operator_prepare_action_backward_diff(
                 self._ctx._handle._validated_ptr,
                 self._ptr,
                 state_in._validated_ptr, # input state
                 state_out_adj._validated_ptr if state_out_adj else state_in._validated_ptr, # adjoint of output state
-                CUDENSITYMAT_COMPUTE_TYPE_MAP[self._current_action_gradient_compute_type],
+                resolved_compute_type,
                 self._ctx._memory_limit,
                 self._ctx._validated_ptr,
                 0,
             )
         else:
             raise NotImplementedError(f"Gradient direction {self._gradient_dir_str} not currently supported.")
+        # Recorded after a successful preparation (a rejected request does not stick to later computations)
+        self._requested_action_gradient_compute_type = compute_type
+        self._current_action_gradient_compute_type = current_compute_type
         self._expectation_work_size = None
         self._work_size, _ = self._ctx._update_required_size_upper_bound()
 
@@ -1098,7 +1137,7 @@ class Operator:
         self,
         ctx: "WorkStream",
         state: "State",
-        compute_type: Optional[str] = None,
+        compute_type: Optional[ComputeTypeLike] = None,
     ) -> None:
         """
         Prepare the computation of an expectation value of this :class:`Operator` on a state.
@@ -1106,11 +1145,21 @@ class Operator:
         Args:
             ctx: Library context, which contains workspace, stream and other configuration information.
             state: The quantum state on which the expectation value is evaluated.
-            compute_type: The CUDA compute type to be used by the computation.
-
-        .. attention::
-            The ``compute_type`` argument is currently not used and will default to the data type.
+            compute_type: The compute type to be used by the computation: a data type name (``"float32"``,
+                ``"float64"``, ``"complex64"``, ``"complex128"``) for its default compute type, or a
+                :class:`cuquantum.bindings.cudensitymat.ComputeType` enumerator (or the :class:`cuquantum.ComputeType`
+                enumerator of the same name; its integer compute types are not supported).
+                ``None`` or ``cuquantum.ComputeType.COMPUTE_DEFAULT`` (default) select the default compute type of the
+                data type of this :class:`Operator`. The tensor
+                contractions of the action on dense states honor the compute type where they support it for the data
+                type on the GPU; otherwise, and for contractions of tensors of different data types, they use the
+                default compute type of the data type. The implicit preparations of :meth:`compute_expectation`
+                reuse the compute type of the last call of this method, for any kind of states.
         """
+        # The compute type is validated before any state change
+        compute_type = effective_compute_type(compute_type, self.dtype)
+        resolved_compute_type = resolve_compute_type(compute_type, self.dtype)
+
         if not self._valid_state:
             self._maybe_instantiate(ctx)
         else:
@@ -1126,18 +1175,17 @@ class Operator:
 
         self._prepared_expectation_batch_size = check_and_get_batchsize(self._batch_size, state.batch_size)
 
-        default_compute_type = self._ctx.compute_type if self._ctx.compute_type is not None else self.dtype
-        self._current_expectation_compute_type = compute_type if compute_type else default_compute_type
 
         cudm.expectation_prepare(
             self._ctx._handle._validated_ptr,
             self._expectation_ptr,
             state._validated_ptr,
-            CUDENSITYMAT_COMPUTE_TYPE_MAP[self._current_expectation_compute_type],
+            resolved_compute_type,
             self._ctx._memory_limit,
             self._ctx._validated_ptr,
             0,
         )
+        self._current_expectation_compute_type = compute_type  # recorded after a successful preparation
         self._work_size = None
         self._expectation_work_size, _ = self._ctx._update_required_size_upper_bound()
         return
@@ -1154,13 +1202,19 @@ class Operator:
         """
         Compute the action of this :class:`Operator` on an input state and accumulate into the output state.
 
+        Supported states are dense pure and dense mixed states (batched or not, single-process or distributed);
+        :class:`MPSPureState` states and operators containing MPO products are not supported (use
+        :class:`OperatorAction` with ``scope="split"`` for matrix product states).
+
         Args:
             t: Time argument to be passed to all callback functions.
-            params: Additional arguments to be passed to all callback functions. The element type is required to be float (i.e "float64" for arrays).
-                If batched operators or coefficients are used, they need to be passed as 2-dimensional the last dimension of which is the batch size.
+            params: Additional arguments to be passed to all callback functions: ``None``, a sequence of floats
+                (non-batched), or a 2-dimensional ``float64`` array of shape ``(num_params, batch_size)``, the last
+                dimension of which is the batch size (arrays of other dimensions raise :class:`ValueError`).
                 To avoid copy of the argument array, it can be passed as a fortran-contiguous cp.ndarray.
-            state: The input quantum state to which the :class:`Operator` is to be applied.
-            state_out: The output quantum state to which the action is to be accumulated. Defaults to ``state``.
+            state_in: The input quantum state to which the :class:`Operator` is to be applied.
+            state_out: The output quantum state to which the action is to be accumulated. It is required and must be
+                a different quantum state than ``state_in`` (this is not checked).
         """
         # lack of preceding prepare_action call
         if self._ctx is None:
@@ -1221,19 +1275,30 @@ class Operator:
     ) -> cp.ndarray:
         """
         Compute the action gradient of this :class:`Operator` through backward differentiation.
-        The input to the backward pass is the output state adjoint ``state_out_adj`` and this call overwrites ``state_in_adj`` with the result of the backward pass.
+        The input to the backward pass is the output state adjoint ``state_out_adj``, and this call accumulates the
+        result of the backward pass into ``state_in_adj``.
 
         Args:
             t: Time argument to be passed to all callback functions.
-            params: Additional arguments to be passed to all callback functions. The element type is required to be float (i.e "float64" for arrays).
-                If batched operators or coefficients are used, they need to be passed as 2-dimensional the last dimension of which is the batch size.
+            params: Additional arguments to be passed to all callback functions: ``None``, a sequence of floats
+                (non-batched), or a 2-dimensional ``float64`` array of shape ``(num_params, batch_size)``, the last
+                dimension of which is the batch size (arrays of other dimensions raise :class:`ValueError`).
                 To avoid copy of the argument array, it can be passed as a fortran-contiguous cp.ndarray.
             state_in: The input quantum state to which the :class:`Operator` is to be applied.
             state_out_adj: The adjoint of the output quantum state.
-            state_in_adj: The adjoint of the input quantum state. Note that this state will be overwritten with the output of the backward pass of the gradient computation.
+            state_in_adj: The adjoint of the input quantum state, into which the result of the backward pass is
+                accumulated (it is not overwritten). Zero its storage before the call to obtain the adjoint of the input
+                state alone.
 
         Returns:
-            Gradients with respect to the callback arguments.
+            Gradients with respect to the callback arguments, as a ``float64`` :class:`cupy.ndarray` of the shape of
+            ``params``, each element being the sum of the contributions ``2*Re(adj * dQ/dp)`` of the gradient
+            callbacks (see :class:`GPUCallback`).
+
+        .. note::
+            Backward differentiation currently supports dense (pure or mixed) quantum states on a single process.
+            It does not support matrix product states and operators containing :class:`MultidiagonalOperator`
+            instances.
         """
         # lack of preceding prepare_action call
         if self._ctx is None:
@@ -1248,7 +1313,8 @@ class Operator:
         if self._ctx != state_in_adj._ctx:
             raise ValueError("This Operator's WorkStream and the WorkStream of State corresponding to the adjoint of the input quantum state do not match.")
         
-        self.prepare_action_gradient_backward(self._ctx, state_in, state_out_adj, self._current_action_gradient_compute_type)
+        # Re-prepared with the requested compute type, if any, otherwise with the current one of the action
+        self.prepare_action_gradient_backward(self._ctx, state_in, state_out_adj, self._requested_action_gradient_compute_type)
         # unnecessary due to prepare call in each compute call, but keep in case we decide to only prepare here if required
         if not self._prepared_gradient_batch_size == check_and_get_batchsize(self._batch_size, state_out_adj.batch_size):
             raise ValueError("This Operator's prepared batchsize does not match the adjoint of the output state's batchsize.")
@@ -1305,15 +1371,26 @@ class Operator:
         """
         Compute the expectation value of this :class:`Operator` on a state.
 
+        The expectation value is not normalized: for a pure state ``psi`` it is the inner product of ``psi`` with the
+        action of this :class:`Operator` on ``psi``, and for a mixed state ``rho`` it is the trace of the action on
+        ``rho``. Divide it by the squared norm (:meth:`DensePureState.norm`) or the trace
+        (:meth:`DenseMixedState.trace`) of the state if the state is not normalized. Supported states are dense pure
+        and dense mixed states; :class:`MPSPureState` states and operators containing MPO products are not supported.
+
         Args:
             t: Time argument to be passed to all callback functions.
-            params: Additional arguments to be passed to all callback functions. The element type is required to be float (i.e "float64" for arrays). 
-                If batched operators or coefficients are used, they need to be passed as 2-dimensional the last dimension of which is the batch size.
+            params: Additional arguments to be passed to all callback functions: ``None``, a sequence of floats
+                (non-batched), or a 2-dimensional ``float64`` array of shape ``(num_params, batch_size)``, the last
+                dimension of which is the batch size (arrays of other dimensions raise :class:`ValueError`).
                 To avoid copy of the argument array, it can be passed as a fortran-contiguous cp.ndarray.
             state: The quantum state on which the expectation value is evaluated.
+            out: Optional :class:`cupy.ndarray` into which the expectation value(s) are written: one element per
+                instance of the batch, with the data type of the state (otherwise :class:`ValueError` is raised).
+                If not provided, a new array is allocated.
 
         Returns:
-            The computed expectation value wrapped in a :class:`cupy.ndarray`.
+            The computed expectation value(s) as a one-dimensional :class:`cupy.ndarray` of length equal to the batch
+            size (``out``, if provided).
 
         .. note::
             Currently, this method executes in blocking manner, returning the expectation value only after the computation is finished.
@@ -1455,13 +1532,26 @@ class OperatorAction:
         ctx: Library context, which contains workspace, stream and other configuration information.
         operators: A sequence of :class:`Operator` objects, the length of which is identical to the length of sequence of input states accepted when computing this instance's action.
         scope: State-fitting scope. Accepts ``"full"``, ``"split"``, or
-            a ``cudm.StateFittingScopeKind`` enum value.
+            a ``cudm.StateFittingScopeKind`` enum value. The action on :class:`MPSPureState` states requires
+            ``"split"``.
         approach: State-fitting approach. Accepts ``"linsolve"`` or a
             ``cudm.StateFittingApproachKind`` enum value.
-        scope_config: Optional scope-specific configuration
-            (:class:`ALSConfig`).
-        approach_config: Optional approach-specific configuration
-            (:class:`StateFittingApproachLinSolveConfig`).
+        scope_config: Optional scope-specific configuration, which must be an
+            :class:`ALSConfig` object (a ``dict`` raises :class:`TypeError`).
+        approach_config: Optional approach-specific configuration, which must be a
+            :class:`StateFittingApproachLinSolveConfig` object (a ``dict`` raises :class:`TypeError`).
+
+    .. note::
+        The action on matrix product states (``scope="split"``, ``approach="linsolve"``) applies a single matrix
+        product operator to an :class:`MPSPureState` by variational ALS fitting. Currently, each operator must
+        contain exactly one MPO product (built with :func:`mpo_product`), consisting of one
+        :class:`MatrixProductOperator` acting on all sites, in a single operator term and no other products; the
+        states must be non-batched :class:`MPSPureState` states with at least two sites, the output state must have
+        the same maximum bond dimensions as the input states, and the execution must be single-process. The sum of
+        the output state and the actions of the operators (with their coefficients applied) is fitted within the
+        current bond extents of the output state, which it keeps; the current content of the output state is both
+        accumulated into and used as the starting point of the fitting, so it affects the result. Gradients are not
+        supported.
     """
 
     def __init__(
@@ -1497,7 +1587,6 @@ class OperatorAction:
         self._requires_configuration = scope_config is not None or approach_config is not None
 
         self._ctx = ctx
-        self._default_compute_type = self._ctx.compute_type if self._ctx.compute_type is not None else self._dtype
         self._current_compute_type = None
         self._last_compute_event = None
         self._work_size = None
@@ -1676,7 +1765,7 @@ class OperatorAction:
         ctx: "WorkStream",
         states_in: Sequence["State"],
         state_out: Optional["State"] = None,
-        compute_type: Optional[str] = None,
+        compute_type: Optional[ComputeTypeLike] = None,
     ) -> None:
         """
         Prepare the action of this instance on input states.
@@ -1684,16 +1773,23 @@ class OperatorAction:
         Args:
             ctx: Library context, which contains workspace, stream and other configuration information.
             states_in: The input quantum states to which the action is to be applied.
-            state_out: The output quantum state to which the action is to be accumulated. Defaults to the first element of ``state_in``.
-            compute_type: CUDA compute type string (e.g. ``"complex128"``).
-                Defaults to ``ctx.compute_type`` when set, otherwise to the
-                operator's dtype.
+            state_out: The output quantum state to which the action is to be accumulated. Defaults to the first
+                element of ``states_in``, which then only describes the output state: the output state passed to
+                :meth:`compute` must not be one of the input states.
+            compute_type: The compute type to be used by the computation (see :meth:`Operator.prepare_action`).
+                ``None`` or ``COMPUTE_DEFAULT`` (default) select the default compute type of the
+                data type of the operator. The fitting of the action on matrix product
+                states honors ``COMPUTE_32F`` and ``COMPUTE_9X16BF`` for single precision, ``COMPUTE_64F`` and
+                ``COMPUTE_64F_FIXEDPOINT_EMULATED`` for double precision (the emulated compute types from Hopper on), and uses the
+                default compute type of the data type otherwise (see :class:`WorkStream`). The compute type is reused
+                by the implicit preparations of the subsequent :meth:`compute` calls.
         """
         if self._ctx != ctx:
             raise ValueError(
                 "OperatorAction objects can only be used with a single WorkStream, and this instance was originally used with another WorkStream. Switching WorkStream is not supported."
             )
-        self._current_compute_type = compute_type if compute_type else self._default_compute_type
+        compute_type = effective_compute_type(compute_type, self._dtype)
+        resolved_compute_type = resolve_compute_type(compute_type, self._dtype)  # validated before the preparation
 
         if self._requires_configuration:
             self._apply_configs()
@@ -1717,15 +1813,11 @@ class OperatorAction:
             raise ValueError("Inconsistent output state batch size.")
         self._prepared_batch_size = _batch_size
 
-        # MPS scope-kind gate (Phase 8 of the MPO-on-MPS plan).
-        #
-        # The MPO-on-MPS variational-fit code path requires the OperatorAction
+        # MPS scope-kind check: the action on MPS states requires the OperatorAction
         # to have been constructed with `scope="split"` AND `approach="linsolve"`
         # (the only currently supported combination for MPS state fitting).
-        # Without this guard the C-API would still reject the call via
-        # `StatePureMPS::prepareAction`'s scope-kind gate, but the resulting
-        # NOT_SUPPORTED would surface to Python users as an opaque internal
-        # error string. Surface a precise Python-level error here instead.
+        # The C API rejects other combinations with NOT_SUPPORTED as well; raising
+        # here gives Python users a precise error message.
         _resolved_state_out = state_out if state_out is not None else states_in[0]
         _has_mps_state = isinstance(_resolved_state_out, MPSPureState) or any(
             isinstance(s, MPSPureState) for s in states_in
@@ -1749,11 +1841,12 @@ class OperatorAction:
             self._ptr,
             [state._validated_ptr for state in states_in],
             state_out._validated_ptr if state_out else states_in[0]._validated_ptr,
-            CUDENSITYMAT_COMPUTE_TYPE_MAP[self._current_compute_type],
+            resolved_compute_type,
             self._ctx._memory_limit,
             self._ctx._validated_ptr,
             0,
         )
+        self._current_compute_type = compute_type  # recorded after a successful preparation
         self._work_size, _ = self._ctx._update_required_size_upper_bound()
 
         return
@@ -1771,11 +1864,15 @@ class OperatorAction:
 
         Args:
             t: Time argument to be passed to all callback functions.
-            params: Additional arguments to be passed to all callback functions. The element type is required to be float (i.e "float64" for arrays).
-                If batched operators or coefficients are used, they need to be passed as 2-dimensional the last dimension of which is the batch size.
+            params: Additional arguments to be passed to all callback functions: ``None``, a sequence of floats
+                (non-batched), or a 2-dimensional ``float64`` array of shape ``(num_params, batch_size)``, the last
+                dimension of which is the batch size (arrays of other dimensions raise :class:`ValueError`).
                 To avoid copy of the argument array, it can be passed as a fortran-contiguous cp.ndarray.
             states_in: The quantum states to which the :class:`OperatorAction` is applied.
-            state_out: The quantum state into which the result is accumulated.
+            state_out: The quantum state into which the result is accumulated. It must not be one of the input states
+                (this is not checked).
+                For matrix product states, its current content also serves as the starting point of the fitting (see
+                :class:`OperatorAction`).
         """
         for state_in in states_in:
             if self._ctx != state_in._ctx:
@@ -1906,6 +2003,10 @@ def mpo_product(
     """
     Return an :class:`OperatorTerm` from a product of matrix product operators (MPOs).
 
+    MPO factors act in argument order: the first operand acts first. Thus,
+    ``mpo_product((A, modes), (B, modes))`` represents the composed action
+    :math:`B A`.
+
     Args:
         operands: Operands in the product. Each operand is a tuple of length 2 to 4 of the form ``(mpo, modes, conjugation, duals)``, where ``conjugation`` and ``duals`` are optional.
 
@@ -1914,10 +2015,13 @@ def mpo_product(
               Its length must equal the number of sites in the MPO.
             - ``conjugation=True`` implies that the complex conjugate transpose of the MPO is applied. Defaults to ``False``.
             - ``duals`` is a sequence of booleans specifying mode duality: ``False`` (default) for ket modes, ``True`` for bra modes.
-              Its length must equal the number of sites in the MPO.
+              Its length must equal the number of sites in the MPO. MPO products act only on :class:`MPSPureState`
+              states, which support only ``False`` (currently not checked, except by shift-invert DMRG, which
+              rejects ``True``).
 
-        coeff: Coefficient(s) associated with this :class:`OperatorTerm`.
-        batch_size: Batch size of coefficient ``coeff``, needs to be specified only if ``coeff`` is a :class:`Callback`.
+        coeff: Coefficient associated with this :class:`OperatorTerm`. MPO products are not batched: the coefficient
+            must be a scalar or a non-batched callback.
+        batch_size: Batch size of coefficient ``coeff``, which must be 1.
 
     Returns:
         An :class:`OperatorTerm` constructed from the product of :class:`MatrixProductOperator` instances.

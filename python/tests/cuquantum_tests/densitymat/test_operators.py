@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 from types import SimpleNamespace
@@ -194,6 +193,42 @@ class TestOperators:
 
         with pytest.raises(ValueError, match="2-D array"):
             operator.compute_action(0.0, params, state_in, state_out)
+
+    def test_operator_compute_action_reports_callback_exception_and_recovers(
+        self, work_stream, capfd
+    ) -> None:
+        """A raising CPU callback fails the action with a library error and leaves the output
+        untouched; later calls with a working callback succeed."""
+        from cuquantum.bindings import cudensitymat as cudm
+
+        hilbert_space_dims = (2,)
+        failing = {"enabled": True}
+
+        def callback(t, args):
+            if failing["enabled"]:
+                raise RuntimeError("callback failure")
+            return args[0]
+
+        term = tensor_product(
+            (DenseOperator(np.eye(2, dtype=np.complex128)), (0,)),
+            coeff=CPUCallback(callback, is_inplace=False),
+            batch_size=1,
+        )
+        operator = Operator(hilbert_space_dims, (term,))
+        state_in = DensePureState(work_stream, hilbert_space_dims, 1, "complex128")
+        state_out = DensePureState(work_stream, hilbert_space_dims, 1, "complex128")
+        state_in.attach_storage(cp.ones(2, dtype=cp.complex128))
+        state_out.attach_storage(cp.zeros(2, dtype=cp.complex128))
+        operator.prepare_action(work_stream, state_in)
+
+        with pytest.raises(cudm.cuDensityMatError):
+            operator.compute_action(0.0, [0.25], state_in, state_out)
+        assert "callback failure" in capfd.readouterr().err  # the traceback of the callback is reported
+        np.testing.assert_array_equal(state_out.storage.get(), np.zeros(2))
+
+        failing["enabled"] = False
+        operator.compute_action(0.0, [0.25], state_in, state_out)
+        np.testing.assert_allclose(state_out.storage.get(), 0.25)
 
     @pytest.mark.parametrize("hilbert_space_dims", [(4, 5, 2, 6, 3, 7)])
     @pytest.mark.parametrize("batch_sizes", ([(1,1),(1,1),1,1],

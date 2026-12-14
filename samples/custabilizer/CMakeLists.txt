@@ -14,15 +14,17 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 find_package(CUDAToolkit REQUIRED)
 find_package(CuStabilizer REQUIRED)
 
-add_executable(custabilizer_demo custabilizer_demo.cpp)
+foreach(demo custabilizer_demo tableau_ensemble_demo)
+  add_executable(${demo} ${demo}.cpp)
 
-target_link_libraries(custabilizer_demo PRIVATE
-  cuStabilizer::cuStabilizer
-  CUDA::cudart
-)
+  target_link_libraries(${demo} PRIVATE
+    cuStabilizer::cuStabilizer
+    CUDA::cudart
+  )
 
-set_target_properties(custabilizer_demo PROPERTIES
-  CUDA_SEPARABLE_COMPILATION ON
-  CUDA_RESOLVE_DEVICE_SYMBOLS ON
-)
+  set_target_properties(${demo} PROPERTIES
+    CUDA_SEPARABLE_COMPILATION ON
+    CUDA_RESOLVE_DEVICE_SYMBOLS ON
+  )
+endforeach()
 

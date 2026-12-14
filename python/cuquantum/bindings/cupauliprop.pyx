@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 26.09.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated with version 26.12.0. Do not modify it directly.
 
 
 # <<<< PREAMBLE CONTENT >>>>
@@ -23,6 +23,10 @@ from libc.stdint cimport (
     int32_t,
     int64_t,
     intptr_t,
+)
+from libc.stdlib cimport (
+    calloc as _cyb_calloc,
+    free as _cyb_free,
 )
 from libc.string cimport (
     memcmp as _cyb_memcmp,
@@ -96,16 +100,21 @@ import numpy as _numpy
 ###############################################################################
 
 cdef _get_pauli_term_dtype_offsets():
-    cdef cupaulipropPauliTerm_t pod
-    return _numpy.dtype({
-        'names': ['xzbits', 'coef'],
-        'formats': [_numpy.intp, _numpy.intp],
-        'offsets': [
-            (<intptr_t>&(pod.xzbits)) - (<intptr_t>&pod),
-            (<intptr_t>&(pod.coef)) - (<intptr_t>&pod),
-        ],
-        'itemsize': sizeof(cupaulipropPauliTerm_t),
-    })
+    cdef cupaulipropPauliTerm_t *pod = <cupaulipropPauliTerm_t *>_cyb_calloc(1, sizeof(cupaulipropPauliTerm_t))
+    if pod == NULL:
+        raise MemoryError("Error allocating cupaulipropPauliTerm_t")
+    try:
+        return _numpy.dtype({
+            'names': ['paulis', 'coef'],
+            'formats': [_numpy.intp, _numpy.intp],
+            'offsets': [
+                (<intptr_t>&(pod.paulis)) - (<intptr_t>pod),
+                (<intptr_t>&(pod.coef)) - (<intptr_t>pod),
+            ],
+            'itemsize': sizeof(cupaulipropPauliTerm_t),
+        })
+    finally:
+        _cyb_free(pod)
 
 pauli_term_dtype = _get_pauli_term_dtype_offsets()
 
@@ -174,15 +183,15 @@ cdef class PauliTerm:
             setattr(self, key, val)
 
     @property
-    def xzbits(self):
-        """int: non-owning pointer to the packed X and Z bits arranged as an array of `cupaulipropPackedIntegerType_t`"""
-        return <intptr_t>(self._ptr[0].xzbits)
+    def paulis(self):
+        """int: non-owning pointer to the packed Pauli string"""
+        return <intptr_t>(self._ptr[0].paulis)
 
-    @xzbits.setter
-    def xzbits(self, val):
+    @paulis.setter
+    def paulis(self, val):
         if self._readonly:
             raise ValueError("This PauliTerm instance is read-only")
-        self._ptr[0].xzbits = <cupaulipropPackedIntegerType_t*><intptr_t>val
+        self._ptr[0].paulis = <cupaulipropPackedIntegerType_t*><intptr_t>val
 
     @property
     def coef(self):
@@ -233,16 +242,21 @@ cdef class PauliTerm:
 
 
 cdef _get_truncation_strategy_dtype_offsets():
-    cdef cupaulipropTruncationStrategy_t pod
-    return _numpy.dtype({
-        'names': ['strategy', 'param_struct'],
-        'formats': [_numpy.int32, _numpy.intp],
-        'offsets': [
-            (<intptr_t>&(pod.strategy)) - (<intptr_t>&pod),
-            (<intptr_t>&(pod.paramStruct)) - (<intptr_t>&pod),
-        ],
-        'itemsize': sizeof(cupaulipropTruncationStrategy_t),
-    })
+    cdef cupaulipropTruncationStrategy_t *pod = <cupaulipropTruncationStrategy_t *>_cyb_calloc(1, sizeof(cupaulipropTruncationStrategy_t))
+    if pod == NULL:
+        raise MemoryError("Error allocating cupaulipropTruncationStrategy_t")
+    try:
+        return _numpy.dtype({
+            'names': ['strategy', 'param_struct'],
+            'formats': [_numpy.int32, _numpy.intp],
+            'offsets': [
+                (<intptr_t>&(pod.strategy)) - (<intptr_t>pod),
+                (<intptr_t>&(pod.paramStruct)) - (<intptr_t>pod),
+            ],
+            'itemsize': sizeof(cupaulipropTruncationStrategy_t),
+        })
+    finally:
+        _cyb_free(pod)
 
 truncation_strategy_dtype = _get_truncation_strategy_dtype_offsets()
 
@@ -370,15 +384,20 @@ cdef class TruncationStrategy:
 
 
 cdef _get_coefficient_truncation_params_dtype_offsets():
-    cdef cupaulipropCoefficientTruncationParams_t pod
-    return _numpy.dtype({
-        'names': ['cutoff'],
-        'formats': [_numpy.float64],
-        'offsets': [
-            (<intptr_t>&(pod.cutoff)) - (<intptr_t>&pod),
-        ],
-        'itemsize': sizeof(cupaulipropCoefficientTruncationParams_t),
-    })
+    cdef cupaulipropCoefficientTruncationParams_t *pod = <cupaulipropCoefficientTruncationParams_t *>_cyb_calloc(1, sizeof(cupaulipropCoefficientTruncationParams_t))
+    if pod == NULL:
+        raise MemoryError("Error allocating cupaulipropCoefficientTruncationParams_t")
+    try:
+        return _numpy.dtype({
+            'names': ['cutoff'],
+            'formats': [_numpy.float64],
+            'offsets': [
+                (<intptr_t>&(pod.cutoff)) - (<intptr_t>pod),
+            ],
+            'itemsize': sizeof(cupaulipropCoefficientTruncationParams_t),
+        })
+    finally:
+        _cyb_free(pod)
 
 coefficient_truncation_params_dtype = _get_coefficient_truncation_params_dtype_offsets()
 
@@ -495,15 +514,20 @@ cdef class CoefficientTruncationParams:
 
 
 cdef _get_pauli_weight_truncation_params_dtype_offsets():
-    cdef cupaulipropPauliWeightTruncationParams_t pod
-    return _numpy.dtype({
-        'names': ['cutoff'],
-        'formats': [_numpy.int32],
-        'offsets': [
-            (<intptr_t>&(pod.cutoff)) - (<intptr_t>&pod),
-        ],
-        'itemsize': sizeof(cupaulipropPauliWeightTruncationParams_t),
-    })
+    cdef cupaulipropPauliWeightTruncationParams_t *pod = <cupaulipropPauliWeightTruncationParams_t *>_cyb_calloc(1, sizeof(cupaulipropPauliWeightTruncationParams_t))
+    if pod == NULL:
+        raise MemoryError("Error allocating cupaulipropPauliWeightTruncationParams_t")
+    try:
+        return _numpy.dtype({
+            'names': ['cutoff'],
+            'formats': [_numpy.int32],
+            'offsets': [
+                (<intptr_t>&(pod.cutoff)) - (<intptr_t>pod),
+            ],
+            'itemsize': sizeof(cupaulipropPauliWeightTruncationParams_t),
+        })
+    finally:
+        _cyb_free(pod)
 
 pauli_weight_truncation_params_dtype = _get_pauli_weight_truncation_params_dtype_offsets()
 
@@ -620,16 +644,21 @@ cdef class PauliWeightTruncationParams:
 
 
 cdef _get_distributed_communicator_dtype_offsets():
-    cdef cupaulipropDistributedCommunicator_t pod
-    return _numpy.dtype({
-        'names': ['comm_ptr', 'comm_size'],
-        'formats': [_numpy.intp, _numpy.uint64],
-        'offsets': [
-            (<intptr_t>&(pod.commPtr)) - (<intptr_t>&pod),
-            (<intptr_t>&(pod.commSize)) - (<intptr_t>&pod),
-        ],
-        'itemsize': sizeof(cupaulipropDistributedCommunicator_t),
-    })
+    cdef cupaulipropDistributedCommunicator_t *pod = <cupaulipropDistributedCommunicator_t *>_cyb_calloc(1, sizeof(cupaulipropDistributedCommunicator_t))
+    if pod == NULL:
+        raise MemoryError("Error allocating cupaulipropDistributedCommunicator_t")
+    try:
+        return _numpy.dtype({
+            'names': ['comm_ptr', 'comm_size'],
+            'formats': [_numpy.intp, _numpy.uint64],
+            'offsets': [
+                (<intptr_t>&(pod.commPtr)) - (<intptr_t>pod),
+                (<intptr_t>&(pod.commSize)) - (<intptr_t>pod),
+            ],
+            'itemsize': sizeof(cupaulipropDistributedCommunicator_t),
+        })
+    finally:
+        _cyb_free(pod)
 
 distributed_communicator_dtype = _get_distributed_communicator_dtype_offsets()
 
@@ -818,12 +847,24 @@ class TruncationStrategyKind(_cyb_IntEnum):
 class SortOrder(_cyb_IntEnum):
     """
     Sort order for Pauli expansions.
+    `CUPAULIPROP_SORT_ORDER_LITTLE_ENDIAN_ASCENDING` orders terms by the
+    little-endian integer formed by the packed integers of each Pauli
+    string, where the last packed integer is the most significant. What
+    that integer means depends on the expansion's
+    `cupaulipropPauliEncoding_t`:  -
+    `CUPAULIPROP_PAULI_ENCODING_CRUMB_I_X_Y_Z:` ascending by :math:`\\sum_q
+    p_q 4^q`, where :math:`p_q` is the `cupaulipropPauliKind_t` of qubit
+    :math:`q` (I=0, X=1, Y=2, Z=3) and qubit 0 is least significant.  -
+    `CUPAULIPROP_PAULI_ENCODING_PLANE_I_X_Z_Y:` ascending by the Z-bit
+    plane (as a little-endian integer, qubit 0 least significant), with
+    ties broken by the X-bit plane. This is the order previously named
+    `CUPAULIPROP_SORT_ORDER_LITTLE_ENDIAN_BITWISE`.
 
     See `cupaulipropSortOrder_t`.
     """
     NONE = CUPAULIPROP_SORT_ORDER_NONE
     INTERNAL = CUPAULIPROP_SORT_ORDER_INTERNAL
-    LITTLE_ENDIAN_BITWISE = CUPAULIPROP_SORT_ORDER_LITTLE_ENDIAN_BITWISE
+    LITTLE_ENDIAN_ASCENDING = CUPAULIPROP_SORT_ORDER_LITTLE_ENDIAN_ASCENDING
 
 class PauliKind(_cyb_IntEnum):
     """
@@ -835,6 +876,44 @@ class PauliKind(_cyb_IntEnum):
     PAULI_X = CUPAULIPROP_PAULI_X
     PAULI_Y = CUPAULIPROP_PAULI_Y
     PAULI_Z = CUPAULIPROP_PAULI_Z
+
+class PauliEncoding(_cyb_IntEnum):
+    """
+    Encodings of a packed Pauli string.  A Pauli string of `numQubits`
+    qubits is represented by a sequence of packed integers (of type
+    `cupaulipropPackedIntegerType_t`), the length of which is returned by
+    `cupaulipropGetNumPackedIntegersPerPauliString`. We refer to this
+    length by `S` below. The encoding, chosen per Pauli expansion in
+    `cupaulipropCreatePauliExpansion`, determines how the bits of those
+    packed integers are interpreted. Its name states where each qubit's two
+    bits are stored (`CRUMB:` adjacent; `PLANE:` in separate X-bit and
+    Z-bit planes), followed by the operators that the bit pairs 00, 01, 10
+    and 11 denote. A pair is written with its least significant bit on the
+    right; that bit is the lower of the two adjacent bits for `CRUMB`, and
+    the X bit for `PLANE`. The encodings are:  -
+    `CUPAULIPROP_PAULI_ENCODING_CRUMB_I_X_Y_Z:` each qubit occupies two
+    adjacent bits (a "crumb") with `00=I`, `01=X`, `10=Y`, `11=Z`, equal to
+    the numeric value of `cupaulipropPauliKind_t`. Qubit `q` is stored in
+    integer `q/32` at bits `2*`\(q%32) and `2*`\(q%32)+1, so one integer
+    holds 32 qubits. The leading `ceil`\(numQubits/32) integers hold Pauli
+    data; when that count is odd, the final integer is mandatory all-zero
+    padding. Unused high crumbs of the last data integer must also be zero.
+    - `CUPAULIPROP_PAULI_ENCODING_PLANE_I_X_Z_Y:` the first `S/2` integers
+    form the X-bit plane and the last `S/2` integers form the Z-bit plane.
+    Qubit `q` has its X bit in integer `q/64` and its Z bit in integer
+    `S/2+q/64`, both at bit position `q%64`, with `00=I`, `01=X`, `10=Z`,
+    `11=Y` (the X bit on the right), both bits set denoting `Y` itself (not
+    to be confused with -iY, which is the product of X and Z). When
+    `numQubits%64` is non-zero, the bits at positions `>=numQubits%64` of
+    the last integer of each plane must be zero. This is the encoding used
+    by cuPauliProp versions prior to 0.6.  All functions that consume
+    user-owned Pauli buffers assume the zero-bit requirements above (that
+    padding bits are zero) hold; they do not scan or normalize those bits.
+
+    See `cupaulipropPauliEncoding_t`.
+    """
+    CRUMB_I_X_Y_Z = CUPAULIPROP_PAULI_ENCODING_CRUMB_I_X_Y_Z
+    PLANE_I_X_Z_Y = CUPAULIPROP_PAULI_ENCODING_PLANE_I_X_Z_Y
 
 class CliffordGateKind(_cyb_IntEnum):
     """
@@ -856,6 +935,20 @@ class CliffordGateKind(_cyb_IntEnum):
     CLIFFORD_GATE_SQRTX = CUPAULIPROP_CLIFFORD_GATE_SQRTX
     CLIFFORD_GATE_SQRTY = CUPAULIPROP_CLIFFORD_GATE_SQRTY
     CLIFFORD_GATE_SQRTZ = CUPAULIPROP_CLIFFORD_GATE_SQRTZ
+
+# An enum's docstring is its whole C description flattened into one paragraph,
+# which breaks the header's lists and code spans for these two. Keep the brief
+# description instead; the C documentation has the details.
+PauliEncoding.__doc__ = """
+    Encodings of a packed Pauli string.
+
+    See `cupaulipropPauliEncoding_t`.
+    """
+SortOrder.__doc__ = """
+    Sort order for Pauli expansions.
+
+    See `cupaulipropSortOrder_t`.
+    """
 
 
 ###############################################################################
@@ -915,24 +1008,23 @@ cpdef str get_error_string(int error):
     return _output_.decode()
 
 
-cpdef int32_t get_num_packed_integers(int32_t num_qubits) except? -1:
-    """Returns the number of packed integers of ``cupaulipropPackedIntegerType_t`` needed to represent the X bits (or equivalently, the Z bits) of a single Pauli string.
+cpdef int32_t get_num_packed_integers_per_pauli_string(int32_t num_qubits) except? -1:
+    """Returns the number of packed integers (of type ``cupaulipropPackedIntegerType_t``) necessary to represent a single Pauli string.
 
     Args:
         num_qubits (int32_t): Number of qubits.
 
     Returns:
-        int32_t: Number of uint64 integers needed to store X bits (or Z
-            bits) for one Pauli string. To get the total storage
-            requirement, multiply this value by 2.
+        int32_t: Storage width ``S:`` the total number of packed integers
+            occupied by one Pauli string, fixed across encodings.
 
-    .. seealso:: `cupaulipropGetNumPackedIntegers`
+    .. seealso:: `cupaulipropGetNumPackedIntegersPerPauliString`
     """
-    cdef int32_t num_packed_integers
+    cdef int32_t num_packed_integers_per_pauli_string
     with nogil:
-        __status__ = cupaulipropGetNumPackedIntegers(num_qubits, &num_packed_integers)
+        __status__ = cupaulipropGetNumPackedIntegersPerPauliString(num_qubits, &num_packed_integers_per_pauli_string)
     check_status(__status__)
-    return num_packed_integers
+    return num_packed_integers_per_pauli_string
 
 
 cpdef intptr_t create() except? 0:
@@ -1113,20 +1205,38 @@ cpdef tuple workspace_get_memory(intptr_t handle, intptr_t workspace_descr, int 
     return (<intptr_t>memory_buffer, memory_buffer_size)
 
 
-cpdef intptr_t create_pauli_expansion(intptr_t handle, int32_t num_qubits, intptr_t xz_bits_buffer, int64_t xz_bits_buffer_size, intptr_t coef_buffer, int64_t coef_buffer_size, int data_type, int64_t num_local_terms, int sort_order, int32_t has_duplicates) except? 0:
+cpdef intptr_t create_pauli_expansion(intptr_t handle, int32_t num_qubits, int pauli_encoding, intptr_t paulis_buffer, int64_t paulis_buffer_size, intptr_t coef_buffer, int64_t coef_buffer_size, int data_type, int64_t num_local_terms, int sort_order, int32_t has_duplicates) except? 0:
     """Creates a Pauli operator expansion.
 
     Args:
         handle (intptr_t): Library handle.
-        num_qubits (int32_t): Number of qubits.
-        xz_bits_buffer (intptr_t): Pointer to a user-owned memory buffer
-            to be used by the created Pauli operator expansion for storing
-            the X and Z bits. The first ``num_local_terms`` entries must
-            contain the X and Z bits for the terms in the calling
-            process's local segment (its share of the full expansion, when
-            distributed).
-        xz_bits_buffer_size (int64_t): Size (in bytes) of the provided
-            memory buffer for storing the X and Z bits.
+        num_qubits (int32_t): Number of qubits: any positive ``int32_t``
+            value, up to 2147483647. Each Pauli string occupies the
+            storage width returned by
+            ``cupaulipropGetNumPackedIntegersPerPauliString``, which is
+            2^26 packed integers (512 MiB) at the maximum. The number of
+            qubits is therefore limited in practice by the memory
+            available for the expansions and for the workspaces of later
+            operations. Operations also take longer as the number of
+            qubits grows.
+        pauli_encoding (PauliEncoding): Encoding of the packed Pauli
+            strings in ``paulis_buffer`` (see
+            ``cupaulipropPauliEncoding_t``). All operations combining
+            several Pauli expansions or views require them to share the
+            same encoding. In multi-process execution, every process must
+            specify the same encoding.
+        paulis_buffer (intptr_t): Pointer to a user-owned memory buffer to
+            be used by the created Pauli operator expansion for storing
+            each packed Pauli string in the given encoding. Each entry
+            occupies the storage width returned by
+            ``cupaulipropGetNumPackedIntegersPerPauliString``; bits the
+            encoding requires to be zero (unused high crumbs and the
+            optional padding integer, or bits beyond the last qubit of
+            each plane) must be zero. The first ``num_local_terms``
+            entries must contain the terms in the calling process's local
+            segment (its share of the full expansion, when distributed).
+        paulis_buffer_size (int64_t): Size (in bytes) of the provided
+            packed Pauli buffer.
         coef_buffer (intptr_t): Pointer to a user-owned memory buffer to
             be used by the created Pauli operator expansion for storing
             the coefficients. The first ``num_local_terms`` entries must
@@ -1141,7 +1251,9 @@ cpdef intptr_t create_pauli_expansion(intptr_t handle, int32_t num_qubits, intpt
             process's local segment (its share of the full expansion, when
             distributed, or the entire expansion in single-process
             execution). The first ``num_local_terms`` entries in both
-            storage buffers define that segment.
+            storage buffers define that segment. If the byte size those
+            entries require overflows, this function returns
+            ``CUPAULIPROP_STATUS_MANDATORY_MEMORY_OVERFLOWED``.
         sort_order (SortOrder): Local sort order of the expansion. In
             multi-process execution, every process must specify the same
             local sort property. A local sort order does not establish a
@@ -1161,9 +1273,53 @@ cpdef intptr_t create_pauli_expansion(intptr_t handle, int32_t num_qubits, intpt
     """
     cdef PauliExpansion pauli_expansion
     with nogil:
-        __status__ = cupaulipropCreatePauliExpansion(<const Handle>handle, num_qubits, <void*>xz_bits_buffer, xz_bits_buffer_size, <void*>coef_buffer, coef_buffer_size, <DataType>data_type, num_local_terms, <_SortOrder>sort_order, has_duplicates, &pauli_expansion)
+        __status__ = cupaulipropCreatePauliExpansion(<const Handle>handle, num_qubits, <_PauliEncoding>pauli_encoding, <void*>paulis_buffer, paulis_buffer_size, <void*>coef_buffer, coef_buffer_size, <DataType>data_type, num_local_terms, <_SortOrder>sort_order, has_duplicates, &pauli_expansion)
     check_status(__status__)
     return <intptr_t>pauli_expansion
+
+
+cpdef pauli_expansion_populate_from_lists(intptr_t handle, term_paulis, term_qubits, num_qubits_per_term, intptr_t term_coefs, int64_t num_local_terms, intptr_t pauli_expansion, intptr_t stream):
+    """Populates an existing Pauli expansion with terms conveniently specified as individual Pauli operators upon specific qubit indices.
+
+    Args:
+        handle (intptr_t): Library handle.
+        term_paulis (object): Flat array of Pauli operators, of length
+            equal to the sum of ``num_qubits_per_term``. It can be:
+
+            - an :class:`int` as the pointer address to the array, or
+            - a Python sequence of ``_PauliKind``.
+        term_qubits (object): Flat array of qubit indices paired with
+            ``term_paulis``. It can be:
+
+            - an :class:`int` as the pointer address to the array, or
+            - a Python sequence of ``int32_t``.
+        num_qubits_per_term (object): Array of ``num_local_terms`` counts
+            of the Pauli operators of each term. It can be:
+
+            - an :class:`int` as the pointer address to the array, or
+            - a Python sequence of ``int32_t``.
+        term_coefs (intptr_t): CPU-accessible array of ``num_local_terms``
+            coefficients of the expansion's data type.
+        num_local_terms (int64_t): Number of terms supplied by the calling
+            process.
+        pauli_expansion (intptr_t): Existing Pauli expansion whose
+            complete local segment is replaced, with terms packed in its
+            Pauli encoding.
+        stream (intptr_t): CUDA stream whose preceding work this function
+            waits for before reading the input arrays and overwriting the
+            expansion.
+
+    .. seealso:: `cupaulipropPauliExpansionPopulateFromLists`
+    """
+    cdef _cyb_nullable_unique_ptr[ _cyb_vector[int] ] _term_paulis_
+    _cyb_get_resource_ptr[int](_term_paulis_, term_paulis, <int*>NULL)
+    cdef _cyb_nullable_unique_ptr[ _cyb_vector[int32_t] ] _term_qubits_
+    _cyb_get_resource_ptr[int32_t](_term_qubits_, term_qubits, <int32_t*>NULL)
+    cdef _cyb_nullable_unique_ptr[ _cyb_vector[int32_t] ] _num_qubits_per_term_
+    _cyb_get_resource_ptr[int32_t](_num_qubits_per_term_, num_qubits_per_term, <int32_t*>NULL)
+    with nogil:
+        __status__ = cupaulipropPauliExpansionPopulateFromLists(<const Handle>handle, <const _PauliKind*>(_term_paulis_.data()), <const int32_t*>(_term_qubits_.data()), <const int32_t*>(_num_qubits_per_term_.data()), <const void*>term_coefs, num_local_terms, <PauliExpansion>pauli_expansion, <Stream>stream)
+    check_status(__status__)
 
 
 cpdef destroy_pauli_expansion(intptr_t pauli_expansion):
@@ -1189,9 +1345,8 @@ cpdef tuple pauli_expansion_get_storage_buffer(intptr_t handle, intptr_t pauli_e
     Returns:
         A 6-tuple containing:
         - intptr_t: Pointer to a user-owned memory buffer used by the Pauli
-                operator expansion for storing the X and Z bits for each Pauli
-                operator term.
-        - int64_t: Size (in bytes) of the memory buffer for X and Z bits.
+                operator expansion for storing each packed Pauli string.
+        - int64_t: Size (in bytes) of the packed Pauli buffer.
         - intptr_t: Pointer to a user-owned memory buffer used by the Pauli
                 operator expansion for storing the coefficients for each Pauli
                 operator term.
@@ -1207,16 +1362,16 @@ cpdef tuple pauli_expansion_get_storage_buffer(intptr_t handle, intptr_t pauli_e
 
     .. seealso:: `cupaulipropPauliExpansionGetStorageBuffer`
     """
-    cdef void* xz_bits_buffer
-    cdef int64_t xz_bits_buffer_size
+    cdef void* paulis_buffer
+    cdef int64_t paulis_buffer_size
     cdef void* coef_buffer
     cdef int64_t coef_buffer_size
     cdef int64_t num_local_terms
     cdef _Memspace location
     with nogil:
-        __status__ = cupaulipropPauliExpansionGetStorageBuffer(<const Handle>handle, <const PauliExpansion>pauli_expansion, &xz_bits_buffer, &xz_bits_buffer_size, &coef_buffer, &coef_buffer_size, &num_local_terms, &location)
+        __status__ = cupaulipropPauliExpansionGetStorageBuffer(<const Handle>handle, <const PauliExpansion>pauli_expansion, &paulis_buffer, &paulis_buffer_size, &coef_buffer, &coef_buffer_size, &num_local_terms, &location)
     check_status(__status__)
-    return (<intptr_t>xz_bits_buffer, xz_bits_buffer_size, <intptr_t>coef_buffer, coef_buffer_size, num_local_terms, <int>location)
+    return (<intptr_t>paulis_buffer, paulis_buffer_size, <intptr_t>coef_buffer, coef_buffer_size, num_local_terms, <int>location)
 
 
 cpdef int32_t pauli_expansion_get_num_qubits(intptr_t handle, intptr_t pauli_expansion) except? -1:
@@ -1236,6 +1391,26 @@ cpdef int32_t pauli_expansion_get_num_qubits(intptr_t handle, intptr_t pauli_exp
         __status__ = cupaulipropPauliExpansionGetNumQubits(<const Handle>handle, <const PauliExpansion>pauli_expansion, &num_qubits)
     check_status(__status__)
     return num_qubits
+
+
+cpdef int pauli_expansion_get_pauli_encoding(intptr_t handle, intptr_t pauli_expansion) except? -1:
+    """Gets the encoding of the packed Pauli strings of a Pauli operator expansion.
+
+    Args:
+        handle (intptr_t): Library handle.
+        pauli_expansion (intptr_t): Pauli operator expansion.
+
+    Returns:
+        int: Encoding of the packed Pauli strings (see
+            ``cupaulipropPauliEncoding_t``).
+
+    .. seealso:: `cupaulipropPauliExpansionGetPauliEncoding`
+    """
+    cdef _PauliEncoding pauli_encoding
+    with nogil:
+        __status__ = cupaulipropPauliExpansionGetPauliEncoding(<const Handle>handle, <const PauliExpansion>pauli_expansion, &pauli_encoding)
+    check_status(__status__)
+    return <int>pauli_encoding
 
 
 cpdef int64_t pauli_expansion_get_num_terms(intptr_t handle, intptr_t pauli_expansion) except? -1:
@@ -1320,7 +1495,7 @@ cpdef int32_t pauli_expansion_is_deduplicated(intptr_t handle, intptr_t pauli_ex
     return is_deduplicated
 
 
-cpdef intptr_t pauli_expansion_get_contiguous_range(intptr_t handle, intptr_t pauli_expansion, int64_t start_index, int64_t end_index) except? 0:
+cpdef intptr_t pauli_expansion_create_contiguous_view(intptr_t handle, intptr_t pauli_expansion, int64_t start_index, int64_t end_index) except? 0:
     """Creates a non-owning view of a contiguous range of Pauli operator terms inside a Pauli operator expansion.
 
     Args:
@@ -1335,11 +1510,11 @@ cpdef intptr_t pauli_expansion_get_contiguous_range(intptr_t handle, intptr_t pa
         intptr_t: View to a range of Pauli terms inside the Pauli operator
             expansion.
 
-    .. seealso:: `cupaulipropPauliExpansionGetContiguousRange`
+    .. seealso:: `cupaulipropPauliExpansionCreateContiguousView`
     """
     cdef PauliExpansionView view
     with nogil:
-        __status__ = cupaulipropPauliExpansionGetContiguousRange(<const Handle>handle, <const PauliExpansion>pauli_expansion, start_index, end_index, &view)
+        __status__ = cupaulipropPauliExpansionCreateContiguousView(<const Handle>handle, <const PauliExpansion>pauli_expansion, start_index, end_index, &view)
     check_status(__status__)
     return <intptr_t>view
 
@@ -1405,8 +1580,8 @@ cpdef pauli_expansion_view_prepare_deduplication(intptr_t handle, intptr_t view_
             not required. Currently, only
             ``CUPAULIPROP_SORT_ORDER_INTERNAL`` and
             ``CUPAULIPROP_SORT_ORDER_NONE`` are supported.
-        max_workspace_device_size (int64_t): Maximum workspace device-
-            memory size limit in bytes.
+        max_workspace_device_size (int64_t): Maximum workspace
+            device-memory size limit in bytes.
         workspace (intptr_t): Workspace descriptor to be updated with the
             required workspace buffer size.
 
@@ -1447,8 +1622,8 @@ cpdef pauli_expansion_view_prepare_sort(intptr_t handle, intptr_t view_in, int s
         handle (intptr_t): Library handle.
         view_in (intptr_t): Pauli expansion view to be sorted.
         sort_order (SortOrder): Sort order to apply.
-        max_workspace_device_size (int64_t): Maximum workspace device-
-            memory size limit in bytes.
+        max_workspace_device_size (int64_t): Maximum workspace
+            device-memory size limit in bytes.
         workspace (intptr_t): Workspace descriptor to be updated with the
             required workspace buffer size.
 
@@ -1501,8 +1676,8 @@ cpdef pauli_expansion_view_prepare_trace_with_expansion_view(intptr_t handle, in
         handle (intptr_t): Library handle.
         view1 (intptr_t): First Pauli expansion view to be traced.
         view2 (intptr_t): Second Pauli expansion view to be traced.
-        max_workspace_device_size (int64_t): Maximum workspace device-
-            memory size limit in bytes.
+        max_workspace_device_size (int64_t): Maximum workspace
+            device-memory size limit in bytes.
         workspace (intptr_t): Workspace descriptor to be updated with the
             required workspace buffer size.
 
@@ -1546,32 +1721,32 @@ cpdef tuple pauli_expansion_view_prepare_trace_with_expansion_view_backward_diff
         handle (intptr_t): Library handle.
         view1 (intptr_t): First Pauli expansion view to be traced.
         view2 (intptr_t): Second Pauli expansion view to be traced.
-        max_workspace_device_size (int64_t): Maximum workspace device-
-            memory size limit in bytes.
+        max_workspace_device_size (int64_t): Maximum workspace
+            device-memory size limit in bytes.
         workspace (intptr_t): Workspace descriptor to be updated with the
             required workspace buffer size.
 
     Returns:
         A 4-tuple containing:
-        - int64_t: Required size (in bytes) of the X and Z bits output
+        - int64_t: Required size (in bytes) of the packed Pauli output
                 buffer for ``cotangentExpansion1``.
         - int64_t: Required size (in bytes) of the coefficients output
                 buffer for ``cotangentExpansion1``.
-        - int64_t: Required size (in bytes) of the X and Z bits output
+        - int64_t: Required size (in bytes) of the packed Pauli output
                 buffer for ``cotangentExpansion2``.
         - int64_t: Required size (in bytes) of the coefficients output
                 buffer for ``cotangentExpansion2``.
 
     .. seealso:: `cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff`
     """
-    cdef int64_t required_xz_bits_buffer_size1
+    cdef int64_t required_paulis_buffer_size1
     cdef int64_t required_coef_buffer_size1
-    cdef int64_t required_xz_bits_buffer_size2
+    cdef int64_t required_paulis_buffer_size2
     cdef int64_t required_coef_buffer_size2
     with nogil:
-        __status__ = cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff(<const Handle>handle, <const PauliExpansionView>view1, <const PauliExpansionView>view2, max_workspace_device_size, &required_xz_bits_buffer_size1, &required_coef_buffer_size1, &required_xz_bits_buffer_size2, &required_coef_buffer_size2, <WorkspaceDescriptor>workspace)
+        __status__ = cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff(<const Handle>handle, <const PauliExpansionView>view1, <const PauliExpansionView>view2, max_workspace_device_size, &required_paulis_buffer_size1, &required_coef_buffer_size1, &required_paulis_buffer_size2, &required_coef_buffer_size2, <WorkspaceDescriptor>workspace)
     check_status(__status__)
-    return (required_xz_bits_buffer_size1, required_coef_buffer_size1, required_xz_bits_buffer_size2, required_coef_buffer_size2)
+    return (required_paulis_buffer_size1, required_coef_buffer_size1, required_paulis_buffer_size2, required_coef_buffer_size2)
 
 
 cpdef pauli_expansion_view_compute_trace_with_expansion_view_backward_diff(intptr_t handle, intptr_t view1, intptr_t view2, int32_t take_adjoint1, intptr_t cotangent_trace_significand, intptr_t cotangent_trace_exponent, intptr_t cotangent_expansion1, intptr_t cotangent_expansion2, intptr_t workspace, intptr_t stream):
@@ -1584,12 +1759,12 @@ cpdef pauli_expansion_view_compute_trace_with_expansion_view_backward_diff(intpt
         take_adjoint1 (int32_t): Whether or not the adjoint of the first
             view is taken when forming the trace. True ``(!= 0)`` if the
             adjoint is taken, false ``(0)`` otherwise.
-        cotangent_trace_significand (intptr_t): Pointer to host-accessible
+        cotangent_trace_significand (intptr_t): Pointer to CPU-accessible
             memory holding the scalar cotangent :math:`\\tilde{s} =
             \\partial L / \\partial s` of ``traceSignificand``. The
             numerical type must match the data type of the views'
             coefficients.
-        cotangent_trace_exponent (intptr_t): Pointer to host-accessible
+        cotangent_trace_exponent (intptr_t): Pointer to CPU-accessible
             memory holding the scalar cotangent :math:`\\tilde{p} =
             \\partial L / \\partial p` of ``traceExponent``. This argument
             is currently a dead branch for coefficient cotangents, since
@@ -1620,8 +1795,8 @@ cpdef pauli_expansion_view_prepare_trace_with_zero_state(intptr_t handle, intptr
     Args:
         handle (intptr_t): Library handle.
         view (intptr_t): Pauli expansion view to be traced.
-        max_workspace_device_size (int64_t): Maximum workspace device-
-            memory size limit in bytes.
+        max_workspace_device_size (int64_t): Maximum workspace
+            device-memory size limit in bytes.
         workspace (intptr_t): Workspace descriptor to be updated with the
             required workspace buffer size.
 
@@ -1660,26 +1835,26 @@ cpdef tuple pauli_expansion_view_prepare_trace_with_zero_state_backward_diff(int
     Args:
         handle (intptr_t): Library handle.
         view (intptr_t): Pauli expansion view to be traced.
-        max_workspace_device_size (int64_t): Maximum workspace device-
-            memory size limit in bytes.
+        max_workspace_device_size (int64_t): Maximum workspace
+            device-memory size limit in bytes.
         workspace (intptr_t): Workspace descriptor to be updated with the
             required workspace buffer size.
 
     Returns:
         A 2-tuple containing:
-        - int64_t: Required size (in bytes) of the X and Z bits output
+        - int64_t: Required size (in bytes) of the packed Pauli output
                 buffer for the cotangent expansion.
         - int64_t: Required size (in bytes) of the coefficients output
                 buffer for the cotangent expansion.
 
     .. seealso:: `cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff`
     """
-    cdef int64_t required_xz_bits_buffer_size
+    cdef int64_t required_paulis_buffer_size
     cdef int64_t required_coef_buffer_size
     with nogil:
-        __status__ = cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff(<const Handle>handle, <const PauliExpansionView>view, max_workspace_device_size, &required_xz_bits_buffer_size, &required_coef_buffer_size, <WorkspaceDescriptor>workspace)
+        __status__ = cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff(<const Handle>handle, <const PauliExpansionView>view, max_workspace_device_size, &required_paulis_buffer_size, &required_coef_buffer_size, <WorkspaceDescriptor>workspace)
     check_status(__status__)
-    return (required_xz_bits_buffer_size, required_coef_buffer_size)
+    return (required_paulis_buffer_size, required_coef_buffer_size)
 
 
 cpdef pauli_expansion_view_compute_trace_with_zero_state_backward_diff(intptr_t handle, intptr_t view, intptr_t cotangent_trace_significand, intptr_t cotangent_trace_exponent, intptr_t cotangent_expansion, intptr_t workspace, intptr_t stream):
@@ -1688,12 +1863,12 @@ cpdef pauli_expansion_view_compute_trace_with_zero_state_backward_diff(intptr_t 
     Args:
         handle (intptr_t): Library handle.
         view (intptr_t): Pauli expansion view to be traced.
-        cotangent_trace_significand (intptr_t): Pointer to host-accessible
+        cotangent_trace_significand (intptr_t): Pointer to CPU-accessible
             memory holding the scalar cotangent :math:`\\tilde{s} =
             \\partial L / \\partial s` of ``traceSignificand``. The
             numerical type must match the data type of the view's
             coefficients.
-        cotangent_trace_exponent (intptr_t): Pointer to host-accessible
+        cotangent_trace_exponent (intptr_t): Pointer to CPU-accessible
             memory holding the scalar cotangent :math:`\\tilde{p} =
             \\partial L / \\partial p` of ``traceExponent``. This argument
             is currently a dead branch for coefficient cotangents, since
@@ -1871,8 +2046,8 @@ cpdef tuple quantum_operator_get_cotangent_buffer(intptr_t handle, intptr_t oper
         - int64_t: Required element count (number of differentiable
                 parameters).
         - int: Data type of elements in the attached buffer. If no buffer is
-                attached, this pointer is set to ``cudaDataType_t``
-                ``CUPAULIPROP_DATA_TYPE_INVALID``.
+                attached, the value written is unspecified; test
+                ``cotangent_buffer`` for NULL instead.
         - int: Memory location of the attached buffer. If no buffer is
                 attached, this pointer is set to ``cupaulipropMemspace_t``
                 ``CUPAULIPROP_MEMSPACE_DEVICE``.
@@ -1903,13 +2078,14 @@ cpdef destroy_operator(intptr_t oper):
 
 
 # Custom implementations for truncation strategy functions (not auto-generated)
-cpdef tuple pauli_expansion_view_prepare_operator_application(intptr_t handle, intptr_t view_in, intptr_t quantum_operator, int sort_order, int32_t keep_duplicates, int32_t num_truncation_strategies, truncation_strategies, int64_t max_workspace_size, intptr_t workspace):
+cpdef tuple pauli_expansion_view_prepare_operator_application(intptr_t handle, intptr_t view_in, intptr_t quantum_operator, int32_t adjoint, int sort_order, int32_t keep_duplicates, int32_t num_truncation_strategies, truncation_strategies, int64_t max_workspace_size, intptr_t workspace):
     """Prepares a Pauli expansion view for quantum operator application.
 
     Args:
         handle (intptr_t): Library handle.
         view_in (intptr_t): Pauli expansion view to apply a quantum operator to.
         quantum_operator (intptr_t): Quantum operator to be applied.
+        adjoint (int32_t): Whether or not the adjoint of the quantum operator will be applied during the subsequent compute call. True (!= 0) if the adjoint is applied, false (0) otherwise.
         sort_order (int): Sort order to apply to the output expansion. Use ``CUPAULIPROP_SORT_ORDER_NONE`` if sorting is not required.
         keep_duplicates (int32_t): Whether or not the output expansion is allowed to contain duplicates.
         num_truncation_strategies (int32_t): Number of Pauli expansion truncation strategies.
@@ -1924,12 +2100,12 @@ cpdef tuple pauli_expansion_view_prepare_operator_application(intptr_t handle, i
     Returns:
         A 2-tuple containing:
 
-        - int64_t: Required size (in bytes) of the X and Z bits output buffer.
+        - int64_t: Required size (in bytes) of the packed-Pauli output buffer.
         - int64_t: Required size (in bytes) of the coefficients output buffer.
 
     .. seealso:: `cupaulipropPauliExpansionViewPrepareOperatorApplication`
     """
-    cdef int64_t required_xz_bits_buffer_size
+    cdef int64_t required_paulis_buffer_size
     cdef int64_t required_coef_buffer_size
     cdef vector[cupaulipropTruncationStrategy_t] _trunc_vec
     cdef const cupaulipropTruncationStrategy_t* _trunc_ptr = NULL
@@ -1950,9 +2126,9 @@ cpdef tuple pauli_expansion_view_prepare_operator_application(intptr_t handle, i
         _trunc_ptr = <const cupaulipropTruncationStrategy_t*><intptr_t>truncation_strategies
     
     with nogil:
-        status = cupaulipropPauliExpansionViewPrepareOperatorApplication(<const Handle>handle, <const PauliExpansionView>view_in, <const QuantumOperator>quantum_operator, <cupaulipropSortOrder_t>sort_order, keep_duplicates, num_truncation_strategies, _trunc_ptr, max_workspace_size, &required_xz_bits_buffer_size, &required_coef_buffer_size, <WorkspaceDescriptor>workspace)
+        status = cupaulipropPauliExpansionViewPrepareOperatorApplication(<const Handle>handle, <const PauliExpansionView>view_in, <const QuantumOperator>quantum_operator, adjoint, <cupaulipropSortOrder_t>sort_order, keep_duplicates, num_truncation_strategies, _trunc_ptr, max_workspace_size, &required_paulis_buffer_size, &required_coef_buffer_size, <WorkspaceDescriptor>workspace)
     check_status(status)
-    return (required_xz_bits_buffer_size, required_coef_buffer_size)
+    return (required_paulis_buffer_size, required_coef_buffer_size)
 
 
 cpdef pauli_expansion_view_compute_operator_application(intptr_t handle, intptr_t view_in, intptr_t expansion_out, intptr_t quantum_operator, int32_t adjoint, int sort_order, int32_t keep_duplicates, int32_t num_truncation_strategies, truncation_strategies, intptr_t workspace, intptr_t stream):
@@ -2153,7 +2329,7 @@ cpdef pauli_expansion_view_compute_operator_fused_application(intptr_t handle, i
     check_status(status)
 
 
-cpdef tuple pauli_expansion_view_prepare_operator_application_backward_diff(intptr_t handle, intptr_t view_in, intptr_t cotangent_out, intptr_t quantum_operator, int sort_order, int32_t keep_duplicates, int32_t num_truncation_strategies, truncation_strategies, int64_t max_workspace_size, intptr_t workspace):
+cpdef tuple pauli_expansion_view_prepare_operator_application_backward_diff(intptr_t handle, intptr_t view_in, intptr_t cotangent_out, intptr_t quantum_operator, int32_t adjoint, int sort_order, int32_t keep_duplicates, int32_t num_truncation_strategies, truncation_strategies, int64_t max_workspace_size, intptr_t workspace):
     """Prepares a Pauli expansion view for backward differentiation of operator application.
 
     Args:
@@ -2161,6 +2337,7 @@ cpdef tuple pauli_expansion_view_prepare_operator_application_backward_diff(intp
         view_in (intptr_t): Input Pauli expansion view (forward input).
         cotangent_out (intptr_t): Output cotangent represented as a Pauli expansion view.
         quantum_operator (intptr_t): Quantum operator whose adjoint buffer will be updated during computation.
+        adjoint (int32_t): Whether or not the adjoint of the quantum operator is applied in the forward pass (must match the corresponding compute call). True (!= 0) if the adjoint is applied, false (0) otherwise.
         sort_order (int): Sort order to apply to the output expansion. Use ``CUPAULIPROP_SORT_ORDER_NONE`` if sorting is not required.
         keep_duplicates (int32_t): Whether or not the output expansion is allowed to contain duplicates.
         num_truncation_strategies (int32_t): Number of Pauli expansion truncation strategies.
@@ -2175,12 +2352,12 @@ cpdef tuple pauli_expansion_view_prepare_operator_application_backward_diff(intp
     Returns:
         A 2-tuple containing:
 
-        - int64_t: Required size (in bytes) of the X and Z bits output buffer.
+        - int64_t: Required size (in bytes) of the packed-Pauli output buffer.
         - int64_t: Required size (in bytes) of the coefficients output buffer.
 
     .. seealso:: `cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff`
     """
-    cdef int64_t required_xz_bits_buffer_size
+    cdef int64_t required_paulis_buffer_size
     cdef int64_t required_coef_buffer_size
     cdef vector[cupaulipropTruncationStrategy_t] _trunc_vec
     cdef const cupaulipropTruncationStrategy_t* _trunc_ptr = NULL
@@ -2201,9 +2378,9 @@ cpdef tuple pauli_expansion_view_prepare_operator_application_backward_diff(intp
         _trunc_ptr = <const cupaulipropTruncationStrategy_t*><intptr_t>truncation_strategies
     
     with nogil:
-        status = cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff(<const Handle>handle, <const PauliExpansionView>view_in, <const PauliExpansionView>cotangent_out, <const QuantumOperator>quantum_operator, <cupaulipropSortOrder_t>sort_order, keep_duplicates, num_truncation_strategies, _trunc_ptr, max_workspace_size, &required_xz_bits_buffer_size, &required_coef_buffer_size, <WorkspaceDescriptor>workspace)
+        status = cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff(<const Handle>handle, <const PauliExpansionView>view_in, <const PauliExpansionView>cotangent_out, <const QuantumOperator>quantum_operator, adjoint, <cupaulipropSortOrder_t>sort_order, keep_duplicates, num_truncation_strategies, _trunc_ptr, max_workspace_size, &required_paulis_buffer_size, &required_coef_buffer_size, <WorkspaceDescriptor>workspace)
     check_status(status)
-    return (required_xz_bits_buffer_size, required_coef_buffer_size)
+    return (required_paulis_buffer_size, required_coef_buffer_size)
 
 
 cpdef pauli_expansion_view_compute_operator_application_backward_diff(intptr_t handle, intptr_t view_in, intptr_t cotangent_out, intptr_t cotangent_in, intptr_t quantum_operator, int32_t adjoint, int sort_order, int32_t keep_duplicates, int32_t num_truncation_strategies, truncation_strategies, intptr_t workspace, intptr_t stream):

@@ -23,6 +23,8 @@ from .utils.helpers import EinsumFactory, get_contraction_tolerance
 from .utils.helpers import compute_and_normalize_numpy_path
 from .utils.helpers import get_stream_for_backend
 from .utils.helpers import set_path_to_optimizer_options
+from .utils.helpers import set_graph_partitioner_to_optimizer_options
+from .utils.helpers import supported_graph_partitioners, shuffle_stratified
 from .utils.helpers import _BaseTester
 from .utils.helpers import Deselector
 from .utils.helpers import cleanup_between_tests # fixture to clean up between tests
@@ -33,13 +35,14 @@ class _TestContractBase(_BaseTester):
     def _get_config_iterator(self, xp, dtype, gradient, einsum_expr_pack):
         rng = self._get_rng(einsum_expr_pack, xp, dtype, gradient)
         TEST_CONFIGS = list(itertools.product(
-            [True, False], # use_numpy_path
+            (None, *supported_graph_partitioners()), # path source: NumPy path, or the path finder with this partitioner
             ["C", "F"], # order
             [None, True], # stream
             [True, False], # return_info
         ))
-        rng.shuffle(TEST_CONFIGS)
-        yield from TEST_CONFIGS
+        # Interleave by path source so the NUM_TESTS_PER_CASE rows a case runs
+        # always include the NumPy path and every partitioner.
+        yield from shuffle_stratified(rng, TEST_CONFIGS, key=lambda cfg: cfg[0])
 
     def _test_runner(
             self, func, einsum_expr_pack, xp, dtype, order,
@@ -86,9 +89,13 @@ class _TestContractBase(_BaseTester):
         data = factory.convert_by_format(operands)
         if func is contract:
             return_info = kwargs.pop('return_info')
+            partitioner = kwargs.pop('partitioner', None)
             if path is not None:
                 optimizer_opts = set_path_to_optimizer_options(
                     optimizer_opts, path)
+            elif partitioner is not None:
+                optimizer_opts = set_graph_partitioner_to_optimizer_options(
+                    optimizer_opts, partitioner)
             try:
                 out = func(
                     *data, options=network_opts, optimize=optimizer_opts,
@@ -290,10 +297,12 @@ class TestContract(_TestContractBase):
         config_iter = self._get_config_iterator(
             xp, dtype, gradient, einsum_expr_pack)
         for _ in range(NUM_TESTS_PER_CASE):
-            use_numpy_path, order, stream, return_info = next(config_iter)
+            path_source, order, stream, return_info = next(config_iter)
+            use_numpy_path = path_source is None
             self._test_runner(
                 contract, einsum_expr_pack, xp, dtype, order,
-                use_numpy_path, gradient, rng, stream=stream, return_info=return_info)
+                use_numpy_path, gradient, rng, stream=stream, return_info=return_info,
+                partitioner=path_source)
 
 
 # einsum does not support gradient (at some point we should deprecate it...)

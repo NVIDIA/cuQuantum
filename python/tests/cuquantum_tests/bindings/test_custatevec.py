@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import copy
@@ -1964,6 +1963,9 @@ class TestMemHandler(MemHandlerTestBase):
     )
     def test_set_get_device_mem_handler(self, source, handle):
         self._test_set_get_device_mem_handler(source, handle)
+
+    def test_device_mem_handler_name_length(self, handle):
+        self._test_device_mem_handler_name_length(handle)
 
 
 class TestLogger(LoggerTestBase):

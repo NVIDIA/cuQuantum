@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2024, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import cuquantum
@@ -79,6 +78,28 @@ einsum_expressions = (
 )
 
 
+# (dtype, compute type) pairs accepted by the SVD solver and the network state: the native compute type
+# and the emulated one of each precision, and the library default. Emulated compute types permit, but do
+# not guarantee, emulation.
+svd_compute_type_cases = (
+    ("float32", cuquantum.ComputeType.COMPUTE_32F),
+    ("float32", cuquantum.ComputeType.COMPUTE_9X16BF),
+    ("complex64", cuquantum.ComputeType.COMPUTE_9X16BF),
+    ("float64", cuquantum.ComputeType.COMPUTE_64F),
+    ("float64", cuquantum.ComputeType.COMPUTE_64F_FIXEDPOINT_EMULATED),
+    ("complex128", cuquantum.ComputeType.COMPUTE_64F_FIXEDPOINT_EMULATED),
+    ("float32", cuquantum.ComputeType.COMPUTE_DEFAULT),
+    ("complex128", cuquantum.ComputeType.COMPUTE_DEFAULT),
+)
+
+# (dtype, compute type) pairs whose precisions do not match.
+mismatched_svd_compute_type_cases = (
+    ("complex64", cuquantum.ComputeType.COMPUTE_64F_FIXEDPOINT_EMULATED),
+    ("float64", cuquantum.ComputeType.COMPUTE_9X16BF),
+    ("float32", cuquantum.ComputeType.COMPUTE_64F),
+    ("complex128", cuquantum.ComputeType.COMPUTE_32F),
+)
+
 # the expression here should be
 #   - a sequence of [decomposition_expression, input_tensor_shapes as a list of tuple]
 tensor_decomp_expressions = (
@@ -124,6 +145,6 @@ contract_decompose_expr = (
     'beQ,cey,cbJj->Je,jQey',
     'ijlm,jqr,lqsn->imx,xrsn',
     ['ijk,klm,jlpq->ipk,kqm', {}, {}, {'return_info': False}],
-    ['sOD,DdNr,ROrsq->KR,qKdN', {'device_id':0}, {'slicing': {'min_slices': 4}}, {'return_info': False}],
-    ['ea,fb,abcd,gc,hd->exf,gxh', {'device_id':0}, {'path': [(2,4), (0,3), (0,2), (0,1)]}, {}],
+    ['sOD,DdNr,ROrsq->KR,qKdN', {}, {'slicing': {'min_slices': 4}}, {'return_info': False, 'execution': {'device_id': 0}}],
+    ['ea,fb,abcd,gc,hd->exf,gxh', {}, {'path': [(2,4), (0,3), (0,2), (0,1)]}, {'execution': {'device_id': 0}}],
 )

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -27,25 +26,27 @@ computation tape in reverse order. At each step we:
   1. Undo the forward gate (originally applied with adjoint=True) by applying its
      inverse (adjoint=False) to recover the intermediate expansion originally given
      as input to the forward step.
-  2. Call apply_gate_backward_diff() on that recovered intermediate expansion to obtain
+  2. Call apply_operator_backward_diff() on that recovered intermediate expansion to obtain
      the parameter gradient and the cotangent for the preceding layer.
 
 This trades extra gate applications for O(1) memory in the number of circuit layers.
 """
-
-from typing import Sequence
 
 import cupy as cp
 import numpy as np
 
 from cuquantum.pauliprop.experimental import (
     LibraryHandle,
+    PauliEncoding,
     PauliExpansion,
     PauliExpansionOptions,
     PauliRotationGate,
     Truncation,
-    get_num_packed_integers,
+    get_num_packed_integers_per_pauli_string,
 )
+
+# Packed Pauli encoding of every expansion. Either CRUMB_I_X_Y_Z or PLANE_I_X_Z_Y works here.
+PAULI_ENCODING = PauliEncoding.CRUMB_I_X_Y_Z
 
 NUM_CIRCUIT_QUBITS = 127
 PI = np.pi
@@ -84,22 +85,6 @@ ZZ_QUBITS_GREEN = np.array([
 ], dtype=np.int32)
 
 
-def get_pauli_string_as_packed_integers(paulis: Sequence[str], qubits: Sequence[int], num_qubits: int) -> np.ndarray:
-    num_packed_ints = get_num_packed_integers(num_qubits)
-    out = np.zeros(num_packed_ints * 2, dtype=np.uint64)
-    x_ptr = out[:num_packed_ints]
-    z_ptr = out[num_packed_ints:]
-    for pauli, qubit in zip(paulis, qubits):
-        int_ind = qubit // 64
-        bit_ind = qubit % 64
-        bit_mask = np.uint64(1 << bit_ind)
-        if pauli in ("X", "Y"):
-            x_ptr[int_ind] |= bit_mask
-        if pauli in ("Z", "Y"):
-            z_ptr[int_ind] |= bit_mask
-    return out
-
-
 def get_x_rotation_layer(angle: float) -> list[PauliRotationGate]:
     return [PauliRotationGate(angle, ["X"], [i]) for i in range(NUM_CIRCUIT_QUBITS)]
 
@@ -126,14 +111,16 @@ def main():
     handle = LibraryHandle()
 
     # Observable: Z_62 with coefficient 1.0
-    num_packed = get_num_packed_integers(NUM_CIRCUIT_QUBITS)
-    xz = cp.zeros((1, 2 * num_packed), dtype=cp.uint64)
+    num_packed = get_num_packed_integers_per_pauli_string(NUM_CIRCUIT_QUBITS)
+    packed_paulis = cp.zeros((1, num_packed), dtype=cp.uint64)
     coefs = cp.zeros((1,), dtype=cp.float64)
-    xz[0] = cp.asarray(get_pauli_string_as_packed_integers(["Z"], [62], NUM_CIRCUIT_QUBITS))
-    coefs[0] = 1.0
 
     options = PauliExpansionOptions(memory_limit="80%", blocking=True)
-    observable = PauliExpansion(handle, NUM_CIRCUIT_QUBITS, 1, xz, coefs, options=options)
+    observable = PauliExpansion(
+        handle, NUM_CIRCUIT_QUBITS, 0, packed_paulis, coefs,
+        pauli_encoding=PAULI_ENCODING, options=options,
+    )
+    observable.populate_from([("Z", [62], 1.0)])
 
     truncation = Truncation(pauli_coeff_cutoff=1e-4, pauli_weight_cutoff=8)
 
@@ -155,10 +142,10 @@ def main():
     #
     # The forward computation is:
     #   E_0 = observable (Z_62)
-    #   E_1 = E_0.apply_gate(circuit[N-1], adjoint=True)
-    #   E_2 = E_1.apply_gate(circuit[N-2], adjoint=True)
+    #   E_1 = E_0.apply_operator(circuit[N-1], adjoint=True)
+    #   E_2 = E_1.apply_operator(circuit[N-2], adjoint=True)
     #   ...
-    #   E_N = E_{N-1}.apply_gate(circuit[0], adjoint=True)
+    #   E_N = E_{N-1}.apply_operator(circuit[0], adjoint=True)
     #   loss = E_N.trace_with_zero_state()
     # ================================================================
     print("Forward pass ...")
@@ -169,7 +156,7 @@ def main():
     expansion = observable
     for gate_index in range(num_gates - 1, -1, -1):
         gate = circuit[gate_index]
-        expansion = expansion.apply_gate(
+        expansion = expansion.apply_operator(
             gate, truncation=truncation, adjoint=True,
             sort_order=None, keep_duplicates=False,
         )
@@ -198,7 +185,7 @@ def main():
     #   1. Undo the forward gate: since the forward step applied
     #      circuit[k] with adjoint=True, we apply circuit[k] with
     #      adjoint=False to recover the previous intermediate.
-    #   2. Call apply_gate_backward_diff on the recovered intermediate
+    #   2. Call apply_operator_backward_diff on the recovered intermediate
     #      (= viewIn of the forward step) with the current cotangent
     #      to get the parameter gradient and the cotangent for the
     #      preceding layer.
@@ -234,15 +221,15 @@ def main():
         # Step 1: undo the forward gate to recover the previous intermediate.
         # Truncation must also be applied here to prevent unbounded growth;
         # the forward intermediates were truncated, so the reversal should be too.
-        expansion = expansion.apply_gate(
+        expansion = expansion.apply_operator(
             gate, truncation=truncation, adjoint=False,
             sort_order=None, keep_duplicates=False,
         )
 
         # Step 2: backward through this gate application.
         # expansion is now the viewIn; cotangent_exp is the cotangent of the output.
-        new_cotangent_exp, param_grads = expansion.apply_gate_backward_diff(
-            gate=gate,
+        new_cotangent_exp, param_grads = expansion.apply_operator_backward_diff(
+            operator=gate,
             cotangent_out=cotangent_exp.view(),
             truncation=truncation,
             adjoint=True,

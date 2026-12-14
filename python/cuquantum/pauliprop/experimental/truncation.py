@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 from dataclasses import dataclass
@@ -12,7 +11,7 @@ class Truncation:
     """
     Truncation strategy for Pauli expansion operations.
     
-    Truncation can be applied during gate application or as a standalone operation
+    Truncation can be applied during operator application or as a standalone operation
     to reduce the number of terms in a Pauli expansion. Multiple truncation criteria
     can be specified together; terms are removed if they fail any criterion.
 
@@ -31,7 +30,7 @@ class Truncation:
     Example:
         >>> # Keep only terms with weight <= 3 and |coef| > 1e-10
         >>> truncation = Truncation(pauli_weight_cutoff=3, pauli_coeff_cutoff=1e-10)
-        >>> result = expansion.apply_gate(gate, truncation=truncation)
+        >>> result = expansion.apply_operator(operator, truncation=truncation)
         
         >>> # Only weight-based truncation
         >>> truncation = Truncation(pauli_weight_cutoff=5)

@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import logging
@@ -56,13 +55,20 @@ def operator_action(op: Operator,
     """
     Compute the action of an operator on a state.
 
+    The ``jax_enable_x64`` JAX configuration option must be enabled when this function is called.
+    Batching is uniform: a batched state, given by ``jax.vmap`` or by an explicit leading batch
+    axis, requires every data buffer and coefficient of the operator to carry the same batch size.
+
     Args:
         op: Operator to compute the action of.
-        state_in_bufs: Buffers of the input state components.
-        device: Device to use for the operator action.
+        state_in_bufs: Input state, a JAX array of shape ``dims`` (pure state) or
+            ``(*dims, *dims)`` (mixed state), optionally with a leading batch axis, where ``dims``
+            are the Hilbert space dimensions of ``op``. A sequence holding a single such array is
+            also accepted; only one state component is supported.
+        device: Not used; the device is taken from the operator and the input state.
 
     Returns:
-        Buffers of the output state components.
+        The output state, a JAX array of the same shape and data type as the input state.
     """
     logger.info("Calling operator_action")
 

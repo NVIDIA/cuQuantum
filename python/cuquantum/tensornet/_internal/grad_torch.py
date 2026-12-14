@@ -1,5 +1,4 @@
-# Copyright (c) 2023-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import itertools
@@ -32,6 +31,8 @@ def _requires_grad(*operands: Any) -> bool:
 
 
 if torch is not None:
+
+    from torch.autograd.function import once_differentiable
 
     class _TorchContract(torch.autograd.Function):
 
@@ -72,7 +73,15 @@ if torch is not None:
             return (out, opt_info) if return_info else out
 
         @staticmethod
+        @once_differentiable
         def backward(context, *output_grad):
+
+            # The first backward pass frees the Network.
+            if not context.network_finalizer.alive:
+                raise RuntimeError(
+                    "The backward pass of cuquantum.tensornet.contract can run only once; "
+                    "retain_graph=True is not supported."
+                )
 
             old_device = None
 

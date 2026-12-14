@@ -1,5 +1,4 @@
-# Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import cupy as cp
@@ -112,8 +111,8 @@ print("Created time-dependent dense matrix Hamiltonian defining the closed quant
 
 ## compose an `OperatorTerm` describing the closed system evolution under the time-dependent Hamiltonian defined by hamiltonian_matrix_op
 # `full_matrix_product` accepts a tuples of `LocalDenseMatrixOperators` and booleans as optional positional arguments
-# the first boolean specifies whether the first element of the tuple (a `LocalDenseMatrixOperator`) acts on the bra (`True`) or ket (`False``, default) modes of the quantum state
-# the second boolean specifies whether to apply the complex conjugate transpose of the `LocalDenseMatrixOperator` (defaults to `False`)
+# the first boolean specifies whether to apply the complex conjugate transpose of the `LocalDenseMatrixOperator` (defaults to `False`)
+# the second boolean specifies whether the first element of the tuple (a `LocalDenseMatrixOperator`) acts on the bra (`True`) or ket (`False`, default) modes of the quantum state
 hamiltonian_term = full_matrix_product((hamiltonian_matrix_op, False, False), coeff=1)
 print("Created `OperatorTerm` consisting of the time-dependent Hamiltonian.")
 # express the commutator [H, rho] where rho is the quantum state and H the Hamiltonian:
@@ -130,12 +129,16 @@ if "complex" in dtype:
 dissipative_matrix_op = LocalDenseMatrixOperator(matrix_op_arr)
 print("Created a dense matrix operator defining a single Lindblad dissipator.")
 ## compose the dissipative part of the Lindblad superoperator
-# `LocalDenseMatrixOperators` are applied to the quantum state in the order they are passed (left to right below)
+# Each operand is a tuple `(matrix_operator, conjugation, dual)`.
+# `LocalDenseMatrixOperators` are applied to the quantum state in the order they are passed (left to right below),
+# so the product (L, then L^dagger) below describes -dissipation_strength / 2 * L^dagger L rho
 dissipative_ket_terms = full_matrix_product(
-    (dissipative_matrix_op, False, True), (dissipative_matrix_op, False, False), coeff=-dissipation_strength / 2
+    (dissipative_matrix_op, False, False), (dissipative_matrix_op, True, False), coeff=-dissipation_strength / 2
 )
-# dual method flips the order and whether the components of the product are applied to bra or ket modes of the quantum state
+# dual method flips the order and whether the components of the product are applied to bra or ket modes of the quantum state,
+# so the same matrix L^dagger L now acts from the right: -dissipation_strength / 2 * rho L^dagger L
 dissipative_bra_terms = dissipative_ket_terms.dual()
+# dissipation_strength * L rho L^dagger: L acts on the ket modes and L^dagger acts from the right on the bra modes
 dissipative_two_sided_terms = full_matrix_product(
     (dissipative_matrix_op, False, False), (dissipative_matrix_op, True, True), coeff=dissipation_strength
 )

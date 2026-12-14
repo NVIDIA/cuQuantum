@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import atexit
@@ -77,11 +76,11 @@ _cffi_mod2 = None
 def _can_use_cffi():
     if cffi is None or os.environ.get('CUDA_PATH') is None:
         return False
-    # cffi's runtime compile path (ffi.compile) needs distutils, which on
-    # Python >=3.12 is provided only via setuptools (stdlib distutils was
-    # removed). Without it, cffi._shimmed_dist_utils raises ModuleNotFoundError
+    # cffi's runtime compile path (ffi.compile) needs distutils, which is
+    # provided only via setuptools (stdlib distutils was removed in Python
+    # 3.12). Without it, cffi._shimmed_dist_utils raises ModuleNotFoundError
     # at compile time, so skip rather than error.
-    if sys.version_info >= (3, 12) and importlib.util.find_spec("setuptools") is None:
+    if importlib.util.find_spec("setuptools") is None:
         return False
     return True
 
@@ -105,9 +104,13 @@ class MemoryResourceFactory:
 
     def _get_cuda_callable(self):
         def alloc(size, stream):
+            if size == 0:
+                return 0
             return cupy.cuda.runtime.mallocAsync(size, stream)
 
         def free(ptr, size, stream):
+            if ptr == 0:
+                return
             cupy.cuda.runtime.freeAsync(ptr, stream)
 
         return alloc, free
@@ -128,11 +131,20 @@ class MemoryResourceFactory:
                 // it's considered an "incomplete" type and we can't get the functor
                 // address by doing so...
 
+                // Zero-size requests get NULL; under compute-sanitizer padding the
+                // allocator would return a non-NULL pointer instead.
                 int my_alloc(void* ctx, void** ptr, size_t size, void* stream) {
+                    if (size == 0) {
+                        *ptr = NULL;
+                        return 0;
+                    }
                     return (int)cudaMallocAsync(ptr, size, stream);
                 }
 
                 int my_free(void* ctx, void* ptr, size_t size, void* stream) {
+                    if (ptr == NULL) {
+                        return 0;
+                    }
                     return (int)cudaFreeAsync(ptr, stream);
                 }
                 """,
@@ -172,13 +184,24 @@ class MemoryResourceFactory:
                 // it's considered an "incomplete" type and we can't get the functor
                 // address by doing so...
 
+                // Zero-size requests get NULL; under compute-sanitizer padding the
+                // allocator would return a non-NULL pointer instead.
                 int my_alloc(void* ctx, void** ptr, size_t size, void* stream) {
+                    if (size == 0) {
+                        *ptr = NULL;
+                        return 0;
+                    }
                     return (int)cudaMallocAsync(ptr, size, stream);
                 }
 
                 int my_free(void* ctx, void* ptr, size_t size, void* stream) {
+                    if (ptr == NULL) {
+                        return 0;
+                    }
                     return (int)cudaFreeAsync(ptr, stream);
                 }
+
+                #include <string.h>
 
                 typedef struct {
                     void* ctx;
@@ -191,7 +214,10 @@ class MemoryResourceFactory:
                     h->ctx = NULL;
                     h->device_alloc = my_alloc;
                     h->device_free = my_free;
-                    memcpy(h->name, name, 64);
+                    // name is a short NUL-terminated string; copying a fixed 64
+                    // bytes would read past the end of the caller's buffer.
+                    strncpy(h->name, name, sizeof(h->name) - 1);
+                    h->name[sizeof(h->name) - 1] = '\\0';
                     return h;
                 }
                 """,
@@ -256,6 +282,17 @@ class MemHandlerTestBase:
             with pytest.raises(self.error) as e:
                 queried_handler = self.mod.get_device_mem_handler(handle)
             assert 'NO_DEVICE_ALLOCATOR' in str(e.value), f"{str(e.value)=}"
+
+    def _test_device_mem_handler_name_length(self, handle):
+        alloc, free = MemoryResourceFactory("py-callable")._get_cuda_callable()
+        # The name and its terminating NUL must fit in ALLOCATOR_NAME_LEN bytes.
+        longest = "x" * (self.mod.ALLOCATOR_NAME_LEN - 1)
+        self.mod.set_device_mem_handler(handle, (alloc, free, longest))
+        assert self.mod.get_device_mem_handler(handle)[-1] == longest
+
+        too_long = "x" * self.mod.ALLOCATOR_NAME_LEN
+        with pytest.raises(ValueError, match="too long"):
+            self.mod.set_device_mem_handler(handle, (alloc, free, too_long))
 
 
 class LoggerTestBase:

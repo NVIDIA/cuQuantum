@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import cupy as cp
@@ -23,7 +22,8 @@ print("========================")
 hilbert_space_dims = (4, 5, 2, 6, 3, 7)  # six quantum degrees of freedom
 
 # define some elementary tensor operators
-A = np.random.random((hilbert_space_dims[2],) * 2)  # one-body elementary tensor operator
+# the elementary operators must have the same data type as the quantum states they act on (complex128 here)
+A = np.random.random((hilbert_space_dims[2],) * 2).astype(np.complex128)  # one-body elementary tensor operator
 
 B = np.random.random(  # two-body elementary tensor operator
     (
@@ -31,9 +31,9 @@ B = np.random.random(  # two-body elementary tensor operator
         hilbert_space_dims[5],
     )
     * 2
-)
+).astype(np.complex128)
 
-C = np.random.random((hilbert_space_dims[1],) * 2)  # one-body elementary tensor operator
+C = np.random.random((hilbert_space_dims[1],) * 2).astype(np.complex128)  # one-body elementary tensor operator
 
 print("Defined elementary operators A, B, C.")
 

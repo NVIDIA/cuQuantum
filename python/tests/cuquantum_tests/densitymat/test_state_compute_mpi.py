@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import cupy as cp
@@ -27,6 +26,29 @@ pytestmark = pytest.mark.mpi
 TEST_FUNCTIONALITY_EXPECTATION_PURE = True
 dtypes = {"float32", "float64", "complex64", "complex128"}
 ATOLERANCES = dict(zip(dtypes, [np.finfo(np.dtype(_dtype)).eps * 1e2 for _dtype in dtypes]))
+
+class DeviceArray:
+    """Host description of a CuPy array, created on the GPU of the rank when the test runs.
+
+    The parametrization is evaluated at collection time, when no device is bound to the process, so it must not
+    create CuPy arrays itself: they would live on the default device (GPU 0) in every rank.
+    """
+
+    def __init__(self, values, dtype=None):
+        self.values = np.asarray(values, dtype=dtype)
+
+    def to_device(self, device_id):
+        with cp.cuda.Device(device_id):
+            return cp.asarray(self.values)
+
+    def __repr__(self):
+        return f"DeviceArray({self.values.tolist()}, {self.values.dtype})"
+
+
+def materialize_factors(factors, device_id):
+    """Create the CuPy array that a ``DeviceArray`` parameter describes on the given device; pass others through."""
+    return factors.to_device(device_id) if isinstance(factors, DeviceArray) else factors
+
 
 def skip_if_insufficient_volume(hilbert_space, batch_size, purity):
     """
@@ -114,14 +136,14 @@ class TestStateAPI:
             pytest.param(
                 "float64",
                 2,
-                cp.array([2.0, 3.0]),
+                DeviceArray([2.0, 3.0]),
             ),
             pytest.param(
                 "complex128",
                 2,
-                cp.array([2.0, 3.0], dtype="complex128"),
+                DeviceArray([2.0, 3.0], dtype="complex128"),
             ),
-            pytest.param("float32", 2, cp.array([np.sqrt(2.0), np.sqrt(3.0)])),
+            pytest.param("float32", 2, DeviceArray([np.sqrt(2.0), np.sqrt(3.0)])),
             pytest.param("float64", 2, (2.0, 3.0, 4.0), marks=pytest.mark.xfail(raises=ValueError)),
             pytest.param(
                 "float64",
@@ -134,7 +156,7 @@ class TestStateAPI:
             pytest.param(
                 "float64",
                 2,
-                cp.array([1 + 2j, 3 + 4j]),
+                DeviceArray([1 + 2j, 3 + 4j]),
                 marks=pytest.mark.xfail(raises=TypeError),
             ),
         ],
@@ -147,6 +169,7 @@ class TestStateAPI:
         
         try:
             device_id = CURRENT_DEVICE_ID
+            factors = materialize_factors(factors, device_id)
             with cp.cuda.Device(device_id):
                 ctx = WorkStream(device_id=device_id)
                 set_communicator_for_provider(ctx, provider)
@@ -215,12 +238,12 @@ class TestStateAPI:
             (
                 "float64",
                 2,
-                cp.array([2.0, 3.0]),
+                DeviceArray([2.0, 3.0]),
             ),
             (
                 "float32",
                 2,
-                cp.array([np.sqrt(2.0), np.sqrt(3.0)]),
+                DeviceArray([np.sqrt(2.0), np.sqrt(3.0)]),
             ),
             pytest.param("float64", 2, (2.0, 3.0, 4.0), marks=pytest.mark.xfail(raises=ValueError)),
             pytest.param(
@@ -235,7 +258,7 @@ class TestStateAPI:
             pytest.param(
                 "float64",
                 2,
-                cp.array([1 + 2j, 3 + 4j]),
+                DeviceArray([1 + 2j, 3 + 4j]),
                 marks=pytest.mark.xfail(raises=TypeError),
             ),
         ],
@@ -250,6 +273,7 @@ class TestStateAPI:
         
         try:
             device_id = CURRENT_DEVICE_ID
+            factors = materialize_factors(factors, device_id)
             with cp.cuda.Device(device_id):
                 ctx = WorkStream(device_id=device_id)
                 set_communicator_for_provider(ctx, provider)
@@ -421,6 +445,7 @@ class TestStateAPI:
         (   #(10,), #mark as expected fail in anticipation of rotation
             (10, 2, 4),
             (3, 3, 3),
+            (4, 2),
         ),
     )
     @pytest.mark.parametrize("package", (cp,))
@@ -467,6 +492,67 @@ class TestStateAPI:
                 if comm.Get_rank() == 0:
                     print(trace.dtype, trace, global_ref)
                 np.testing.assert_allclose(trace, global_ref, rtol=1e-4, atol=ATOLERANCES[dtype])
+        finally:
+            psi = None
+            ctx = None
+
+    @pytest.mark.parametrize("purity", ("PURE", "MIXED"))
+    @pytest.mark.parametrize("provider", ["MPI", "NCCL"])
+    def test_state_operations_arguments_and_prepare_only(self, purity, provider):
+        skip_if_provider_unavailable(provider)
+        hilbert_space, batch_size, dtype = (10, 2, 4), 2, "complex128"
+        skip_if_insufficient_volume(hilbert_space, batch_size, purity)
+        try:
+            device_id = CURRENT_DEVICE_ID
+            with cp.cuda.Device(device_id):
+                ctx = WorkStream(device_id=device_id)
+                set_communicator_for_provider(ctx, provider)
+                mixed = purity == "MIXED"
+                psi, _ = get_state(ctx, hilbert_space, batch_size, cp, dtype, mixed=mixed, mpi_comm=comm)
+                phi, _ = get_state(ctx, hilbert_space, batch_size, cp, dtype, mixed=mixed, mpi_comm=comm)
+                before = psi.view().copy()
+                # prepare_only prepares every operation without changing the states.
+                assert psi.norm(prepare_only=True) is None
+                assert psi.trace(prepare_only=True) is None
+                assert psi.inner_product(phi, prepare_only=True) is None
+                assert psi.inplace_scale(2.0, prepare_only=True) is None
+                assert psi.inplace_accumulate(phi, 2.0, prepare_only=True) is None
+                cp.testing.assert_array_equal(psi.view(), before)
+                # An explicit compute type gives the results of the default one (up to the reduction order of
+                # distributed reductions, which may differ between calls).
+                compute_type = "complex128"
+                cp.testing.assert_allclose(psi.norm(compute_type=compute_type), psi.norm(), rtol=1e-13)
+                cp.testing.assert_allclose(
+                    psi.inner_product(phi, compute_type=compute_type), psi.inner_product(phi), rtol=1e-13
+                )
+                expected = before + 0.5 * phi.view()
+                psi.inplace_accumulate(phi, 0.5, compute_type=None, scope_config={"max_sweeps": 3})
+                cp.testing.assert_allclose(psi.view(), expected, rtol=1e-12, atol=1e-12)
+        finally:
+            psi = phi = None
+            ctx = None
+
+    @pytest.mark.parametrize("provider", ["MPI", "NCCL"])
+    def test_mps_operations_on_distributed_context_are_not_supported(self, provider):
+        skip_if_provider_unavailable(provider)
+        if comm.Get_size() < 2:
+            # A communicator of a single process does not make the context distributed, so MPS operations are supported.
+            pytest.skip("Test requires at least two processes")
+        from cuquantum.bindings.cudensitymat import cuDensityMatError
+        from cuquantum.densitymat import MPSPureState
+
+        try:
+            device_id = CURRENT_DEVICE_ID
+            with cp.cuda.Device(device_id):
+                ctx = WorkStream(device_id=device_id)
+                set_communicator_for_provider(ctx, provider)
+                psi = MPSPureState(ctx, (2, 2, 2), (2, 2), 1, "complex128")
+                psi.allocate_storage()
+                # Prepare does not synchronize the processes: every rank raises without waiting for the others.
+                with pytest.raises(cuDensityMatError, match="NOT_SUPPORTED"):
+                    psi.norm()
+                with pytest.raises(cuDensityMatError, match="NOT_SUPPORTED"):
+                    psi.inplace_scale(2.0)
         finally:
             psi = None
             ctx = None

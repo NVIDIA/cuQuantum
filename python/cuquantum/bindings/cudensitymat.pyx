@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 26.06.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 26.06.0 to 26.12.0. Do not modify it directly.
 
 
 # <<<< PREAMBLE CONTENT >>>>
@@ -86,12 +86,75 @@ class Status(_cyb_IntEnum):
 
 class ComputeType(_cyb_IntEnum):
     """
-    Supported compute types.
+    Supported compute types.  The compute type passed to a Prepare function
+    requests the precision of the tensor contractions and tensor
+    decompositions the library performs. It does not change the data type
+    in which quantum states and operators are stored. The default compute
+    type of a data type is `CUDENSITYMAT_COMPUTE_32F` for `CUDA_R_32F` and
+    `CUDA_C_32F`, and `CUDENSITYMAT_COMPUTE_64F` for `CUDA_R_64F` and
+    `CUDA_C_64F`. A Prepare function returns
+    `CUDENSITYMAT_STATUS_INVALID_VALUE` for a compute type which is not an
+    enumerator of this type; every enumerator is accepted for every data
+    type, and an enumerator which is not honored, as described below, is
+    replaced by the default compute type of the data type.  A tensor
+    contraction honors the requested compute type if it is listed below for
+    the data type of the contracted tensors and the GPU of the library
+    handle; otherwise it uses the default compute type of that data type. A
+    reduced-precision compute type is a permission: depending on the
+    problem shape and the available workspace, a contraction may still
+    compute at a higher precision. A contraction of the action of an
+    operator on a dense quantum state which cannot be prepared with the
+    requested compute type uses the default compute type of its data type.
+    Honored compute types per data type (minimal GPU architecture in
+    parentheses, otherwise every supported GPU):  - `CUDA_R_32F`: 32F, 16F,
+    16BF, TF32, 3XTF32 (the last three Ampere), 9X16BF (Hopper), 4X16F
+    (Blackwell);  - `CUDA_C_32F`: 32F, TF32, 3XTF32 (both Ampere), 9X16BF
+    (Hopper), 4X16F (Blackwell);  - `CUDA_R_64F` and `CUDA_C_64F`: 64F,
+    32F, 64F_FIXEDPOINT_EMULATED (Hopper).  Computations on matrix product
+    states: the time propagation, the eigen-decomposition, the operator
+    action on matrix product states and the state accumulation of matrix
+    product states. The compute type governs all tensor contractions,
+    singular value decompositions and QR decompositions of these
+    computations. They honor the requested compute type if it is listed
+    below for the data type of the matrix product states and the GPU of the
+    library handle; otherwise they use the default compute type of that
+    data type. Honored compute types per data type (minimal GPU
+    architecture in parentheses, otherwise every supported GPU):  -
+    `CUDA_R_32F` and `CUDA_C_32F`: 32F, 9X16BF (Hopper);  - `CUDA_R_64F`
+    and `CUDA_C_64F`: 64F, 64F_FIXEDPOINT_EMULATED (Hopper).  The emulated
+    compute types (`CUDENSITYMAT_COMPUTE_9X16BF`,
+    `CUDENSITYMAT_COMPUTE_64F_FIXEDPOINT_EMULATED`) permit, but do not
+    guarantee, the use of emulation in the computations. Such a computation
+    which cannot be prepared with an honored emulated compute type
+    (including within the workspace size limit) uses the default compute
+    type of its data type. Its emulated singular value and QR
+    decompositions may allocate device memory outside the workspace
+    provided to the library (they compute with the default compute type of
+    the data type where that allocation fails).  Algorithms which require
+    double-precision arithmetic (eigen-spectrum computation,
+    eigen-decomposition) replace every compute type other than
+    `CUDENSITYMAT_COMPUTE_64F` and
+    `CUDENSITYMAT_COMPUTE_64F_FIXEDPOINT_EMULATED` by
+    `CUDENSITYMAT_COMPUTE_64F`.  A successful Prepare function which does
+    not honor the requested compute type for the data type of the quantum
+    state logs the reason and the compute type used instead at the hint
+    level (log level 3 or higher, set by the environment variable
+    `CUDENSITYMAT_LOG_LEVEL`). A computation which falls back to the
+    default compute type while it is prepared logs the reason at the same
+    level, from the Prepare function or, for the shift-invert DMRG
+    eigen-decomposition, possibly from the Compute function.
 
     See `cudensitymatComputeType_t`.
     """
+    COMPUTE_16F = CUDENSITYMAT_COMPUTE_16F
     COMPUTE_32F = CUDENSITYMAT_COMPUTE_32F
     COMPUTE_64F = CUDENSITYMAT_COMPUTE_64F
+    COMPUTE_16BF = CUDENSITYMAT_COMPUTE_16BF
+    COMPUTE_TF32 = CUDENSITYMAT_COMPUTE_TF32
+    COMPUTE_3XTF32 = CUDENSITYMAT_COMPUTE_3XTF32
+    COMPUTE_9X16BF = CUDENSITYMAT_COMPUTE_9X16BF
+    COMPUTE_64F_FIXEDPOINT_EMULATED = CUDENSITYMAT_COMPUTE_64F_FIXEDPOINT_EMULATED
+    COMPUTE_4X16F = CUDENSITYMAT_COMPUTE_4X16F
 
 class DistributedProvider(_cyb_IntEnum):
     """
@@ -152,7 +215,10 @@ class OperatorSpectrumKind(_cyb_IntEnum):
 class OperatorSpectrumConfig(_cyb_IntEnum):
     """
     Configuration options for the operator extreme eigen-spectrum
-    computation.
+    computation.  All values are `int32_t` (`attributeValueSize =
+    sizeof(int32_t)`); an out-of-range value or a wrong size returns
+    `CUDENSITYMAT_STATUS_INVALID_VALUE` at
+    `cudensitymatOperatorSpectrumConfigure()`.
 
     See `cudensitymatOperatorSpectrumConfig_t`.
     """
@@ -171,7 +237,10 @@ class BoundaryCondition(_cyb_IntEnum):
 
 class TimePropagationScopeKind(_cyb_IntEnum):
     """
-    Time propagation scope (full vs split evolution).
+    Time propagation scope (full vs split evolution).  Only the split scope
+    is available: time propagation is supported only for pure quantum
+    states in the matrix product state (MPS) form, through the TDVP split
+    kind.
 
     See `cudensitymatTimePropagationScopeKind_t`.
     """
@@ -244,6 +313,10 @@ class EigenDecompositionAttribute(_cyb_IntEnum):
 class TimePropagationApproachKrylovConfigAttribute(_cyb_IntEnum):
     """
     Configuration attributes for Krylov-subspace time propagation method.
+    `attributeSize` must equal the size of the attribute type; an
+    out-of-range value or a wrong size returns
+    `CUDENSITYMAT_STATUS_INVALID_VALUE` at
+    `cudensitymatTimePropagationApproachKrylovConfigSetAttribute()`.
 
     See `cudensitymatTimePropagationApproachKrylovConfigAttribute_t`.
     """
@@ -265,6 +338,8 @@ class EigenDecompositionApproachKrylovConfigAttribute(_cyb_IntEnum):
 class TimePropagationScopeSplitTDVPConfigAttribute(_cyb_IntEnum):
     """
     Configuration attributes for TDVP time propagation method.
+    `attributeSize` must equal the size of the attribute type
+    (`CUDENSITYMAT_STATUS_INVALID_VALUE` otherwise).
 
     See `cudensitymatTimePropagationScopeSplitTDVPConfigAttribute_t`.
     """
@@ -274,7 +349,11 @@ class TimePropagationScopeSplitTDVPConfigAttribute(_cyb_IntEnum):
 
 class EigenDecompositionScopeSplitDMRGConfigAttribute(_cyb_IntEnum):
     """
-    Configuration attributes for DMRG eigensolver method.
+    Configuration attributes for DMRG eigensolver method.  `attributeSize`
+    must equal the size of the attribute type; an out-of-range value or a
+    wrong size returns `CUDENSITYMAT_STATUS_INVALID_VALUE` at
+    `cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute()`,
+    unless stated otherwise.
 
     See `cudensitymatEigenDecompositionScopeSplitDMRGConfigAttribute_t`.
     """
@@ -330,12 +409,19 @@ class StateFittingAttribute(_cyb_IntEnum):
 
 class StateFittingScopeSplitALSConfigAttribute(_cyb_IntEnum):
     """
-    Configuration attributes for the variational ALS split-scope state-
-    fitting configuration.  DMRG-style sweep-to-sweep convergence. The cost
-    function used for the relative tolerance is the squared residual norm
-    `C(k) = ||target - stateOut(k)||^2`. Two-site (or multi-site) ALS
-    sweeps re-split the joined site tensor via SVD; the truncation policy
-    is controlled by an attached `cudensitymatSVDConfig_t`.
+    Configuration attributes for the variational ALS split-scope
+    state-fitting configuration.  DMRG-style sweep-to-sweep convergence.
+    The fitting minimizes the squared residual norm `||target -
+    stateOut||^2`. Its stop criterion is the relative change of the squared
+    norm `n(k)` of the fitted output state between consecutive sweeps: the
+    fitting stops after the first sweep k >= 2 with `|n(k) - n(k-1)| /
+    max(n(k-1), eps) < tolerance` (eps being the machine epsilon of double
+    precision), or after the maximum number of sweeps; reaching the maximum
+    number of sweeps is not an error. In this release, the ALS fitting
+    updates one site at a time. `attributeSize` must equal the size of the
+    attribute type; an out-of-range value or a wrong size returns
+    `CUDENSITYMAT_STATUS_INVALID_VALUE` at
+    `cudensitymatStateFittingScopeSplitALSConfigSetAttribute()`.
 
     See `cudensitymatStateFittingScopeSplitALSConfigAttribute_t`.
     """
@@ -349,7 +435,9 @@ class StateFittingApproachLinSolveConfigAttribute(_cyb_IntEnum):
     Configuration attributes for the LinSolve state-fitting approach.
     Approach-level knobs that control canonical-form (gauge) management
     during variational state fitting; independent of split-vs-full scope
-    and of the chosen split-kind algorithm.
+    and of the chosen split-kind algorithm. The LinSolve configuration is
+    accepted only by `cudensitymatOperatorActionConfigure()`; its attribute
+    currently has no effect.
 
     See `cudensitymatStateFittingApproachLinSolveConfigAttribute_t`.
     """
@@ -357,7 +445,10 @@ class StateFittingApproachLinSolveConfigAttribute(_cyb_IntEnum):
 
 class SVDConfigAttribute(_cyb_IntEnum):
     """
-    SVD configuration attributes.
+    SVD configuration attributes.  `attributeSize` must equal the size of
+    the attribute type; an out-of-range value or a wrong size returns
+    `CUDENSITYMAT_STATUS_INVALID_VALUE` at
+    `cudensitymatSVDConfigSetAttribute()`.
 
     See `cudensitymatSVDConfigAttribute_t`.
     """
@@ -478,8 +569,12 @@ cpdef reset_distributed_configuration(intptr_t handle, int provider, intptr_t co
         handle (intptr_t): Library handle.
         provider (DistributedProvider): Communication service provider.
         comm_ptr (intptr_t): Pointer to the communicator in a type-erased
-            form.
-        comm_size (size_t): Size of the communicator in bytes.
+            form, or NULL.
+        comm_size (size_t): Size of the communicator in bytes, which must
+            equal the size of the communicator object
+            (``sizeof(MPI_Comm)`` or ``sizeof(ncclComm_t)``); the MPI
+            plugin shipped with the library currently terminates the
+            process otherwise.
 
     .. seealso:: `cudensitymatResetDistributedConfiguration`
     """
@@ -552,8 +647,9 @@ cpdef intptr_t create_state(intptr_t handle, int purity, int32_t num_space_modes
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int64_t``.
         batch_size (int64_t): Batch size (number of equally-shaped quantum
-            states in the batch). Note that setting the batch size to zero
-            is the same as setting it to 1 (no batching).
+            states in the batch), which must be at least 1 (1 means no
+            batching). A batch size of zero is currently accepted but not
+            supported.
         data_type (int): Numerical representation data type (type of
             tensor elements).
 
@@ -573,11 +669,12 @@ cpdef intptr_t create_state(intptr_t handle, int purity, int32_t num_space_modes
 
 
 cpdef intptr_t create_state_mps(intptr_t handle, int purity, int32_t num_space_modes, space_mode_extents, int boundary_condition, bond_extents, int data_type, int64_t batch_size) except? 0:
-    """Defines an empty quantum state of a given purity and shape in the Matrix Product State (MPS) factorized form, or a batch of such MPS factorized quantum states.
+    """Defines an empty quantum state of a given purity and shape in the Matrix Product State (MPS) factorized form.
 
     Args:
         handle (intptr_t): Library handle.
-        purity (StatePurity): Desired quantum state purity.
+        purity (StatePurity): Desired quantum state purity, which must be
+            ``CUDENSITYMAT_STATE_PURITY_PURE``.
         num_space_modes (int32_t): Number of space modes (number of
             quantum degrees of freedom).
         space_mode_extents (object): Extents of the space modes
@@ -585,23 +682,24 @@ cpdef intptr_t create_state_mps(intptr_t handle, int purity, int32_t num_space_m
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int64_t``.
-        boundary_condition (BoundaryCondition): Boundary condition.
-        bond_extents (object): Extents of the bond modes. For open
-            boundary condition, the length of the array must be equal to
-            the number of space modes minus one, where ``bond_extents[i]``
-            is the bond dimension between site ``i`` and site ``i+1``. For
-            periodic boundary condition, the length of the array must be
-            equal to the number of space modes. It can be:
+        boundary_condition (BoundaryCondition): Boundary condition, which
+            must be ``CUDENSITYMAT_BOUNDARY_CONDITION_OPEN``.
+        bond_extents (object): Extents of the bond modes (positive). The
+            length of the array must be equal to the number of space modes
+            minus one, where ``bond_extents[i]`` is the bond dimension
+            between site ``i`` and site ``i+1``. The pointer must not be
+            NULL, also for a single-site MPS
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise). It can be:
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int64_t``.
         data_type (int): Quantum state data type.
-        batch_size (int64_t): Batch size (number of equally-shaped quantum
-            states in the batch).
+        batch_size (int64_t): Batch size, which must be 1 (no batching) or
+            0. Note that setting the batch size to zero is the same as
+            setting it to 1.
 
     Returns:
-        intptr_t: Empty quantum state (or a batch of quantum states) in
-            the MPS factorized form.
+        intptr_t: Empty quantum state in the MPS factorized form.
 
     .. seealso:: `cudensitymatCreateStateMPS`
     """
@@ -788,21 +886,21 @@ cpdef state_initialize_zero(intptr_t handle, intptr_t state, intptr_t stream):
     check_status(__status__)
 
 
-cpdef state_compute_scaling(intptr_t handle, intptr_t state, intptr_t scaling_factors, intptr_t stream):
+cpdef state_compute_scaling(intptr_t handle, intptr_t state, intptr_t scaling_coefficients, intptr_t stream):
     """Multiplies the quantum state(s) by a scalar factor(s).
 
     Args:
         handle (intptr_t): Library handle.
         state (intptr_t): Quantum state (or a batch of quantum states).
-        scaling_factors (intptr_t): Array of scaling factor(s) of
-            dimension equal to the batch size in the GPU-accessible RAM
+        scaling_coefficients (intptr_t): Array of scaling coefficient(s)
+            of dimension equal to the batch size in the GPU-accessible RAM
             (same data type as used by the quantum state).
         stream (intptr_t): CUDA stream.
 
     .. seealso:: `cudensitymatStateComputeScaling`
     """
     with nogil:
-        __status__ = cudensitymatStateComputeScaling(<const Handle>handle, <State>state, <const void*>scaling_factors, <Stream>stream)
+        __status__ = cudensitymatStateComputeScaling(<const Handle>handle, <State>state, <const void*>scaling_coefficients, <Stream>stream)
     check_status(__status__)
 
 
@@ -842,7 +940,7 @@ cpdef state_compute_trace(intptr_t handle, intptr_t state, intptr_t trace, intpt
     check_status(__status__)
 
 
-cpdef state_compute_accumulation(intptr_t handle, intptr_t state_in, intptr_t state_out, intptr_t scaling_factors, intptr_t stream):
+cpdef state_compute_accumulation(intptr_t handle, intptr_t state_in, intptr_t state_out, intptr_t scaling_coefficients, intptr_t stream):
     """Computes accumulation of a quantum state(s) into another quantum state(s) of compatible shape.
 
     Args:
@@ -851,15 +949,15 @@ cpdef state_compute_accumulation(intptr_t handle, intptr_t state_in, intptr_t st
             quantum states).
         state_out (intptr_t): Accumulating quantum state (or a batch of
             quantum states).
-        scaling_factors (intptr_t): Array of scaling factor(s) of
-            dimension equal to the batch size in the GPU-accessible RAM
+        scaling_coefficients (intptr_t): Array of scaling coefficient(s)
+            of dimension equal to the batch size in the GPU-accessible RAM
             (same data type as used by the quantum state).
         stream (intptr_t): CUDA stream.
 
     .. seealso:: `cudensitymatStateComputeAccumulation`
     """
     with nogil:
-        __status__ = cudensitymatStateComputeAccumulation(<const Handle>handle, <const State>state_in, <State>state_out, <const void*>scaling_factors, <Stream>stream)
+        __status__ = cudensitymatStateComputeAccumulation(<const Handle>handle, <const State>state_in, <State>state_out, <const void*>scaling_coefficients, <Stream>stream)
     check_status(__status__)
 
 
@@ -921,8 +1019,10 @@ cpdef intptr_t create_elementary_operator(intptr_t handle, int32_t num_space_mod
         tensor_gradient_callback (object): Optional user-defined tensor
             gradient callback function which can be called later to
             compute the Vector-Jacobian Product (VJP) for the tensor
-            operator, to produce gradients with respect to the user-
-            defined real parameters, or NULL.
+            operator, to produce gradients with respect to the
+            user-defined real parameters, or NULL. For a dense elementary
+            operator, a tensor gradient callback requires a tensor
+            callback (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise).
 
     Returns:
         intptr_t: Elementary tensor operator.
@@ -985,7 +1085,10 @@ cpdef intptr_t create_elementary_operator_batch(intptr_t handle, int32_t num_spa
             tensor gradient callback function which can be called later to
             compute the Vector-Jacobian Product (VJP) for the batched
             tensor operator, to produce gradients with respect to the
-            batched user-defined real parameters, or NULL.
+            batched user-defined real parameters, or NULL. For a dense
+            elementary operator, a tensor gradient callback requires a
+            tensor callback (``CUDENSITYMAT_STATUS_INVALID_VALUE``
+            otherwise).
 
     Returns:
         intptr_t: Batched elementary tensor operator (a batch of
@@ -1045,8 +1148,10 @@ cpdef intptr_t create_matrix_operator_dense_local(intptr_t handle, int32_t num_s
         matrix_gradient_callback (object): Optional user-defined tensor
             gradient callback function which can be called later to
             compute the Vector-Jacobian Product (VJP) for the matrix
-            operator, to produce gradients with respect to the user-
-            defined real parameters, or NULL.
+            operator, to produce gradients with respect to the
+            user-defined real parameters, or NULL. A gradient callback
+            requires a matrix callback
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise).
 
     Returns:
         intptr_t: Full matrix operator.
@@ -1093,7 +1198,9 @@ cpdef intptr_t create_matrix_operator_dense_local_batch(intptr_t handle, int32_t
             tensor gradient callback function which can be called later to
             compute the Vector-Jacobian Product (VJP) for the batched
             matrix operator, to produce gradients with respect to the
-            batched user-defined real parameters, or NULL.
+            batched user-defined real parameters, or NULL. A gradient
+            callback requires a matrix callback
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise).
 
     Returns:
         intptr_t: Batched full matrix operator (a batch of full matrix
@@ -1140,20 +1247,24 @@ cpdef intptr_t create_matrix_product_operator(intptr_t handle, int32_t num_space
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int64_t``.
-        boundary_condition (BoundaryCondition): Boundary condition.
-        bond_extents (object): Extents of the bond modes. For open
-            boundary condition, the length of the array must be equal to
-            the number of space modes minus one, where ``bond_extents[i]``
-            is the bond dimension between site ``i`` and site ``i+1``. For
-            periodic boundary condition, the length of the array must be
-            equal to the number of space modes. It can be:
+        boundary_condition (BoundaryCondition): Boundary condition, which
+            must be ``CUDENSITYMAT_BOUNDARY_CONDITION_OPEN``
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise).
+        bond_extents (object): Extents of the bond modes. The length of
+            the array must be equal to the number of space modes minus
+            one, where ``bond_extents[i]`` is the bond dimension between
+            site ``i`` and site ``i+1``. The pointer must not be NULL,
+            also for a single-site MPO. It can be:
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int64_t``.
         data_type (int): Matrix product operator data type.
         tensor_data (object): GPU-accessible pointers to the elements of
             each site tensor constituting the matrix product operator
-            (``tensor_data[i]`` points to site ``i``). It can be:
+            (``tensor_data[i]`` points to site ``i``). The storage is
+            referenced, not copied: it must stay valid while the matrix
+            product operator is used. Every ``tensor_data[i]`` must be
+            non-NULL (this is currently not checked at creation). It can be:
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of :class:`int`\s (as pointer addresses).
@@ -1161,11 +1272,10 @@ cpdef intptr_t create_matrix_product_operator(intptr_t handle, int32_t num_space
             functions (for each MPO tensor) which can be called later to
             fill in the matrix product operator elements in the provided
             storage, or NULL.
-        tensor_gradient_callbacks (object): Optional user-defined tensor
-            gradient callback functions (for each MPO tensor) which can be
-            called later to compute the Vector-Jacobian Product (VJP) for
-            the matrix product operator, to produce gradients with respect
-            to the user-defined real parameters, or NULL.
+        tensor_gradient_callbacks (object): Tensor gradient callback
+            functions (for each MPO tensor). Gradients with respect to MPO
+            tensors are currently not supported: the gradient callbacks
+            are ignored, so pass NULL.
 
     Returns:
         intptr_t: Matrix product operator.
@@ -1277,14 +1387,20 @@ cpdef operator_term_append_elementary_product(intptr_t handle, intptr_t operator
             operator product. This is a concatenated list of the state
             modes acted on by all constituting elementary tensor operators
             in the same order how they appear in the elem_operators
-            argument. It can be:
+            argument. Each entry must be in the range [0, numSpaceModes)
+            of the operator term: a negative entry returns
+            ``CUDENSITYMAT_STATUS_INVALID_VALUE``, whereas larger entries
+            are currently not checked. It can be:
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int32_t``.
         mode_action_duality (object): Duality status of each mode action,
             that is, whether the action applies to a ket mode of the
             quantum state (value zero) or a bra mode of the quantum state
-            (positive value). It can be:
+            (positive value). Negative values return
+            ``CUDENSITYMAT_STATUS_INVALID_VALUE``; a bra-mode action on a
+            pure quantum state returns
+            ``CUDENSITYMAT_STATUS_INVALID_VALUE`` at Prepare. It can be:
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int32_t``.
@@ -1301,7 +1417,9 @@ cpdef operator_term_append_elementary_product(intptr_t handle, intptr_t operator
         coefficient_gradient_callback (object): Optional user-defined
             scalar gradient callback function which can be called later to
             compute the gradients of the complex scalar coefficient with
-            respect to the user-defined real parameters, or NULL.
+            respect to the user-defined real parameters, or NULL. A
+            gradient callback requires a coefficient callback
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise).
 
     .. seealso:: `cudensitymatOperatorTermAppendElementaryProduct`
     """
@@ -1360,9 +1478,11 @@ cpdef operator_term_append_elementary_product_batch(intptr_t handle, intptr_t op
             appended batch of elementary tensor operator products (of
             length ``batch_size``). Each coefficient will be a product of
             a static coefficient and a dynamic coefficient generated by
-            the provided scalar callback during the computation phase. If
-            the scalar callback is not supplied here (NULL), this argument
-            can also be set to NULL.
+            the provided scalar callback during the computation phase,
+            which writes this array. It is required with a scalar callback
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise); if the
+            scalar callback is not supplied here (NULL), this argument can
+            also be set to NULL.
         coefficient_callback (object): Optional user-defined batched
             complex scalar callback function which can be called later to
             update the array of dynamic scalar coefficients associated
@@ -1375,7 +1495,9 @@ cpdef operator_term_append_elementary_product_batch(intptr_t handle, intptr_t op
             batched scalar gradient callback function which can be called
             later to compute the gradients of the batched complex scalar
             coefficients with respect to the batched user-defined real
-            parameters, or NULL.
+            parameters, or NULL. A gradient callback requires a
+            coefficient callback (``CUDENSITYMAT_STATUS_INVALID_VALUE``
+            otherwise).
 
     .. seealso:: `cudensitymatOperatorTermAppendElementaryProductBatch`
     """
@@ -1434,7 +1556,9 @@ cpdef operator_term_append_matrix_product(intptr_t handle, intptr_t operator_ter
         coefficient_gradient_callback (object): Optional user-defined
             scalar gradient callback function which can be called later to
             compute the gradients of the complex scalar coefficient with
-            respect to the user-defined real parameters, or NULL.
+            respect to the user-defined real parameters, or NULL. A
+            gradient callback requires a coefficient callback
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise).
 
     .. seealso:: `cudensitymatOperatorTermAppendMatrixProduct`
     """
@@ -1493,7 +1617,9 @@ cpdef operator_term_append_matrix_product_batch(intptr_t handle, intptr_t operat
             appended batch of full matrix operator products (of length
             ``batch_size``). Each coefficient will be a product of a
             static coefficient and a dynamic coefficient generated by the
-            provided scalar callback during the computation phase. If the
+            provided scalar callback during the computation phase, which
+            writes this array. It is required with a scalar callback
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise); if the
             scalar callback is not supplied here (NULL), this argument can
             also be set to NULL.
         coefficient_callback (object): Optional user-defined batched
@@ -1508,7 +1634,9 @@ cpdef operator_term_append_matrix_product_batch(intptr_t handle, intptr_t operat
             batched scalar gradient callback function which can be called
             later to compute the gradients of the batched complex scalar
             coefficients with respect to the batched user-defined real
-            parameters, or NULL.
+            parameters, or NULL. A gradient callback requires a
+            coefficient callback (``CUDENSITYMAT_STATUS_INVALID_VALUE``
+            otherwise).
 
     .. seealso:: `cudensitymatOperatorTermAppendMatrixProductBatch`
     """
@@ -1542,7 +1670,7 @@ cpdef operator_term_append_mpo_product(intptr_t handle, intptr_t operator_term, 
             - a Python sequence of :class:`int`\s (as pointer addresses).
         mpo_conjugation (object): Hermitian conjugation status of each MPO
             in the MPO product (zero means normal, positive integer means
-            conjugate-transposed). It can be:
+            conjugate-transposed), or NULL (no conjugation). It can be:
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int32_t``.
@@ -1556,7 +1684,7 @@ cpdef operator_term_append_mpo_product(intptr_t handle, intptr_t operator_term, 
         mode_action_duality (object): Duality status of each mode action,
             that is, whether the action applies to a ket mode of the
             quantum state (value zero) or a bra mode of the quantum state
-            (positive value). It can be:
+            (positive value), which must be zero for MPS states. It can be:
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of ``int32_t``.
@@ -1569,10 +1697,11 @@ cpdef operator_term_append_mpo_product(intptr_t handle, intptr_t operator_term, 
             a product of the constant coefficient and the result of the
             scalar callback function, if defined.
         coefficient_gradient_callback (object): Optional user-defined
-            scalar gradient callback function function which can be called
-            later to compute the gradients of the complex scalar
-            coefficient with respect to the user-defined real parameters,
-            or NULL.
+            scalar gradient callback function which can be called later to
+            compute the gradients of the complex scalar coefficient with
+            respect to the user-defined real parameters, or NULL. A
+            gradient callback requires a coefficient callback
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise).
 
     .. seealso:: `cudensitymatOperatorTermAppendMPOProduct`
     """
@@ -1660,7 +1789,9 @@ cpdef operator_append_term(intptr_t handle, intptr_t superoperator, intptr_t ope
         coefficient_gradient_callback (object): Optional user-defined
             scalar gradient callback function which can be called later to
             compute the gradients of the complex scalar coefficient with
-            respect to the user-defined real parameters, or NULL.
+            respect to the user-defined real parameters, or NULL. A
+            gradient callback requires a coefficient callback
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise).
 
     .. seealso:: `cudensitymatOperatorAppendTerm`
     """
@@ -1695,8 +1826,11 @@ cpdef operator_append_term_batch(intptr_t handle, intptr_t superoperator, intptr
             appended batch of operator terms (of length ``batch_size``).
             Each coefficient will be a product of a static coefficient and
             a dynamic coefficient generated by the coefficient callback
-            during the computation phase. If the scalar callback is not
-            supplied here (NULL), this argument can also be set to NULL.
+            during the computation phase, which writes this array. It is
+            required with a coefficient callback
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise); if the
+            scalar callback is not supplied here (NULL), this argument can
+            also be set to NULL.
         coefficient_callback (object): Optional user-defined batched
             complex scalar callback function which can be called later to
             update the array of scalar coefficients associated with the
@@ -1708,7 +1842,9 @@ cpdef operator_append_term_batch(intptr_t handle, intptr_t superoperator, intptr
             batched scalar gradient callback function which can be called
             later to compute the gradients of the batched complex scalar
             coefficients with respect to the batched user-defined real
-            parameters, or NULL.
+            parameters, or NULL. A gradient callback requires a
+            coefficient callback (``CUDENSITYMAT_STATUS_INVALID_VALUE``
+            otherwise).
 
     .. seealso:: `cudensitymatOperatorAppendTermBatch`
     """
@@ -1982,10 +2118,17 @@ cpdef operator_prepare_action(intptr_t handle, intptr_t superoperator, intptr_t 
             actual quantum state acted on during computation may be
             different, but it has to be of the same shape, kind, and
             factorization structure (topology, bond dimensions, etc).
-        compute_type (ComputeType): Desired compute type.
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``).
         workspace_size_limit (size_t): Workspace buffer size limit
-            (bytes).
-        workspace (intptr_t): Empty workspace descriptor on entrance. The
+            (bytes), which must be positive. A limit too small for the
+            computation returns
+            ``CUDENSITYMAT_STATUS_INSUFFICIENT_WORKSPACE``, or
+            ``CUDENSITYMAT_STATUS_INVALID_VALUE`` when it cannot hold the
+            intermediate data of the computation; on a distributed library
+            context, the processes whose own preparation succeeded return
+            ``CUDENSITYMAT_STATUS_DISTRIBUTED_FAILURE`` in that case.
+        workspace (intptr_t): Workspace descriptor, reset by Prepare. The
             workspace size required for the computation will be set on
             exit.
         stream (intptr_t): CUDA stream.
@@ -2004,7 +2147,10 @@ cpdef operator_compute_action(intptr_t handle, intptr_t superoperator, double ti
         handle (intptr_t): Library handle.
         superoperator (intptr_t): Operator.
         time (double): Time value.
-        batch_size (int64_t): Batch size (>=1).
+        batch_size (int64_t): Batch size (>=1), which must equal the batch
+            size of every batched component (coefficient or operator) of
+            the operator (``CUDENSITYMAT_STATUS_INVALID_VALUE``
+            otherwise).
         num_params (int32_t): Number of variable parameters defined by the
             user.
         params (intptr_t): GPU-accessible pointer to an F-order 2d-array
@@ -2041,10 +2187,17 @@ cpdef operator_prepare_action_backward_diff(intptr_t handle, intptr_t superopera
             during computation may be different, but it has to be of the
             same shape, kind, and factorization structure (topology, bond
             dimensions, etc).
-        compute_type (ComputeType): Desired compute type.
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``). The backward differentiation
+            is prepared on the operator action prepared with this compute
+            type for quantum states of the same kind, shape, and
+            structure. If ``cudensitymatOperatorPrepareAction`` prepared
+            the operator action for such quantum states, the compute type
+            must be the one of its last successful call (otherwise
+            ``CUDENSITYMAT_STATUS_INVALID_VALUE`` is returned).
         workspace_size_limit (size_t): Workspace buffer size limit
-            (bytes).
-        workspace (intptr_t): Empty workspace descriptor on entrance. The
+            (bytes), which must be positive.
+        workspace (intptr_t): Workspace descriptor, reset by Prepare. The
             workspace size required for the computation will be set on
             exit.
         stream (intptr_t): CUDA stream.
@@ -2063,7 +2216,9 @@ cpdef operator_compute_action_backward_diff(intptr_t handle, intptr_t superopera
         handle (intptr_t): Library handle.
         superoperator (intptr_t): Operator.
         time (double): Time value.
-        batch_size (int64_t): Batch size (>=1).
+        batch_size (int64_t): Batch size (>=1), which must equal the batch
+            size of the quantum states
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise).
         num_params (int32_t): Number of variable real parameters defined
             by the user.
         params (intptr_t): GPU-accessible pointer to an F-order 2d-array
@@ -2159,7 +2314,7 @@ cpdef get_state_fitting_attribute_dtype(int attr):
         The data type of the queried attribute.
 
     .. note:: This API has no C counterpart and is a convenient helper for
-        allocating memory for :func:`operator_action_configure`.
+        allocating memory for :func:`operator_action_configure`, :func:`state_accumulation_configure`.
     """
     return state_fitting_attribute_sizes[attr]
 
@@ -2201,10 +2356,21 @@ cpdef operator_action_prepare(intptr_t handle, intptr_t operator_action, state_i
         state_out (intptr_t): Updated output quantum state (or a batch)
             which accumulates the (aggregate) operator(s) action on all
             input quantum state(s).
-        compute_type (ComputeType): Desired compute type.
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``). The fitting of the action on
+            MPS states honors it as documented for the computations on
+            matrix product states in ``cudensitymatComputeType_t``.
+            Preparing another object with a different compute type does
+            not affect this object.
         workspace_size_limit (size_t): Workspace buffer size limit
-            (bytes).
-        workspace (intptr_t): Empty workspace descriptor on entrance. The
+            (bytes), which must be positive. For MPS states, the limit is
+            currently not enforced: the reported workspace size may exceed
+            it, and a limit too small for the computation returns
+            ``CUDENSITYMAT_STATUS_INVALID_VALUE`` (or
+            ``CUDENSITYMAT_STATUS_CUTENSORNET_ERROR``), not
+            ``CUDENSITYMAT_STATUS_INSUFFICIENT_WORKSPACE`` as in
+            :func:`state_accumulation_prepare`, which enforces its limit.
+        workspace (intptr_t): Workspace descriptor, reset by Prepare. The
             workspace size required for the computation will be set on
             exit.
         stream (intptr_t): CUDA stream.
@@ -2290,10 +2456,13 @@ cpdef expectation_prepare(intptr_t handle, intptr_t expectation, intptr_t state,
         expectation (intptr_t): Expectation value object.
         state (intptr_t): Representative quantum state (or a batch of
             quantum states).
-        compute_type (ComputeType): Desired compute type.
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``).
         workspace_size_limit (size_t): Workspace buffer size limit
-            (bytes).
-        workspace (intptr_t): Empty workspace descriptor on entrance. The
+            (bytes), which must be positive. A required workspace size
+            above it returns
+            ``CUDENSITYMAT_STATUS_INSUFFICIENT_WORKSPACE``.
+        workspace (intptr_t): Workspace descriptor, reset by Prepare. The
             workspace size required for the computation will be set on
             exit.
         stream (intptr_t): CUDA stream.
@@ -2339,9 +2508,12 @@ cpdef intptr_t create_operator_spectrum(intptr_t handle, intptr_t superoperator,
         handle (intptr_t): Library handle.
         superoperator (intptr_t): Operator (cannot be batched).
         is_hermitian (int32_t): Specifies whether the operator is
-            Hermitian (!=0) or not (0).
-        spectrum_kind (OperatorSpectrumKind): Requested kind of the eigen-
-            spectrum computation.
+            Hermitian (!=0) or not (0). Only Hermitian operators are
+            supported.
+        spectrum_kind (OperatorSpectrumKind): Requested kind of the
+            eigen-spectrum computation:
+            ``CUDENSITYMAT_OPERATOR_SPECTRUM_LARGEST_REAL`` or
+            ``CUDENSITYMAT_OPERATOR_SPECTRUM_SMALLEST_REAL``.
 
     Returns:
         intptr_t: Eigen-spectrum computation object.
@@ -2421,13 +2593,15 @@ cpdef operator_spectrum_prepare(intptr_t handle, intptr_t spectrum, int32_t max_
         handle (intptr_t): Library handle.
         spectrum (intptr_t): Eigen-spectrum computation object.
         max_eigen_states (int32_t): Maximum number of eigen-pairs to
-            compute.
+            compute (positive).
         state (intptr_t): Representative quantum state (cannot be
             batched).
-        compute_type (ComputeType): Desired compute type.
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``).
         workspace_size_limit (size_t): Workspace buffer size limit
-            (bytes).
-        workspace (intptr_t): Empty workspace descriptor on entrance. The
+            (bytes), which must be positive. A required workspace size
+            above it returns ``CUDENSITYMAT_STATUS_INVALID_VALUE``.
+        workspace (intptr_t): Workspace descriptor, reset by Prepare. The
             workspace buffer sizes required for the computation will be
             set on return.
         stream (intptr_t): CUDA stream.
@@ -2455,12 +2629,19 @@ cpdef operator_spectrum_compute(intptr_t handle, intptr_t spectrum, double time,
         num_eigen_states (int32_t): Actual number of eigenstates to
             compute, which must not exceed the value of the
             ``maxEigenStates`` parameter provided during the preparation
-            of the eigen-spectrum computation object.
-        eigenstates (object): Quantum eigenstates (cannot be batched). The
-            initial values of the provided quantum states will be used as
-            the initial guesses for the first Krylov subspace block (if
-            the block size is smaller than the number of requested
-            eigenstates, only the leading quantum states will be used). It can be:
+            of the eigen-spectrum computation object, must not exceed the
+            Hilbert-space dimension, and must be at least the minimal
+            block size
+            (``CUDENSITYMAT_OPERATOR_SPECTRUM_CONFIG_MIN_BLOCK_SIZE``);
+            ``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise.
+        eigenstates (object): Quantum eigenstates (cannot be batched),
+            mutually congruent and of the data type of the prepared
+            quantum state (``CUDENSITYMAT_STATUS_INVALID_VALUE``
+            otherwise). The initial values of the provided quantum states
+            will be used as the initial guesses for the first Krylov
+            subspace block (if the block size is smaller than the number
+            of requested eigenstates, only the leading quantum states will
+            be used). It can be:
 
             - an :class:`int` as the pointer address to the array, or
             - a Python sequence of :class:`int`\s (as pointer addresses).
@@ -2470,17 +2651,12 @@ cpdef operator_spectrum_compute(intptr_t handle, intptr_t spectrum, double time,
             state and operator).
         tolerances (intptr_t): Pointer to an F-order array of shape
             [num_eigen_states, batch_size] in CPU-accessible RAM. On
-            input, the desired solver convergence tolerances for all
-            eigen-states; on output, the actually achieved solver
-            convergence residual norms (which may differ from the
-            requested values in either direction). These characterize
-            solver convergence, not the representation error of the
-            returned state. For the full-state solver they coincide with
-            the eigenpair residual ||H x - E x||; for split (DMRG / shift-
-            invert) solvers the returned value is the local per-site
-            solver residual, NOT the global ||H|psi> - E|psi>||. The
-            representation error is a separate quantity (dedicated query,
-            when available).
+            input, the requested convergence tolerances on the eigenpair
+            residual norms ||H x - E x|| for all eigen-states; on output,
+            the achieved eigenpair residual norms (which may differ from
+            the requested values in either direction). Reaching the
+            maximal number of restarts without convergence is not an
+            error: the output tolerances then exceed the requested ones.
         workspace (intptr_t): Allocated workspace descriptor.
         stream (intptr_t): CUDA stream.
 
@@ -2698,7 +2874,8 @@ cpdef intptr_t create_time_propagation(intptr_t handle, intptr_t superoperator, 
         handle (intptr_t): Library handle.
         superoperator (intptr_t): Operator.
         is_hermitian (int32_t): Specifies whether the operator is
-            Hermitian (!=0) or not (0).
+            Hermitian (!=0) or not (0). Only Hermitian operators are
+            supported: 0 returns ``CUDENSITYMAT_STATUS_NOT_SUPPORTED``.
         scope_kind (TimePropagationScopeKind): Requested propagation
             scope.
         approach_kind (TimePropagationApproachKind): Requested propagation
@@ -2783,12 +2960,29 @@ cpdef time_propagation_prepare(intptr_t handle, intptr_t time_propagation, intpt
             time propagation.
         state_out (intptr_t): Representative output quantum state for the
             time propagation.
-        compute_type (ComputeType): Desired compute type.
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``). The time propagation of MPS
+            states honors it as documented for the computations on matrix
+            product states in ``cudensitymatComputeType_t``. Preparing
+            another time propagation object with a different compute type
+            does not affect this object.
+            ``cudensitymatTimePropagationCompute`` uses the compute type
+            of the last call of this function for the time propagation
+            object. A failed call (including one rejecting its arguments)
+            leaves the time propagation object unprepared:
+            ``cudensitymatTimePropagationCompute`` then returns
+            ``CUDENSITYMAT_STATUS_INVALID_VALUE`` until the next
+            successful call of this function.
         workspace_size_limit (size_t): Workspace buffer size limit
-            (bytes).
-        workspace (intptr_t): Empty workspace descriptor on entrance. The
+            (bytes), which must be positive
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise). A limit too
+            small for the computation returns
+            ``CUDENSITYMAT_STATUS_INSUFFICIENT_WORKSPACE``.
+        workspace (intptr_t): Workspace descriptor, reset by Prepare. The
             workspace size required for the computation will be set on
-            exit.
+            exit. A nonzero host workspace size
+            (``CUDENSITYMAT_MEMSPACE_HOST``) may also be reported (see
+            :func:`workspace_get_memory_size`).
         stream (intptr_t): CUDA stream.
 
     .. seealso:: `cudensitymatTimePropagationPrepare`
@@ -2804,19 +2998,23 @@ cpdef time_propagation_compute(intptr_t handle, intptr_t time_propagation, doubl
     Args:
         handle (intptr_t): Library handle.
         time_propagation (intptr_t): Time propagation object.
-        time_step_real (double): Real part of time step for propagation.
+        time_step_real (double): Real part of time step for propagation,
+            which must be finite.
         time_step_imag (double): Imaginary part of time step for
-            propagation.
-        time (double): Time value.
-        batch_size (int64_t): Batch size (==1).
+            propagation, which must be finite.
+        time (double): Time value, which must be finite
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise).
+        batch_size (int64_t): Batch size, which must be 1.
         num_params (int32_t): Number of variable parameters defined by the
             user.
         params (intptr_t): GPU-accessible pointer to an F-order 2d-array
             of user-defined real parameter values: params[num_params,
             batch_size].
-        state_in (intptr_t): Input quantum state (can be batched).
-        state_out (intptr_t): Time propagated output quantum state (can be
+        state_in (intptr_t): Input quantum state (an MPS state, not
             batched).
+        state_out (intptr_t): Time propagated output quantum state (an MPS
+            state, not batched), which may be the same quantum state as
+            ``state_in``.
         workspace (intptr_t): Allocated workspace descriptor.
         stream (intptr_t): CUDA stream.
 
@@ -3315,13 +3513,22 @@ cpdef eigen_decomposition_prepare(intptr_t handle, intptr_t eigen_decomposition,
         max_eigen_states (int32_t): Maximum number of eigen-pairs to
             compute.
         state (intptr_t): Representative quantum state (cannot be
-            batched).
-        compute_type (ComputeType): Desired compute type.
+            batched). A dense quantum state returns
+            ``CUDENSITYMAT_STATUS_INVALID_VALUE``.
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``).
         workspace_size_limit (size_t): Workspace buffer size limit
-            (bytes).
-        workspace (intptr_t): Empty workspace descriptor on entrance. The
-            workspace buffer sizes required for the computation will be
-            set on return.
+            (bytes), which must be positive
+            (``CUDENSITYMAT_STATUS_INVALID_VALUE`` otherwise). A limit too
+            small for the computation returns
+            ``CUDENSITYMAT_STATUS_INVALID_VALUE`` (or
+            ``CUDENSITYMAT_STATUS_CUTENSORNET_ERROR``), not
+            ``CUDENSITYMAT_STATUS_INSUFFICIENT_WORKSPACE``.
+        workspace (intptr_t): Workspace descriptor, reset by a successful
+            Prepare. The workspace buffer sizes required for the
+            computation will be set on return. A nonzero host workspace
+            size (``CUDENSITYMAT_MEMSPACE_HOST``) may also be reported
+            (see :func:`workspace_get_memory_size`).
         stream (intptr_t): CUDA stream.
 
     .. seealso:: `cudensitymatEigenDecompositionPrepare`
@@ -3361,28 +3568,35 @@ cpdef eigen_decomposition_compute(intptr_t handle, intptr_t eigen_decomposition,
             GPU-accessible RAM (same data type as used by the quantum
             state and operator). For the shift-invert DMRG split kind, the
             input value is the target energy sigma (the returned eigenpair
-            is the one whose eigenvalue is nearest sigma); it is ignored
-            on input by other split kinds/approaches. On output, holds the
-            computed eigenvalue(s).
+            is the one whose eigenvalue is nearest sigma), which must be
+            finite and real (a non-finite value or a nonzero imaginary
+            part returns ``CUDENSITYMAT_STATUS_INVALID_VALUE`` at
+            Compute); it is ignored on input by other split
+            kinds/approaches. On output, holds the computed eigenvalue(s).
         tolerances (intptr_t): Pointer to an F-order array of shape
-            [num_eigen_states, batch_size] in CPU-accessible RAM. On
-            input, the desired solver convergence tolerances for all
-            eigen-states; on output, the actually achieved solver
-            convergence residual norms (which may differ from the
-            requested values in either direction). These characterize
-            solver convergence, not the representation error of the
-            returned state. For the full-state solver they coincide with
-            the eigenpair residual ||H x - E x||; for split (DMRG / shift-
-            invert) solvers the returned value is the local per-site
-            solver residual, NOT the global ||H|psi> - E|psi>||. The
-            representation error is a separate quantity (dedicated query,
-            when available). For shift-invert DMRG specifically, the input
-            value is the requested per-site relative normal-equation
-            tolerance. On output it is the maximum achieved absolute post-
-            insertion (and, for 2-site updates, post-truncation) local
-            normal-equation residual over every region in the final
-            complete fitting sweep of the final outer iteration. It is not
-            the achieved outer energy-difference metric.
+            [num_eigen_states, batch_size] in CPU-accessible RAM. These
+            values characterize the convergence of the local (per-site)
+            solves, not the global residual ||H|psi> - E|psi>|| and not
+            the representation error of the returned state. For the
+            ground-state DMRG split kind, the input value is the residual
+            tolerance of each local Krylov eigensolve, and the output
+            value is the residual of the last local eigensolve; the sweeps
+            stop when the energy changes by less than
+            ``CUDENSITYMAT_EIGEN_SPLIT_SCOPE_DMRG_ENERGY_TOLERANCE``
+            between consecutive sweeps or after
+            ``CUDENSITYMAT_EIGEN_SPLIT_SCOPE_DMRG_MAX_SWEEPS`` sweeps. For
+            shift-invert DMRG, the input value is the requested per-site
+            relative normal-equation tolerance. On output it is the
+            maximum achieved absolute post-insertion (and, for 2-site
+            updates, post-truncation) local normal-equation residual over
+            every region in the final complete fitting sweep of the final
+            outer iteration. It is not the achieved outer
+            energy-difference metric; the outer power iterations stop when
+            the Rayleigh quotient changes by less than
+            ``CUDENSITYMAT_EIGEN_SPLIT_SCOPE_DMRG_ENERGY_TOLERANCE`` or
+            after
+            ``CUDENSITYMAT_EIGEN_SPLIT_SCOPE_DMRG_MAX_POWER_ITERATIONS``
+            iterations.
         workspace (intptr_t): Allocated workspace descriptor.
         stream (intptr_t): CUDA stream.
 
@@ -3525,6 +3739,479 @@ cpdef matrix_operator_dense_local_attach_buffer(intptr_t handle, intptr_t matrix
     """
     with nogil:
         __status__ = cudensitymatMatrixOperatorDenseLocalAttachBuffer(<const Handle>handle, <MatrixOperator>matrix_operator, <void*>buffer, buffer_size)
+    check_status(__status__)
+
+
+cpdef intptr_t create_state_accumulation(intptr_t handle) except? 0:
+    """Creates a state accumulation object, which accumulates a quantum state (or a batch of quantum states) into another quantum state of the same representation: stateOut = stateOut + alpha \* stateIn.
+
+    Args:
+        handle (intptr_t): Library handle.
+
+    Returns:
+        intptr_t: State accumulation object.
+
+    .. seealso:: `cudensitymatCreateStateAccumulation`
+    """
+    cdef StateAccumulation accumulation
+    with nogil:
+        __status__ = cudensitymatCreateStateAccumulation(<const Handle>handle, &accumulation)
+    check_status(__status__)
+    return <intptr_t>accumulation
+
+
+cpdef destroy_state_accumulation(intptr_t accumulation):
+    """Destroys the state accumulation object.
+
+    Args:
+        accumulation (intptr_t): State accumulation object.
+
+    .. seealso:: `cudensitymatDestroyStateAccumulation`
+    """
+    with nogil:
+        __status__ = cudensitymatDestroyStateAccumulation(<StateAccumulation>accumulation)
+    check_status(__status__)
+
+
+cpdef state_accumulation_configure(intptr_t handle, intptr_t accumulation, int attribute, intptr_t attribute_value, size_t attribute_size):
+    """Configures the state accumulation object with a state-fitting configuration attribute.
+
+    Args:
+        handle (intptr_t): Library handle.
+        accumulation (intptr_t): State accumulation object.
+        attribute (StateFittingAttribute): Attribute to set.
+        attribute_value (intptr_t): Pointer to the attribute value.
+        attribute_size (size_t): Size of the attribute value in bytes.
+
+    .. note:: To compute the attribute size, use the itemsize of the corresponding data
+        type, which can be queried using :func:`get_state_fitting_attribute_dtype`.
+
+    .. seealso:: `cudensitymatStateAccumulationConfigure`
+    """
+    with nogil:
+        __status__ = cudensitymatStateAccumulationConfigure(<const Handle>handle, <StateAccumulation>accumulation, <_StateFittingAttribute>attribute, <const void*>attribute_value, attribute_size)
+    check_status(__status__)
+
+
+cpdef state_accumulation_prepare(intptr_t handle, intptr_t accumulation, intptr_t state_in, intptr_t state_out, int compute_type, size_t workspace_size_limit, intptr_t workspace, intptr_t stream):
+    """Prepares the state accumulation for the given input and output quantum states.
+
+    Args:
+        handle (intptr_t): Library handle.
+        accumulation (intptr_t): State accumulation object.
+        state_in (intptr_t): Input quantum state (or a batch of quantum
+            states).
+        state_out (intptr_t): Output quantum state (or a batch of quantum
+            states) which will accumulate the input quantum state.
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``): every compute type is accepted
+            for every data type. Dense quantum states are accumulated with
+            the default compute type of their data type
+            (``CUDENSITYMAT_COMPUTE_32F`` for ``CUDA_R_32F`` and
+            ``CUDA_C_32F``, ``CUDENSITYMAT_COMPUTE_64F`` for
+            ``CUDA_R_64F`` and ``CUDA_C_64F``). The ALS fitting of MPS
+            states honors the compute type as documented for the
+            computations on matrix product states in
+            ``cudensitymatComputeType_t`` (with the default compute type
+            of the data type as fallback).
+        workspace_size_limit (size_t): Workspace buffer size limit
+            (bytes), which must be positive. It is an inclusive limit on
+            the device scratch size: a minimum device scratch size above
+            it returns ``CUDENSITYMAT_STATUS_INSUFFICIENT_WORKSPACE``. On
+            success, the reported workspace sizes may exceed this limit
+            when an equivalent computation has already been prepared on
+            the same library context with a larger limit. A nonzero
+            workspace size reported by the workspace descriptor includes
+            an alignment headroom of 256 bytes in addition to the device
+            scratch size this limit bounds.
+        workspace (intptr_t): Workspace descriptor (must not be NULL),
+            reset by Prepare. The workspace size required for the
+            computation will be set on exit.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `cudensitymatStateAccumulationPrepare`
+    """
+    with nogil:
+        __status__ = cudensitymatStateAccumulationPrepare(<const Handle>handle, <StateAccumulation>accumulation, <const State>state_in, <const State>state_out, <_ComputeType>compute_type, workspace_size_limit, <WorkspaceDescriptor>workspace, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef state_accumulation_compute(intptr_t handle, intptr_t accumulation, intptr_t state_in, intptr_t state_out, intptr_t scaling_coefficients, intptr_t workspace, intptr_t stream):
+    """Computes the prepared state accumulation: state_out = state_out + alpha \* state_in.
+
+    Args:
+        handle (intptr_t): Library handle.
+        accumulation (intptr_t): State accumulation object.
+        state_in (intptr_t): Input quantum state (or a batch of quantum
+            states).
+        state_out (intptr_t): Output quantum state (or a batch of quantum
+            states) accumulating the input quantum state.
+        scaling_coefficients (intptr_t): Pointer to the scaling
+            coefficient(s) alpha in the GPU-accessible RAM (same data type
+            as used by the quantum states): for dense quantum states, an
+            array of scaling coefficients of dimension equal to the batch
+            size, one scaling coefficient per instance of the batch; for
+            MPS states, one scaling coefficient.
+        workspace (intptr_t): Allocated workspace descriptor.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `cudensitymatStateAccumulationCompute`
+    """
+    with nogil:
+        __status__ = cudensitymatStateAccumulationCompute(<const Handle>handle, <StateAccumulation>accumulation, <const State>state_in, <State>state_out, <const void*>scaling_coefficients, <WorkspaceDescriptor>workspace, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef intptr_t create_state_norm(intptr_t handle) except? 0:
+    """Creates a state norm object, which computes the squared norm < state | state > of a quantum state (or of every instance of a batch of quantum states).
+
+    Args:
+        handle (intptr_t): Library handle.
+
+    Returns:
+        intptr_t: State norm object.
+
+    .. seealso:: `cudensitymatCreateStateNorm`
+    """
+    cdef StateNorm norm
+    with nogil:
+        __status__ = cudensitymatCreateStateNorm(<const Handle>handle, &norm)
+    check_status(__status__)
+    return <intptr_t>norm
+
+
+cpdef destroy_state_norm(intptr_t norm):
+    """Destroys the state norm object.
+
+    Args:
+        norm (intptr_t): State norm object.
+
+    .. seealso:: `cudensitymatDestroyStateNorm`
+    """
+    with nogil:
+        __status__ = cudensitymatDestroyStateNorm(<StateNorm>norm)
+    check_status(__status__)
+
+
+cpdef state_norm_prepare(intptr_t handle, intptr_t norm, intptr_t state, int compute_type, size_t workspace_size_limit, intptr_t workspace, intptr_t stream):
+    """Prepares the state norm object for the given quantum state.
+
+    Args:
+        handle (intptr_t): Library handle.
+        norm (intptr_t): State norm object.
+        state (intptr_t): Quantum state (or a batch of quantum states).
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``), accepted for every data type.
+            The tensor network contractions of an MPS state honor it as
+            documented for ``cudensitymatComputeType_t`` (with the default
+            compute type of the data type as fallback), whereas a dense
+            quantum state is reduced with the default compute type of its
+            data type.
+        workspace_size_limit (size_t): Workspace buffer size limit
+            (bytes), which must be positive. It is an inclusive limit on
+            the device scratch size: a minimum device scratch size above
+            it returns ``CUDENSITYMAT_STATUS_INSUFFICIENT_WORKSPACE``. On
+            success, the reported workspace sizes may exceed this limit
+            when an equivalent computation has already been prepared on
+            the same library context with a larger limit. A nonzero
+            workspace size reported by the workspace descriptor includes
+            an alignment headroom of 256 bytes in addition to the device
+            scratch size this limit bounds.
+        workspace (intptr_t): Workspace descriptor (must not be NULL),
+            reset by Prepare. The workspace size required for the
+            computation will be set on exit.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `cudensitymatStateNormPrepare`
+    """
+    with nogil:
+        __status__ = cudensitymatStateNormPrepare(<const Handle>handle, <StateNorm>norm, <const State>state, <_ComputeType>compute_type, workspace_size_limit, <WorkspaceDescriptor>workspace, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef state_norm_compute(intptr_t handle, intptr_t norm, intptr_t state, intptr_t norm_value, intptr_t workspace, intptr_t stream):
+    """Computes the prepared squared norm < state | state > of the quantum state.
+
+    Args:
+        handle (intptr_t): Library handle.
+        norm (intptr_t): State norm object.
+        state (intptr_t): Quantum state (or a batch of quantum states).
+        norm_value (intptr_t): Pointer to the squared norm(s) in the
+            GPU-accessible RAM, in the real component type of the quantum
+            state (float for FP32 data types and double for FP64 data
+            types, complex data types included): one value per instance of
+            the batch for dense quantum states, one value for MPS states.
+        workspace (intptr_t): Allocated workspace descriptor.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `cudensitymatStateNormCompute`
+    """
+    with nogil:
+        __status__ = cudensitymatStateNormCompute(<const Handle>handle, <StateNorm>norm, <const State>state, <void*>norm_value, <WorkspaceDescriptor>workspace, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef intptr_t create_state_trace(intptr_t handle) except? 0:
+    """Creates a state trace object, which computes the trace of a quantum state (or of every instance of a batch of quantum states).
+
+    Args:
+        handle (intptr_t): Library handle.
+
+    Returns:
+        intptr_t: State trace object.
+
+    .. seealso:: `cudensitymatCreateStateTrace`
+    """
+    cdef StateTrace trace
+    with nogil:
+        __status__ = cudensitymatCreateStateTrace(<const Handle>handle, &trace)
+    check_status(__status__)
+    return <intptr_t>trace
+
+
+cpdef destroy_state_trace(intptr_t trace):
+    """Destroys the state trace object.
+
+    Args:
+        trace (intptr_t): State trace object.
+
+    .. seealso:: `cudensitymatDestroyStateTrace`
+    """
+    with nogil:
+        __status__ = cudensitymatDestroyStateTrace(<StateTrace>trace)
+    check_status(__status__)
+
+
+cpdef state_trace_prepare(intptr_t handle, intptr_t trace, intptr_t state, int compute_type, size_t workspace_size_limit, intptr_t workspace, intptr_t stream):
+    """Prepares the state trace object for the given quantum state.
+
+    Args:
+        handle (intptr_t): Library handle.
+        trace (intptr_t): State trace object.
+        state (intptr_t): Quantum state (or a batch of quantum states).
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``), accepted for every data type.
+            The tensor network contractions of an MPS state honor it as
+            documented for ``cudensitymatComputeType_t`` (with the default
+            compute type of the data type as fallback), whereas a dense
+            quantum state is reduced with the default compute type of its
+            data type.
+        workspace_size_limit (size_t): Workspace buffer size limit
+            (bytes), which must be positive. It is an inclusive limit on
+            the device scratch size: a minimum device scratch size above
+            it returns ``CUDENSITYMAT_STATUS_INSUFFICIENT_WORKSPACE``. On
+            success, the reported workspace sizes may exceed this limit
+            when an equivalent computation has already been prepared on
+            the same library context with a larger limit. A nonzero
+            workspace size reported by the workspace descriptor includes
+            an alignment headroom of 256 bytes in addition to the device
+            scratch size this limit bounds.
+        workspace (intptr_t): Workspace descriptor (must not be NULL),
+            reset by Prepare. The workspace size required for the
+            computation will be set on exit.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `cudensitymatStateTracePrepare`
+    """
+    with nogil:
+        __status__ = cudensitymatStateTracePrepare(<const Handle>handle, <StateTrace>trace, <const State>state, <_ComputeType>compute_type, workspace_size_limit, <WorkspaceDescriptor>workspace, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef state_trace_compute(intptr_t handle, intptr_t trace, intptr_t state, intptr_t trace_value, intptr_t workspace, intptr_t stream):
+    """Computes the prepared trace of the quantum state.
+
+    Args:
+        handle (intptr_t): Library handle.
+        trace (intptr_t): State trace object.
+        state (intptr_t): Quantum state (or a batch of quantum states).
+        trace_value (intptr_t): Pointer to the trace(s) in the
+            GPU-accessible RAM, in the data type of the quantum state: one
+            value per instance of the batch for dense quantum states, one
+            value for MPS states. The trace of a complex MPS state has an
+            exactly zero imaginary part.
+        workspace (intptr_t): Allocated workspace descriptor.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `cudensitymatStateTraceCompute`
+    """
+    with nogil:
+        __status__ = cudensitymatStateTraceCompute(<const Handle>handle, <StateTrace>trace, <const State>state, <void*>trace_value, <WorkspaceDescriptor>workspace, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef intptr_t create_state_inner_product(intptr_t handle) except? 0:
+    """Creates a state inner product object, which computes the inner product < stateLeft | stateRight > of two quantum states (or of every pair of corresponding instances of two batches of quantum states).
+
+    Args:
+        handle (intptr_t): Library handle.
+
+    Returns:
+        intptr_t: State inner product object.
+
+    .. seealso:: `cudensitymatCreateStateInnerProduct`
+    """
+    cdef StateInnerProduct inner_product
+    with nogil:
+        __status__ = cudensitymatCreateStateInnerProduct(<const Handle>handle, &inner_product)
+    check_status(__status__)
+    return <intptr_t>inner_product
+
+
+cpdef destroy_state_inner_product(intptr_t inner_product):
+    """Destroys the state inner product object.
+
+    Args:
+        inner_product (intptr_t): State inner product object.
+
+    .. seealso:: `cudensitymatDestroyStateInnerProduct`
+    """
+    with nogil:
+        __status__ = cudensitymatDestroyStateInnerProduct(<StateInnerProduct>inner_product)
+    check_status(__status__)
+
+
+cpdef state_inner_product_prepare(intptr_t handle, intptr_t inner_product, intptr_t state_left, intptr_t state_right, int compute_type, size_t workspace_size_limit, intptr_t workspace, intptr_t stream):
+    """Prepares the state inner product object for the given left and right quantum states.
+
+    Args:
+        handle (intptr_t): Library handle.
+        inner_product (intptr_t): State inner product object.
+        state_left (intptr_t): Left quantum state (or a batch of quantum
+            states), which is conjugated.
+        state_right (intptr_t): Right quantum state (or a batch of quantum
+            states).
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``), accepted for every data type.
+            The tensor network contractions of MPS states honor it as
+            documented for ``cudensitymatComputeType_t`` (with the default
+            compute type of the data type as fallback), whereas dense
+            quantum states are reduced with the default compute type of
+            their data type.
+        workspace_size_limit (size_t): Workspace buffer size limit
+            (bytes), which must be positive. It is an inclusive limit on
+            the device scratch size: a minimum device scratch size above
+            it returns ``CUDENSITYMAT_STATUS_INSUFFICIENT_WORKSPACE``. On
+            success, the reported workspace sizes may exceed this limit
+            when an equivalent computation has already been prepared on
+            the same library context with a larger limit. A nonzero
+            workspace size reported by the workspace descriptor includes
+            an alignment headroom of 256 bytes in addition to the device
+            scratch size this limit bounds.
+        workspace (intptr_t): Workspace descriptor (must not be NULL),
+            reset by Prepare. The workspace size required for the
+            computation will be set on exit.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `cudensitymatStateInnerProductPrepare`
+    """
+    with nogil:
+        __status__ = cudensitymatStateInnerProductPrepare(<const Handle>handle, <StateInnerProduct>inner_product, <const State>state_left, <const State>state_right, <_ComputeType>compute_type, workspace_size_limit, <WorkspaceDescriptor>workspace, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef state_inner_product_compute(intptr_t handle, intptr_t inner_product, intptr_t state_left, intptr_t state_right, intptr_t inner_product_value, intptr_t workspace, intptr_t stream):
+    """Computes the prepared inner product < state_left | state_right > of two quantum states.
+
+    Args:
+        handle (intptr_t): Library handle.
+        inner_product (intptr_t): State inner product object.
+        state_left (intptr_t): Left quantum state (or a batch of quantum
+            states), which is conjugated.
+        state_right (intptr_t): Right quantum state (or a batch of quantum
+            states).
+        inner_product_value (intptr_t): Pointer to the inner product(s) in
+            the GPU-accessible RAM, in the data type of the quantum
+            states: one value per pair of instances of the batches for
+            dense quantum states, one value for MPS states.
+        workspace (intptr_t): Allocated workspace descriptor.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `cudensitymatStateInnerProductCompute`
+    """
+    with nogil:
+        __status__ = cudensitymatStateInnerProductCompute(<const Handle>handle, <StateInnerProduct>inner_product, <const State>state_left, <const State>state_right, <void*>inner_product_value, <WorkspaceDescriptor>workspace, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef intptr_t create_state_scaling(intptr_t handle) except? 0:
+    """Creates a state scaling object, which multiplies a quantum state (or every instance of a batch of quantum states) by a scalar: state = alpha \* state.
+
+    Args:
+        handle (intptr_t): Library handle.
+
+    Returns:
+        intptr_t: State scaling object.
+
+    .. seealso:: `cudensitymatCreateStateScaling`
+    """
+    cdef StateScaling scaling
+    with nogil:
+        __status__ = cudensitymatCreateStateScaling(<const Handle>handle, &scaling)
+    check_status(__status__)
+    return <intptr_t>scaling
+
+
+cpdef destroy_state_scaling(intptr_t scaling):
+    """Destroys the state scaling object.
+
+    Args:
+        scaling (intptr_t): State scaling object.
+
+    .. seealso:: `cudensitymatDestroyStateScaling`
+    """
+    with nogil:
+        __status__ = cudensitymatDestroyStateScaling(<StateScaling>scaling)
+    check_status(__status__)
+
+
+cpdef state_scaling_prepare(intptr_t handle, intptr_t scaling, intptr_t state, int compute_type, size_t workspace_size_limit, intptr_t workspace, intptr_t stream):
+    """Prepares the state scaling object for the given quantum state.
+
+    Args:
+        handle (intptr_t): Library handle.
+        scaling (intptr_t): State scaling object.
+        state (intptr_t): Quantum state (or a batch of quantum states).
+        compute_type (ComputeType): Requested compute type (see
+            ``cudensitymatComputeType_t``), accepted for every data type.
+            Dense and MPS quantum states are always scaled in the
+            precision of the data type of the quantum state.
+        workspace_size_limit (size_t): Workspace buffer size limit
+            (bytes), which must be positive. It is an inclusive limit on
+            the device scratch size: a minimum device scratch size above
+            it returns ``CUDENSITYMAT_STATUS_INSUFFICIENT_WORKSPACE``.
+        workspace (intptr_t): Workspace descriptor (must not be NULL),
+            reset by Prepare. The workspace size required for the
+            computation will be set on exit.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `cudensitymatStateScalingPrepare`
+    """
+    with nogil:
+        __status__ = cudensitymatStateScalingPrepare(<const Handle>handle, <StateScaling>scaling, <const State>state, <_ComputeType>compute_type, workspace_size_limit, <WorkspaceDescriptor>workspace, <Stream>stream)
+    check_status(__status__)
+
+
+cpdef state_scaling_compute(intptr_t handle, intptr_t scaling, intptr_t state, intptr_t scaling_coefficients, intptr_t workspace, intptr_t stream):
+    """Computes the prepared scaling of the quantum state(s) by scalar factor(s): state = alpha \* state.
+
+    Args:
+        handle (intptr_t): Library handle.
+        scaling (intptr_t): State scaling object.
+        state (intptr_t): Quantum state (or a batch of quantum states).
+        scaling_coefficients (intptr_t): Pointer to the scaling
+            coefficient(s) alpha in the GPU-accessible RAM (same data type
+            as used by the quantum state): for dense quantum states, an
+            array of scaling coefficients of dimension equal to the batch
+            size, one scaling coefficient per instance of the batch; for
+            MPS states, one scaling coefficient.
+        workspace (intptr_t): Allocated workspace descriptor.
+        stream (intptr_t): CUDA stream.
+
+    .. seealso:: `cudensitymatStateScalingCompute`
+    """
+    with nogil:
+        __status__ = cudensitymatStateScalingCompute(<const Handle>handle, <StateScaling>scaling, <State>state, <const void*>scaling_coefficients, <WorkspaceDescriptor>workspace, <Stream>stream)
     check_status(__status__)
 
 ###############################################################################

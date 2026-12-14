@@ -17,6 +17,7 @@
 #include <chrono>
 #include <iostream>
 #include <cassert>
+#include <cstddef>
 
 
 // Number of times to perform operator action on a quantum state
@@ -183,11 +184,9 @@ void exampleWorkflow(cudensitymatHandle_t handle)
   if (verbose)
     std::cout << "Max workspace buffer size (bytes) = " << freeMem << std::endl;
 
-  // Allocate GPU storage for the workspace buffer
-  const std::size_t bufferVolume = freeMem / sizeof(NumericalType);
-  auto * workspaceBuffer = createArrayGPU<NumericalType>(bufferVolume);
-  if (verbose)
-    std::cout << "Allocated workspace buffer of size (bytes) = " << freeMem << std::endl;
+  // Allocate the workspace after querying the required size below
+  void * workspaceBuffer = nullptr;
+  std::size_t workspaceCapacity = 0;
 
   // Prepare the Liouvillian operator action on a quantum state (needs to be done only once)
   auto startTime = std::chrono::high_resolution_clock::now();
@@ -217,6 +216,11 @@ void exampleWorkflow(cudensitymatHandle_t handle)
   if (requiredBufferSize > freeMem) {
     std::cerr << "Error: Required workspace buffer size is greater than the available GPU free memory!\n";
     std::exit(1);
+  }
+
+  if (requiredBufferSize > 0) {
+    workspaceBuffer = createArrayGPU<std::byte>(requiredBufferSize);
+    workspaceCapacity = requiredBufferSize;
   }
 
   // Attach the workspace buffer to the workspace descriptor
@@ -298,6 +302,14 @@ void exampleWorkflow(cudensitymatHandle_t handle)
   if (requiredBufferSize > freeMem) {
     std::cerr << "Error: Required workspace buffer size is greater than the available GPU free memory!\n";
     std::exit(1);
+  }
+
+  // Backward differentiation may require more scratch than the forward action.
+  // The preceding forward work has completed before replacing this allocation.
+  if (requiredBufferSize > workspaceCapacity) {
+    destroyArrayGPU(workspaceBuffer);
+    workspaceBuffer = createArrayGPU<std::byte>(requiredBufferSize);
+    workspaceCapacity = requiredBufferSize;
   }
 
   // Attach the workspace buffer to the workspace descriptor

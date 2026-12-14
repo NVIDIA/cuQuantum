@@ -1,5 +1,4 @@
-# Copyright (c) 2023-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import copy
@@ -12,13 +11,16 @@ import numpy as np
 
 from nvmath.internal.utils import infer_object_package
 
-from cuquantum import MemoryLimitExceeded
+from cuquantum import ComputeType, MemoryLimitExceeded
+from cuquantum.bindings import cutensornet as cutn
 from cuquantum.tensornet import tensor
+from cuquantum.tensornet._internal import decomposition_utils
 from cuquantum.tensornet._internal.decomposition_utils import DECOMPOSITION_DTYPE_NAMES
 
 from .test_options import _OptionsBase, TestNetworkOptions
 from .utils.approxTN_utils import tensor_decompose, verify_split_QR, verify_split_SVD, SingularValueDegeneracyError
 from .utils.data import BACKEND_MEMSPACE, tensor_decomp_expressions
+from .utils.data import mismatched_svd_compute_type_cases, svd_compute_type_cases
 from .utils.helpers import DecomposeFactory
 from .utils.helpers import get_svd_methods_for_test
 from .utils.helpers import get_stream_for_backend
@@ -179,6 +181,37 @@ class TestDecomposeCorrectness(BaseDecomposeTester):
         return
     
 
+@pytest.mark.parametrize("dtype,compute_type", svd_compute_type_cases)
+class TestDecomposeComputeType(BaseDecomposeTester):
+
+    @pytest.mark.parametrize("max_extent", [None, 4])
+    def test_svd_compute_type(self, dtype, compute_type, max_extent):
+        decompose_expr = ('ijab->ixb,jax', [(4, 4, 4, 4)])
+        xp = self._get_xp(decompose_expr, dtype, compute_type, max_extent, "compute_type")
+        rng = self._get_rng(decompose_expr, xp, dtype, compute_type, max_extent, "compute_type")
+        method = tensor.SVDMethod(max_extent=max_extent, compute_type=compute_type)
+        self._run_decompose(decompose_expr, xp, dtype, "C", None, method, rng, blocking=True, return_info=True)
+
+    def test_svd_config_compute_type(self, dtype, compute_type):
+        handle = cutn.create()
+        svd_config = cutn.create_tensor_svd_config(handle)
+        try:
+            decomposition_utils.parse_svd_config(handle, svd_config, tensor.SVDMethod(compute_type=compute_type))
+            value = decomposition_utils.get_svd_config_info_scalar_attr(
+                handle, 'config', svd_config, cutn.TensorSVDConfigAttribute.COMPUTE_TYPE)
+            assert ComputeType(value.item()) == compute_type
+        finally:
+            cutn.destroy_tensor_svd_config(svd_config)
+            cutn.destroy(handle)
+
+
+@pytest.mark.parametrize("dtype,compute_type", mismatched_svd_compute_type_cases)
+def test_decompose_mismatched_compute_type_raises(dtype, compute_type):
+    operand = np.ones((4, 4), dtype=dtype)
+    with pytest.raises(ValueError, match=f"SVD compute_type {compute_type.name} is not supported for {dtype} operands"):
+        tensor.decompose('ij->ix,xj', operand, method=tensor.SVDMethod(compute_type=compute_type))
+
+
 def test_memory_limit():
     decompose_expr, shapes = ('ab->ax,xb', [(8, 8)])
     factory = DecomposeFactory(decompose_expr, np.random.default_rng(100), shapes=shapes)
@@ -271,6 +304,25 @@ class TestSVDMethod(_OptionsBase):
             options['gesvdr_oversampling'] = 4
             options['gesvdr_niters'] = 8
         self.create_options(options)
+
+
+    @pytest.mark.parametrize(
+        'compute_type', [None, *decomposition_utils.SVD_COMPUTE_TYPES]
+    )
+    def test_compute_type(self, compute_type):
+        self.create_options({'compute_type': compute_type})
+
+    @pytest.mark.parametrize(
+        'compute_type', [ComputeType.COMPUTE_4X16F, ComputeType.COMPUTE_TF32, ComputeType.COMPUTE_3XTF32]
+    )
+    def test_unsupported_compute_type(self, compute_type):
+        with pytest.raises(ValueError, match="compute_type"):
+            tensor.SVDMethod(compute_type=compute_type)
+
+    def test_compute_type_from_int(self):
+        method = tensor.SVDMethod(compute_type=int(ComputeType.COMPUTE_9X16BF))
+        assert method.compute_type is ComputeType.COMPUTE_9X16BF
+        assert "COMPUTE_9X16BF" in str(method)
 
 
 class TestSVDInfo(_OptionsBase):

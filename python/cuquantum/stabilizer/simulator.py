@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Pythonic API for cuStabilizer FrameSimulator."""
@@ -178,12 +177,12 @@ class Circuit:
 
     @property
     def num_measurements(self) -> int:
-        """Total measurement table rows: measurement gates plus herald leakage readouts."""
+        """Total measurement table rows: measurement gates plus leakage and loss herald readouts."""
         return self._get_attr(custab.CircuitAttribute.NUM_MEASUREMENT_BITS)
 
     @property
     def num_measurement_gates(self) -> int:
-        """Ordinary measurement readout rows (M, MX, MY, MR*); excludes herald leakage readouts."""
+        """Ordinary measurement readout rows (M, MX, MY, MR*); excludes herald readouts."""
         return self._get_attr(custab.CircuitAttribute.NUM_MEASUREMENT_GATES)
 
     @property
@@ -230,6 +229,20 @@ class Circuit:
     def num_leakage_readouts(self) -> int:
         """Number of herald leakage readout rows (``HERALD_LEAKAGE_EVENT`` targets)."""
         return self._get_attr(custab.CircuitAttribute.NUM_LEAKAGE_READOUTS)
+
+    @property
+    def num_loss_instructions(self) -> int:
+        """Total number of atom-loss instructions (``LOSS_*``, ``HERALD_LOSS_EVENT``).
+
+        The frame simulators reject a circuit with any; loss is simulated by the
+        tableau ensemble.
+        """
+        return self._get_attr(custab.CircuitAttribute.NUM_LOSS_INSTRUCTIONS)
+
+    @property
+    def has_loss(self) -> bool:
+        """Whether the circuit contains any atom-loss instruction."""
+        return self.num_loss_instructions > 0
 
     def __del__(self):
         """Clean up circuit and device buffer."""

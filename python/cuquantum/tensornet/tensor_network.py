@@ -20,6 +20,7 @@ import numpy as np
 
 from cuquantum.bindings import cutensornet as cutn
 from cuquantum.bindings.cutensornet import tensor_qualifiers_dtype
+from cuquantum.bindings._utils import ComputeType
 
 from nvmath import memory
 from nvmath.internal import utils as nvmath_utils
@@ -37,6 +38,7 @@ from ._internal.helpers import (
     check_and_set_options,
     create_output_tensor,
 )
+from ._internal.deprecation import resolve_execution_device_id, warn_contract_return_info, warn_future
 from ..memory import MemoryLimitExceeded
 
 
@@ -47,7 +49,7 @@ class InvalidNetworkState(Exception):
 class Network:
 
     """
-    Network(subscripts, *operands, qualifiers=None, options=None, stream=None)
+    Network(subscripts, *operands, qualifiers=None, options=None, execution=None, stream=None)
 
     Create a tensor network object specified as an Einstein summation expression.
 
@@ -92,6 +94,9 @@ class Network:
         options: Specify options for the tensor network as a :class:`cuquantum.tensornet.NetworkOptions` object. Alternatively, a `dict`
             containing the parameters for the ``NetworkOptions`` constructor can also be provided. If not specified,
             the value will be set to the default-constructed ``NetworkOptions`` object.
+        execution: CUDA execution options, provided as :class:`~cuquantum.tensornet.ExecutionCUDA`, a string ``"cuda"``,
+            or a ``dict`` of ``ExecutionCUDA`` constructor arguments. When the operands are on the CPU, ``device_id`` selects
+            the GPU used for execution. GPU operands select their own device. If omitted, CUDA device 0 is used for CPU operands.
         stream: Provide the CUDA stream to use for network construction, which is needed for stream-ordered operations such as allocating memory. Acceptable inputs include ``cudaStream_t`` (as
             Python :class:`int`), :class:`cuda.core.Stream` for NumPy operands, :class:`cupy.cuda.Stream` for CuPy operands, and :class:`torch.cuda.Stream` for PyTorch operands.
             If a stream is not provided, the current stream will be used.
@@ -215,13 +220,14 @@ class Network:
         as specifying options for the tensor network and the optimizer.
     """
 
-    def __init__(self, *operands, qualifiers=None, options=None, stream=None, allow_cpu_pathfinder = False):
+    def __init__(self, *operands, qualifiers=None, options=None, execution=None, stream=None, allow_cpu_pathfinder = False):
         """
-        __init__(subscripts, *operands, qualifiers=None, options=None, stream=None)
+        __init__(subscripts, *operands, qualifiers=None, options=None, execution=None, stream=None)
         """
 
         options = nvmath_utils.check_or_create_options(configuration.NetworkOptions, options, "network options")
         self.options = options
+        execution_device_id = resolve_execution_device_id(options, execution)
 
         # Get cuTensorNet version (as seen at run-time).
         cutn_ver = cutn.get_version()
@@ -247,7 +253,7 @@ class Network:
             if self.package == 'numpy':
                 self.package = 'cuda'
             self.network_location = 'cpu'
-            self.device_id = options.device_id
+            self.device_id = execution_device_id
 
         self.cpu_only = False
         stream_holder = None
@@ -376,19 +382,24 @@ class Network:
         self.network = cutn.create_network(self.handle)
         self._construct_network_graph()
 
-        # Set compute type
-        if options.compute_type is None:
-            self.compute_type = typemaps.NAME_TO_COMPUTE_TYPE[self.data_type]
-        else:
-            self.compute_type = options.compute_type
-            compute_type_dtype = cutn.get_network_attribute_dtype(cutn.NetworkAttribute.COMPUTE_TYPE)
-            compute_type_array = np.asarray([self.compute_type], dtype=compute_type_dtype)
+        # Set compute type; without one (or with COMPUTE_DEFAULT) the library default of the data type applies.
+        compute_type_dtype = cutn.get_network_attribute_dtype(cutn.NetworkAttribute.COMPUTE_TYPE)
+        if options.compute_type is not None:
+            compute_type_array = np.asarray([options.compute_type], dtype=compute_type_dtype)
             cutn.network_set_attribute(self.handle,
                                     self.network,
                                     cutn.NetworkAttribute.COMPUTE_TYPE,
                                     compute_type_array.ctypes.data,
                                     compute_type_array.dtype.itemsize)
-        self.logger.info(f"The compute type has been set to {self.compute_type}.")
+        # Report the compute type in effect: the network has its tensors, so the library resolves the default.
+        compute_type_array = np.zeros(1, dtype=compute_type_dtype)
+        cutn.network_get_attribute(self.handle,
+                                   self.network,
+                                   cutn.NetworkAttribute.COMPUTE_TYPE,
+                                   compute_type_array.ctypes.data,
+                                   compute_type_array.dtype.itemsize)
+        self.compute_type = ComputeType(int(compute_type_array[0]))
+        self.logger.info(f"The compute type has been set to {self.compute_type.name}.")
 
         self._set_tensor_memory('input')
         self._set_tensor_memory('output')
@@ -487,7 +498,7 @@ class Network:
         """
         what = kwargs['what']
         if self.operands is None:
-            raise RuntimeError(f"{what} cannot be performed if the input operands have been set to None. Use reset_operand() to set the desired input before using performing the {what.lower()}.")
+            raise RuntimeError(f"{what} cannot be performed after the operands have been released. Use reset_operands() to set the desired input before performing the {what.lower()}.")
 
     def _check_optimized(self, *args, **kwargs):
         """
@@ -844,7 +855,7 @@ class Network:
 
         # Special case worth optimizing (when the "optimize" option is not specified), as it's an extremely common use case with a trivial path.
         if binary_contraction_optimization:
-            optimize.path = [(0, 1)]
+            object.__setattr__(optimize, 'path', [(0, 1)])
 
         require_set_opt_info = False
         # Compute path (or set provided path).
@@ -889,7 +900,8 @@ class Network:
         slices = opt_info_ifc.sliced_mode_extent
         aux_modes = opt_info_ifc.intermediate_modes
         opt_info = configuration.OptimizerInfo(
-            largest_intermediate, opt_cost, path, slices, self.num_slices, aux_modes)
+            largest_intermediate=largest_intermediate, opt_cost=opt_cost, path=path, slices=slices,
+            num_slices=self.num_slices, intermediate_modes=aux_modes)
 
         # If we are not logging, avoid the overhead of creating the string representation of opt_info.
         if self.logger.handlers:
@@ -955,6 +967,10 @@ class Network:
             raise RuntimeError(f"Network constructed with no GPU device, autotune is disabled")
 
         message = check_autotune_params(iterations)
+        if iterations == 0:
+            warn_future("Network.autotune(iterations=0): an explicit value below 1 will raise ValueError in a future "
+                        "release. To skip autotuning, do not call autotune(); otherwise pass at least 1, or leave "
+                        "iterations unset for the default (3).")
         self.logger.info(message)
         if self.autotune_pref_ptr is None:
             self.autotune_pref_ptr = cutn.create_network_autotune_preference(self.handle)
@@ -1004,9 +1020,11 @@ class Network:
         """Reset the operands held by this :class:`Network` instance.
 
         This method has two use cases: (1) it can be used to provide new operands for execution when the
-        original operands are on the CPU, or (2) it can be used to release the internal reference to the previous operands and make their memory available for
-        other use by passing ``None`` for the ``operands`` argument. In this case, this method must be called again to provide the desired operands before another
+        original operands are on the CPU, or (2) after :meth:`release_operands`, it must be called to provide the desired operands before another
         call to execution APIs like :meth:`autotune`, :meth:`contract`, or :meth:`gradients`.
+
+        .. deprecated:: 26.12
+            Passing ``None`` to release the operands; use :meth:`release_operands` instead.
 
         This method is not needed when the operands reside on the GPU and in-place operations are used to update the operand values.
 
@@ -1023,11 +1041,10 @@ class Network:
                 If a stream is not provided, the current stream will be used.
         """
 
-        # Note the we don't need to invalidate cache workspace when setting operands to None, since this will be done when the operands are reset to new ones.
         if len(operands) == 1 and operands[0] is None:
-            self.operands_data = None
-            self.operands = None
-            self.logger.info(f"The operands have been reset to None.")
+            warn_future("Releasing the operands with Network.reset_operands(None) is deprecated and will raise in a future "
+                        "release; use Network.release_operands() instead.")
+            self.release_operands()
             return
 
         if len(operands) != len(self.inputs):
@@ -1089,6 +1106,21 @@ class Network:
         # The cache workspace is invalidated.
         cutn.workspace_purge_cache(self.handle, self.workspace_desc, cutn.Memspace.DEVICE)
         cutn.workspace_purge_cache(self.handle, self.workspace_desc, cutn.Memspace.HOST)
+
+    @nvmath_utils.precondition(_check_valid_network)
+    def release_operands(self):
+        """Release the internal reference to the operands, making their memory available for other use.
+
+        Contraction, autotuning, and gradient methods cannot be used until the operands are provided again with
+        :meth:`reset_operands`.
+
+        .. seealso::
+            :meth:`reset_operands`
+        """
+        # The cache workspace is invalidated when the operands are reset to new ones, not here.
+        self.operands_data = None
+        self.operands = None
+        self.logger.info("The operands have been released.")
 
     @nvmath_utils.precondition(_check_valid_network)
     @nvmath_utils.precondition(_check_valid_operands, "Contraction")
@@ -1238,6 +1270,15 @@ class Network:
 
         # Wrap output_gradient
         output_grad = tensor_wrapper.wrap_operand(output_gradient)
+        if output_grad.name != self.input_package:
+            warn_future(f"output_gradient must be from the same package as the operands ({self.input_package}); "
+                        f"given from {output_grad.name}, it is accepted now and will raise in a future release.")
+        operands_device_id = 'cpu' if self.network_location == 'cpu' else self.device_id
+        if output_grad.device_id != operands_device_id:
+            given = "the CPU" if output_grad.device_id == 'cpu' else f"device {output_grad.device_id}"
+            expected = "the CPU" if operands_device_id == 'cpu' else f"device {operands_device_id}"
+            warn_future(f"output_gradient must be on the same device as the operands ({expected}); "
+                        f"given on {given}, it is copied now and will raise in a future release.")
         if output_grad.device_id != self.device_id:
             output_grad = tensor_wrapper.to([output_grad], self.device_id, stream_holder)[0]
         if output_grad.shape != self.extents_out:
@@ -1366,9 +1407,9 @@ class Network:
         self.logger.info("The network resources have been released.")
 
 
-def contract(*operands, qualifiers=None, options=None, optimize=None, stream=None, return_info=False):
+def contract(*operands, qualifiers=None, options=None, optimize=None, execution=None, stream=None, return_info=False):
     r"""
-    contract(subscripts, *operands, options=None, optimize=None, stream=None, return_info=False)
+    contract(subscripts, *operands, options=None, optimize=None, execution=None, stream=None, return_info=False)
 
     Evaluate the Einstein summation convention on the operands.
 
@@ -1390,10 +1431,16 @@ def contract(*operands, qualifiers=None, options=None, optimize=None, stream=Non
         optimize :  This parameter specifies options for path optimization as an :class:`OptimizerOptions` object. Alternatively, a
             dictionary containing the parameters for the ``OptimizerOptions`` constructor can also be provided. If not
             specified, the value will be set to the default-constructed ``OptimizerOptions`` object.
+        execution : CUDA execution options, provided as :class:`~cuquantum.tensornet.ExecutionCUDA`, a string ``"cuda"``,
+            or a ``dict`` of ``ExecutionCUDA`` constructor arguments. When the operands are on the CPU, ``device_id`` selects
+            the GPU used for execution. GPU operands select their own device. If omitted, CUDA device 0 is used for CPU operands.
         stream: Provide the CUDA stream to use for the autotuning operation. Acceptable inputs include ``cudaStream_t``
             (as Python :class:`int`), :class:`cuda.core.Stream` for NumPy operands, :class:`cupy.cuda.Stream` for CuPy operands,
             and :class:`torch.cuda.Stream` for PyTorch operands. If a stream is not provided, the current stream will be used.
         return_info : If true, information about the best contraction order will also be returned.
+
+            .. deprecated:: 26.12
+                The result with ``return_info=True`` will change to ``(output, info)``, with the path as ``info.path``.
 
     Returns:
         If ``return_info`` is `False`, the output tensor (ndarray-like object) of the same type and on the same device
@@ -1457,12 +1504,17 @@ def contract(*operands, qualifiers=None, options=None, optimize=None, stream=Non
         Provide options for the tensor network:
 
         >>> from cuquantum.tensornet import NetworkOptions
-        >>> n = NetworkOptions(device_id=1)
+        >>> n = NetworkOptions(memory_limit='50%')
         >>> r = contract('ij,jk->ik', a, b, options=n)
 
         Alternatively, the options can be provided as a dict instead of a :class:`NetworkOptions` object:
 
-        >>> r = contract('ij,jk->ik', a, b, options={'device_id': 1})
+        >>> r = contract('ij,jk->ik', a, b, options={'memory_limit': '50%'})
+
+        Select the device used for operands on the CPU:
+
+        >>> from cuquantum.tensornet import ExecutionCUDA
+        >>> r = contract('ij,jk->ik', a, b, execution=ExecutionCUDA(device_id=1))
 
         Specify options for the optimizer:
 
@@ -1502,8 +1554,9 @@ def contract(*operands, qualifiers=None, options=None, optimize=None, stream=Non
         For PyTorch operands, this function **works like a native PyTorch operator** out of box that will be tracked by the
         autograd graph so as to enable backpropagation. The result ``r`` is a PyTorch tensor on the same device (``dev``) as
         the operands. To enable gradient computation, just set the target operands' ``requires_grad`` attribute to ``True``,
-        as usual. If ``stream`` is explicitly passed, the user must establish the stream ordering following the requirements
-        outlined in PyTorch's `CUDA Semantics <https://pytorch.org/docs/stable/notes/cuda.html>`_.
+        as usual. Only first-order gradients are supported, and the backward pass can run only once. If ``stream`` is
+        explicitly passed, the user must establish the stream ordering following the requirements outlined in PyTorch's
+        `CUDA Semantics <https://pytorch.org/docs/stable/notes/cuda.html>`_.
 
     .. doctest::
         :skipif: torch is None
@@ -1524,9 +1577,11 @@ def contract(*operands, qualifiers=None, options=None, optimize=None, stream=Non
         tensor([[6., 6., 6.],
                 [9., 9., 9.]], device='cuda:0')
     """
+    if return_info:
+        warn_contract_return_info()
 
     # Create network.
-    network = Network(*operands, qualifiers=qualifiers, options=options, stream=stream)
+    network = Network(*operands, qualifiers=qualifiers, options=options, execution=execution, stream=stream)
 
     # For PyTorch tensors, we ensure contract() is differentiable.
     if network.package == "torch":
@@ -1559,9 +1614,9 @@ def contract(*operands, qualifiers=None, options=None, optimize=None, stream=Non
     return output
 
 
-def contract_path(*operands, qualifiers=None, options=None, optimize=None):
+def contract_path(*operands, qualifiers=None, options=None, optimize=None, execution=None):
     """
-    contract_path(subscripts, *operands, options=None, optimize=None)
+    contract_path(subscripts, *operands, options=None, optimize=None, execution=None)
 
     Evaluate the "best" contraction order by allowing the creation of intermediate tensors.
 
@@ -1583,6 +1638,9 @@ def contract_path(*operands, qualifiers=None, options=None, optimize=None):
         optimize :  This parameter specifies options for path optimization as an :class:`OptimizerOptions` object. Alternatively, a
             dictionary containing the parameters for the ``OptimizerOptions`` constructor can also be provided. If not
             specified, the value will be set to the default-constructed ``OptimizerOptions`` object.
+        execution : CUDA execution options, provided as :class:`~cuquantum.tensornet.ExecutionCUDA`, a string ``"cuda"``,
+            or a ``dict`` of ``ExecutionCUDA`` constructor arguments. When the operands are on the CPU, ``device_id`` selects
+            the GPU used for execution. GPU operands select their own device. If omitted, CUDA device 0 is used for CPU operands.
 
     Returns:
         tuple: A 2-tuple (``path``, ``opt_info``):
@@ -1613,7 +1671,7 @@ def contract_path(*operands, qualifiers=None, options=None, optimize=None):
     """
 
     # Create network.
-    with Network(*operands, qualifiers=qualifiers, options=options, allow_cpu_pathfinder=True) as network:
+    with Network(*operands, qualifiers=qualifiers, options=options, execution=execution, allow_cpu_pathfinder=True) as network:
 
         # Compute path.
         path, opt_info = network.contract_path(optimize=optimize, prepare_contraction=False)

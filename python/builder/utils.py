@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import os
@@ -20,8 +19,7 @@ cuqnt_ver_major_minor = f"{cuqnt_py_ver_obj.major}.{cuqnt_py_ver_obj.minor}"
 del __version__, cuqnt_py_ver_obj, source_root
 
 
-# We can't assume users to have CTK installed via pip, so we really need this...
-# TODO(leofang): try /usr/local/cuda?
+# The bindings compile against the CUDA headers of the toolkit at $CUDA_PATH.
 try:
     cuda_path = os.environ['CUDA_PATH']
 except KeyError as e:
@@ -30,11 +28,7 @@ except KeyError as e:
 
 def check_cuda_version():
     try:
-        # We cannot do a dlopen and call cudaRuntimeGetVersion, because it
-        # requires GPUs. We also do not want to rely on the compiler utility
-        # provided in distutils (deprecated) or setuptools, as this is a very
-        # simple string parsing task.
-        # TODO: switch to cudaRuntimeGetVersion once it's fixed (nvbugs 3624208)
+        # Parse cuda.h rather than query the CUDA runtime, which would require a GPU.
         cuda_h = os.path.join(cuda_path, 'include', 'cuda.h')
         with open(cuda_h, 'r') as f:
             cuda_h = f.read()
@@ -50,7 +44,6 @@ def check_cuda_version():
         return str(ver // 1000) + '.' + str((ver % 100) // 10)
 
 
-# We support CUDA 12/13 starting 25.09
 cuda_ver = check_cuda_version()
 print("\n"+"*"*80)
 print("CUDA version:", cuda_ver)
@@ -77,5 +70,5 @@ class build_ext(_build_ext):
         super().build_extension(ext)
 
     def build_extensions(self):
-        self.parallel = 4  # use 4 threads
+        self.parallel = 4  # up to 4 extensions concurrently
         super().build_extensions()

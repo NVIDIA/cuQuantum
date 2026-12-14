@@ -12,7 +12,7 @@ Please visit the [NVIDIA cuQuantum Python documentation](https://docs.nvidia.com
 
 The build-time dependencies of the cuQuantum Python JAX package include:
 
-* Python 3.11+
+* Python 3.12+
 * CUDA Toolkit 12.x or 13.x
 * cmake>=3.22
 * jax[cuda12-local]>=0.8 for CUDA 12 or jax[cuda13-local]>=0.8 for CUDA 13
@@ -76,10 +76,10 @@ The CUDA version is detected automatically from `$CUDA_PATH` and the wheel will 
 
 Runtime dependencies of the cuQuantum Python JAX package include:
 
-* Python 3.11+
+* Python 3.12+
 * An NVIDIA GPU with compute capability 7.5+
 * CUDA Toolkit 12.x or 13.x
-* cuquantum-python-cu12~=26.11.0 for CUDA 12 or cuquantum-python-cu13~=26.11.0 for CUDA 13
+* cuquantum-python-cu12~=26.12.0 for CUDA 12 or cuquantum-python-cu13~=26.12.0 for CUDA 13
 * jax[cuda12-local]>=0.8 for CUDA 12 or jax[cuda13-local]>=0.8 for CUDA 13
 
 ## Developer Notes

@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 from abc import ABC, abstractmethod
@@ -10,6 +9,7 @@ from typing import Any, Callable, ClassVar, Mapping, Sequence, TYPE_CHECKING
 import numpy as np
 
 import cuquantum.bindings.cupauliprop as cupp
+import nvmath.internal.utils as nvmath_utils
 from nvmath.internal.tensor_wrapper import wrap_operand
 from ._internal import typemaps
 from ._internal.utils import is_c_contiguous
@@ -55,12 +55,16 @@ class _QuantumOperator(ABC):
         ...
 
     def _validate_against_num_qubits(self, num_qubits: int) -> None:
-        """Validate this operator's qubit indices against the target system size.
+        """Validate this operator's current qubit indices against the target system size.
 
-        The C-API operator constructors are not given ``num_qubits`` and so cannot
-        reject out-of-range qubit indices.  Subclasses that act on specific qubit
-        indices override this to perform the check before the C-API call.  The
-        default implementation is a no-op.
+        This runs before every application, so qubit indices reassigned after construction
+        are first checked as the constructor checks them (integers but not ``bool``,
+        non-negative, unique) and then against ``num_qubits``.  The C-API operator
+        constructors are not given the system size, and the C-API application functions
+        reject an out-of-range qubit index only with a generic ``INVALID_VALUE`` status,
+        so subclasses that act on specific qubit indices override this to check before
+        the C-API call and raise an error that names the index.  The default
+        implementation is a no-op.
         """
         pass
 
@@ -139,11 +143,13 @@ class _QuantumOperator(ABC):
                     attached = np.ascontiguousarray(grad_buf)
                     wrapped = wrap_operand(attached)
             location = "DEVICE" if hasattr(attached, '__cuda_array_interface__') else "HOST"
-            cupp.quantum_operator_attach_cotangent_buffer(
-                int(library_handle), ptr, wrapped.data_ptr,
-                wrapped.size * wrapped.itemsize,
-                typemaps.NAME_TO_DATA_TYPE[wrapped.dtype],
-                typemaps.MEM_SPACE_MAP[location])
+            # The cotangent-buffer C functions reject a handle whose device is not the current one.
+            with nvmath_utils.device_ctx(library_handle.device_id):
+                cupp.quantum_operator_attach_cotangent_buffer(
+                    int(library_handle), ptr, wrapped.data_ptr,
+                    wrapped.size * wrapped.itemsize,
+                    typemaps.NAME_TO_DATA_TYPE[wrapped.dtype],
+                    typemaps.MEM_SPACE_MAP[location])
             yield ptr, grad_buf
             if attached is not grad_buf:
                 # C finishes accumulating into a host buffer before it returns, so the copy is final.
@@ -182,6 +188,43 @@ def _normalize_qubit_indices(qubit_indices: Sequence[int]) -> list[int]:
     return normalized
 
 
+def _checked_qubit_indices(qubit_indices: Sequence[int]) -> list[int]:
+    """Normalize qubit indices with :func:`_normalize_qubit_indices`, rejecting negative or repeated ones.
+
+    Operators call this at construction and again on every application, so indices reassigned
+    after construction are checked as strictly and reach the C API as a list of plain ints (the
+    binding would read an ndarray's buffer directly, as contiguous int32).
+    """
+    indices = _normalize_qubit_indices(qubit_indices)
+    if any(i < 0 for i in indices):
+        raise ValueError(f"qubit_indices must be non-negative, got {indices}.")
+    if len(set(indices)) != len(indices):
+        raise ValueError(f"qubit_indices must be unique, got {indices}.")
+    return indices
+
+
+def _checked_qubit_index(qubit_index: int) -> int:
+    """The single-index counterpart of :func:`_checked_qubit_indices`."""
+    # Reject fractions rather than letting the C API truncate them onto another qubit.
+    if isinstance(qubit_index, bool) or not isinstance(qubit_index, (int, np.integer)):
+        raise TypeError(f"qubit_index must be an integer, got {qubit_index!r}.")
+    if qubit_index < 0:
+        raise ValueError(f"qubit_index must be non-negative, got {qubit_index}.")
+    return int(qubit_index)
+
+
+def _check_qubit_count(operator: str, num_qubits: int, qubit_indices: Sequence[int], hint: str = "") -> None:
+    """Raise unless ``qubit_indices`` holds one index per qubit that ``operator`` acts on.
+
+    The message is shared by all operators; ``hint``, if given, ends it.
+    """
+    if len(qubit_indices) != num_qubits:
+        raise ValueError(
+            f"{operator} acts on {num_qubits} qubit(s), but got {len(qubit_indices)} qubit index/indices: "
+            f"{list(qubit_indices)}{'; ' + hint if hint else ''}."
+        )
+
+
 def _pauli_kinds(pauli_string: Sequence[str]) -> list[int]:
     """The C Pauli kinds of the (case-insensitive) letters of a Pauli string."""
     unknown = [p for p in pauli_string if p not in typemaps.PAULI_MAP]
@@ -207,6 +250,8 @@ class PauliNoiseChannel(_QuantumOperator):
             Pauli strings not present in the dictionary are assumed to have zero probability.
             For single-qubit channels, valid keys are ``"I"``, ``"X"``, ``"Y"``, ``"Z"``.
             For two-qubit channels, valid keys are ``"II"``, ``"XI"``, ``"YI"``, ``"ZI"``, ``"IX"``, etc.
+            The constructor converts the mapping to a tuple of ``4**len(qubit_indices)`` probabilities in
+            :attr:`noise_paulis` order, which this attribute then holds; a reassigned value must use that form.
     """
 
     qubit_indices: Sequence[int]
@@ -222,11 +267,7 @@ class PauliNoiseChannel(_QuantumOperator):
             raise ValueError(f"Number of qubits must be 1 or 2, got {self._num_qubits}")
         # Normalize and validate the qubit indices up front (type / non-negativity /
         # uniqueness).
-        self.qubit_indices = _normalize_qubit_indices(self.qubit_indices)
-        if any(i < 0 for i in self.qubit_indices):
-            raise ValueError(f"qubit_indices must be non-negative, got {list(self.qubit_indices)}.")
-        if len(set(self.qubit_indices)) != len(self.qubit_indices):
-            raise ValueError(f"qubit_indices must be unique, got {list(self.qubit_indices)}.")
+        self.qubit_indices = _checked_qubit_indices(self.qubit_indices)
         ref_paulis = self._SINGLE_QUBIT_PAULIS if self._num_qubits == 1 else self._TWO_QUBIT_PAULIS
         # Validate up front: the user mapping is consumed only via ``.get()`` below.
         #
@@ -253,20 +294,20 @@ class PauliNoiseChannel(_QuantumOperator):
         )
 
     def _get_create_args(self) -> tuple[Callable[..., int], tuple[Any, ...]]:
-        # The C call reads as many qubit indices and probabilities as the qubit count fixed at
-        # construction implies, so reassigned fields must still match it.
-        if len(self.qubit_indices) != self._num_qubits:
-            raise ValueError(
-                f"This PauliNoiseChannel acts on {self._num_qubits} qubit(s) but qubit_indices now has "
-                f"{len(self.qubit_indices)}; create a new PauliNoiseChannel to change the number of qubits."
-            )
+        # Built from the fields on every application, so reassigned indices are checked as at
+        # construction. The C call reads as many qubit indices and probabilities as the qubit count
+        # fixed at construction implies, so reassigned fields must still match it.
+        qubit_indices = _checked_qubit_indices(self.qubit_indices)
+        _check_qubit_count(
+            "PauliNoiseChannel", self._num_qubits, qubit_indices,
+            "create a new PauliNoiseChannel to change the number of qubits")
         num_probabilities = 4 ** self._num_qubits
         if isinstance(self.noise_probabilities, Mapping) or len(self.noise_probabilities) != num_probabilities:
             raise ValueError(
                 f"noise_probabilities must hold {num_probabilities} probabilities in noise_paulis order; "
                 "a mapping is converted only at construction, so create a new PauliNoiseChannel to use one."
             )
-        return cupp.create_pauli_noise_channel_operator, (self._num_qubits, self.qubit_indices, self.noise_probabilities)
+        return cupp.create_pauli_noise_channel_operator, (self._num_qubits, qubit_indices, self.noise_probabilities)
 
     @property
     def noise_paulis(self) -> tuple[str, ...]:
@@ -278,7 +319,7 @@ class PauliNoiseChannel(_QuantumOperator):
         return 4 ** self._num_qubits
 
     def _validate_against_num_qubits(self, num_qubits: int) -> None:
-        for i in self.qubit_indices:
+        for i in _checked_qubit_indices(self.qubit_indices):
             if i >= num_qubits:
                 raise ValueError(
                     f"PauliNoiseChannel qubit index {i} is out of range for a "
@@ -317,18 +358,11 @@ class PauliRotationGate(_QuantumOperator):
         _pauli_kinds(self.pauli_string)
         # qubit_indices is None -> use the C-API default [0, 1, ..., num_qubits-1].
         # Otherwise normalize to a list of plain ints (avoids ambiguous truth-tests
-        # on array-like inputs) and validate length/range/uniqueness up front.
+        # on array-like inputs) and validate type/sign/uniqueness/length up front.
         if self.qubit_indices is not None:
-            self.qubit_indices = _normalize_qubit_indices(self.qubit_indices)
-            if len(self.qubit_indices) != self.num_qubits:
-                raise ValueError(
-                    f"len(qubit_indices)={len(self.qubit_indices)} != num_qubits={self.num_qubits} "
-                    f"(num_qubits is derived from len(pauli_string))."
-                )
-            if any(i < 0 for i in self.qubit_indices):
-                raise ValueError(f"qubit_indices must be non-negative, got {self.qubit_indices}.")
-            if len(set(self.qubit_indices)) != len(self.qubit_indices):
-                raise ValueError(f"qubit_indices must be unique, got {self.qubit_indices}.")
+            self.qubit_indices = _checked_qubit_indices(self.qubit_indices)
+            _check_qubit_count(
+                "PauliRotationGate", self.num_qubits, self.qubit_indices, "num_qubits is len(pauli_string)")
 
     @property
     def num_qubits(self) -> int:
@@ -340,9 +374,12 @@ class PauliRotationGate(_QuantumOperator):
         return 1
 
     def _validate_against_num_qubits(self, num_qubits: int) -> None:
-        # ``None`` is the C default ``[0, ..., len(pauli_string) - 1]``. Check that
-        # range here; the C packer is not given the system size.
-        indices = self.qubit_indices if self.qubit_indices is not None else range(self.num_qubits)
+        # ``None`` means the C default ``[0, ..., len(pauli_string) - 1]``; range-check it
+        # here too, so the error names the index rather than a C status.
+        if self.qubit_indices is None:
+            indices = range(self.num_qubits)
+        else:
+            indices = _checked_qubit_indices(self.qubit_indices)
         for i in indices:
             if i >= num_qubits:
                 raise ValueError(
@@ -351,17 +388,16 @@ class PauliRotationGate(_QuantumOperator):
                 )
 
     def _get_create_args(self) -> tuple[Callable[..., int], tuple[Any, ...]]:
-        # Built from the fields on every application, so reassigning them takes effect. The C call
-        # reads num_qubits entries of qubit_indices, so a reassigned string must keep their count.
-        if self.qubit_indices is not None and len(self.qubit_indices) != self.num_qubits:
-            raise ValueError(
-                f"len(qubit_indices)={len(self.qubit_indices)} != num_qubits={self.num_qubits} "
-                f"(num_qubits is derived from len(pauli_string))."
-            )
+        # Built from the fields on every application, so reassigning them takes effect and
+        # reassigned indices are checked as at construction. The C call reads num_qubits
+        # entries of qubit_indices, so a reassigned string must keep their count.
+        qubit_indices = None if self.qubit_indices is None else _checked_qubit_indices(self.qubit_indices)
+        if qubit_indices is not None:
+            _check_qubit_count("PauliRotationGate", self.num_qubits, qubit_indices, "num_qubits is len(pauli_string)")
         return cupp.create_pauli_rotation_gate_operator, (
             self.angle,
             self.num_qubits,
-            self.qubit_indices if self.qubit_indices is not None else 0,
+            qubit_indices if qubit_indices is not None else 0,
             _pauli_kinds(self.pauli_string),
         )
 
@@ -396,13 +432,9 @@ class CliffordGate(_QuantumOperator):
     def __post_init__(self):
         self._arity()  # validates the name
         # Normalize to a list of plain ints (also avoids ambiguous truth-tests on
-        # array-like inputs) and validate arity/range/uniqueness up front.
-        self.qubit_indices = _normalize_qubit_indices(self.qubit_indices)
+        # array-like inputs) and validate type/sign/uniqueness/arity up front.
+        self.qubit_indices = _checked_qubit_indices(self.qubit_indices)
         self._check_arity()
-        if any(i < 0 for i in self.qubit_indices):
-            raise ValueError(f"qubit_indices must be non-negative, got {list(self.qubit_indices)}.")
-        if len(set(self.qubit_indices)) != len(self.qubit_indices):
-            raise ValueError(f"qubit_indices must be unique, got {list(self.qubit_indices)}.")
 
     def _arity(self) -> int:
         """The number of qubits the named gate acts on. Raises for an unsupported name."""
@@ -415,19 +447,14 @@ class CliffordGate(_QuantumOperator):
         return 2 if name_upper in self._TWO_QUBIT_GATES else 1
 
     def _check_arity(self) -> None:
-        arity = self._arity()
-        if len(self.qubit_indices) != arity:
-            raise ValueError(
-                f"Clifford gate '{self.name}' acts on {arity} qubit(s), but got "
-                f"{len(self.qubit_indices)} qubit index/indices: {list(self.qubit_indices)}."
-            )
+        _check_qubit_count(f"Clifford gate '{self.name}'", self._arity(), self.qubit_indices)
 
     @property
     def num_differentiable_params(self) -> int:
         return 0
 
     def _validate_against_num_qubits(self, num_qubits: int) -> None:
-        for i in self.qubit_indices:
+        for i in _checked_qubit_indices(self.qubit_indices):
             if i >= num_qubits:
                 raise ValueError(
                     f"Clifford gate '{self.name}' qubit index {i} is out of range for a "
@@ -435,10 +462,12 @@ class CliffordGate(_QuantumOperator):
                 )
 
     def _get_create_args(self) -> tuple[Callable[..., int], tuple[Any, ...]]:
-        # The C call reads one qubit index per qubit the named gate acts on, so a reassigned
-        # name or qubit_indices must still agree.
+        # Built from the fields on every application, so reassigned indices are checked as at
+        # construction. The C call reads one qubit index per qubit the named gate acts on, so a
+        # reassigned name or qubit_indices must still agree.
+        qubit_indices = _checked_qubit_indices(self.qubit_indices)
         self._check_arity()
-        return cupp.create_clifford_gate_operator, (typemaps.CLIFFORD_MAP[self.name], self.qubit_indices)
+        return cupp.create_clifford_gate_operator, (typemaps.CLIFFORD_MAP[self.name], qubit_indices)
 
     def __str__(self) -> str:
         return f"CliffordGate(which_clifford='{self.name}', qubit_indices={list(self.qubit_indices)})"
@@ -461,13 +490,25 @@ class AmplitudeDampingChannel(_QuantumOperator):
     excitation_probability: float
     qubit_index: int
 
+    def __post_init__(self):
+        self.qubit_index = _checked_qubit_index(self.qubit_index)
+
     @property
     def num_differentiable_params(self) -> int:
         return 2
 
+    def _validate_against_num_qubits(self, num_qubits: int) -> None:
+        qubit_index = _checked_qubit_index(self.qubit_index)
+        if qubit_index >= num_qubits:
+            raise ValueError(
+                f"AmplitudeDampingChannel qubit index {qubit_index} is out of range for a "
+                f"{num_qubits}-qubit system (valid range [0, {num_qubits}))."
+            )
+
     def _get_create_args(self) -> tuple[Callable[..., int], tuple[Any, ...]]:
+        # Built from the fields on every application, so a reassigned index is checked as at construction.
         return cupp.create_amplitude_damping_channel_operator, (
-            self.qubit_index, self.damping_probability, self.excitation_probability,
+            _checked_qubit_index(self.qubit_index), self.damping_probability, self.excitation_probability,
         )
 
     def __str__(self) -> str:

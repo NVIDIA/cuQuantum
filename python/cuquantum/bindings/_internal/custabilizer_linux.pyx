@@ -1,8 +1,7 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 25.11.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 25.11.0 to 26.12.0. Do not modify it directly.
 
 
 
@@ -89,145 +88,55 @@ cdef void* __custabilizerCircuitGetAttribute = NULL
 cdef void* __custabilizerCreateLeakageFrameSimulator = NULL
 cdef void* __custabilizerDestroyLeakageFrameSimulator = NULL
 cdef void* __custabilizerLeakageFrameSimulatorApplyCircuit = NULL
+cdef void* __custabilizerCreateTableauEnsemble = NULL
+cdef void* __custabilizerDestroyTableauEnsemble = NULL
+cdef void* __custabilizerTableauEnsembleGetWorkspaceSize = NULL
+cdef void* __custabilizerTableauEnsembleInitialize = NULL
+cdef void* __custabilizerTableauEnsembleApplyMeasurementFreeCircuit = NULL
+cdef void* __custabilizerTableauEnsembleApplyCircuit = NULL
+
+cdef enum: _cyb_custabilizer_n_functions = 25
+cdef void** _cyb_custabilizer_slots[_cyb_custabilizer_n_functions]
+cdef const char* _cyb_custabilizer_names[_cyb_custabilizer_n_functions]
+_cyb_custabilizer_slots[0] = &__custabilizerGetVersion; _cyb_custabilizer_names[0] = b'custabilizerGetVersion'
+_cyb_custabilizer_slots[1] = &__custabilizerGetErrorString; _cyb_custabilizer_names[1] = b'custabilizerGetErrorString'
+_cyb_custabilizer_slots[2] = &__custabilizerCreate; _cyb_custabilizer_names[2] = b'custabilizerCreate'
+_cyb_custabilizer_slots[3] = &__custabilizerDestroy; _cyb_custabilizer_names[3] = b'custabilizerDestroy'
+_cyb_custabilizer_slots[4] = &__custabilizerCircuitSizeFromString; _cyb_custabilizer_names[4] = b'custabilizerCircuitSizeFromString'
+_cyb_custabilizer_slots[5] = &__custabilizerCreateCircuitFromString; _cyb_custabilizer_names[5] = b'custabilizerCreateCircuitFromString'
+_cyb_custabilizer_slots[6] = &__custabilizerDestroyCircuit; _cyb_custabilizer_names[6] = b'custabilizerDestroyCircuit'
+_cyb_custabilizer_slots[7] = &__custabilizerCreateFrameSimulator; _cyb_custabilizer_names[7] = b'custabilizerCreateFrameSimulator'
+_cyb_custabilizer_slots[8] = &__custabilizerDestroyFrameSimulator; _cyb_custabilizer_names[8] = b'custabilizerDestroyFrameSimulator'
+_cyb_custabilizer_slots[9] = &__custabilizerFrameSimulatorApplyCircuit; _cyb_custabilizer_names[9] = b'custabilizerFrameSimulatorApplyCircuit'
+_cyb_custabilizer_slots[10] = &__custabilizerSampleProbArray; _cyb_custabilizer_names[10] = b'custabilizerSampleProbArray'
+_cyb_custabilizer_slots[11] = &__custabilizerSampleProbArraySparsePrepare; _cyb_custabilizer_names[11] = b'custabilizerSampleProbArraySparsePrepare'
+_cyb_custabilizer_slots[12] = &__custabilizerSampleProbArraySparseCompute; _cyb_custabilizer_names[12] = b'custabilizerSampleProbArraySparseCompute'
+_cyb_custabilizer_slots[13] = &__custabilizerGF2SparseDenseMatrixMultiply; _cyb_custabilizer_names[13] = b'custabilizerGF2SparseDenseMatrixMultiply'
+_cyb_custabilizer_slots[14] = &__custabilizerGF2SparseSparseMatrixMultiply; _cyb_custabilizer_names[14] = b'custabilizerGF2SparseSparseMatrixMultiply'
+_cyb_custabilizer_slots[15] = &__custabilizerCircuitGetAttribute; _cyb_custabilizer_names[15] = b'custabilizerCircuitGetAttribute'
+_cyb_custabilizer_slots[16] = &__custabilizerCreateLeakageFrameSimulator; _cyb_custabilizer_names[16] = b'custabilizerCreateLeakageFrameSimulator'
+_cyb_custabilizer_slots[17] = &__custabilizerDestroyLeakageFrameSimulator; _cyb_custabilizer_names[17] = b'custabilizerDestroyLeakageFrameSimulator'
+_cyb_custabilizer_slots[18] = &__custabilizerLeakageFrameSimulatorApplyCircuit; _cyb_custabilizer_names[18] = b'custabilizerLeakageFrameSimulatorApplyCircuit'
+_cyb_custabilizer_slots[19] = &__custabilizerCreateTableauEnsemble; _cyb_custabilizer_names[19] = b'custabilizerCreateTableauEnsemble'
+_cyb_custabilizer_slots[20] = &__custabilizerDestroyTableauEnsemble; _cyb_custabilizer_names[20] = b'custabilizerDestroyTableauEnsemble'
+_cyb_custabilizer_slots[21] = &__custabilizerTableauEnsembleGetWorkspaceSize; _cyb_custabilizer_names[21] = b'custabilizerTableauEnsembleGetWorkspaceSize'
+_cyb_custabilizer_slots[22] = &__custabilizerTableauEnsembleInitialize; _cyb_custabilizer_names[22] = b'custabilizerTableauEnsembleInitialize'
+_cyb_custabilizer_slots[23] = &__custabilizerTableauEnsembleApplyMeasurementFreeCircuit; _cyb_custabilizer_names[23] = b'custabilizerTableauEnsembleApplyMeasurementFreeCircuit'
+_cyb_custabilizer_slots[24] = &__custabilizerTableauEnsembleApplyCircuit; _cyb_custabilizer_names[24] = b'custabilizerTableauEnsembleApplyCircuit'
 
 cdef int _init_custabilizer() except -1 nogil:
     global _cyb___py_custabilizer_init
     cdef void* handle = NULL
+    cdef Py_ssize_t i
     with gil, _cyb_symbol_lock:
         if _cyb___py_custabilizer_init: return 0
 
-        global __custabilizerGetVersion
-        __custabilizerGetVersion = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerGetVersion')
-        if __custabilizerGetVersion == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerGetVersion = _cyb_dlsym(handle, 'custabilizerGetVersion')
-
-        global __custabilizerGetErrorString
-        __custabilizerGetErrorString = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerGetErrorString')
-        if __custabilizerGetErrorString == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerGetErrorString = _cyb_dlsym(handle, 'custabilizerGetErrorString')
-
-        global __custabilizerCreate
-        __custabilizerCreate = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerCreate')
-        if __custabilizerCreate == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerCreate = _cyb_dlsym(handle, 'custabilizerCreate')
-
-        global __custabilizerDestroy
-        __custabilizerDestroy = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerDestroy')
-        if __custabilizerDestroy == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerDestroy = _cyb_dlsym(handle, 'custabilizerDestroy')
-
-        global __custabilizerCircuitSizeFromString
-        __custabilizerCircuitSizeFromString = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerCircuitSizeFromString')
-        if __custabilizerCircuitSizeFromString == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerCircuitSizeFromString = _cyb_dlsym(handle, 'custabilizerCircuitSizeFromString')
-
-        global __custabilizerCreateCircuitFromString
-        __custabilizerCreateCircuitFromString = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerCreateCircuitFromString')
-        if __custabilizerCreateCircuitFromString == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerCreateCircuitFromString = _cyb_dlsym(handle, 'custabilizerCreateCircuitFromString')
-
-        global __custabilizerDestroyCircuit
-        __custabilizerDestroyCircuit = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerDestroyCircuit')
-        if __custabilizerDestroyCircuit == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerDestroyCircuit = _cyb_dlsym(handle, 'custabilizerDestroyCircuit')
-
-        global __custabilizerCreateFrameSimulator
-        __custabilizerCreateFrameSimulator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerCreateFrameSimulator')
-        if __custabilizerCreateFrameSimulator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerCreateFrameSimulator = _cyb_dlsym(handle, 'custabilizerCreateFrameSimulator')
-
-        global __custabilizerDestroyFrameSimulator
-        __custabilizerDestroyFrameSimulator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerDestroyFrameSimulator')
-        if __custabilizerDestroyFrameSimulator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerDestroyFrameSimulator = _cyb_dlsym(handle, 'custabilizerDestroyFrameSimulator')
-
-        global __custabilizerFrameSimulatorApplyCircuit
-        __custabilizerFrameSimulatorApplyCircuit = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerFrameSimulatorApplyCircuit')
-        if __custabilizerFrameSimulatorApplyCircuit == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerFrameSimulatorApplyCircuit = _cyb_dlsym(handle, 'custabilizerFrameSimulatorApplyCircuit')
-
-        global __custabilizerSampleProbArray
-        __custabilizerSampleProbArray = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerSampleProbArray')
-        if __custabilizerSampleProbArray == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerSampleProbArray = _cyb_dlsym(handle, 'custabilizerSampleProbArray')
-
-        global __custabilizerSampleProbArraySparsePrepare
-        __custabilizerSampleProbArraySparsePrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerSampleProbArraySparsePrepare')
-        if __custabilizerSampleProbArraySparsePrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerSampleProbArraySparsePrepare = _cyb_dlsym(handle, 'custabilizerSampleProbArraySparsePrepare')
-
-        global __custabilizerSampleProbArraySparseCompute
-        __custabilizerSampleProbArraySparseCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerSampleProbArraySparseCompute')
-        if __custabilizerSampleProbArraySparseCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerSampleProbArraySparseCompute = _cyb_dlsym(handle, 'custabilizerSampleProbArraySparseCompute')
-
-        global __custabilizerGF2SparseDenseMatrixMultiply
-        __custabilizerGF2SparseDenseMatrixMultiply = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerGF2SparseDenseMatrixMultiply')
-        if __custabilizerGF2SparseDenseMatrixMultiply == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerGF2SparseDenseMatrixMultiply = _cyb_dlsym(handle, 'custabilizerGF2SparseDenseMatrixMultiply')
-
-        global __custabilizerGF2SparseSparseMatrixMultiply
-        __custabilizerGF2SparseSparseMatrixMultiply = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerGF2SparseSparseMatrixMultiply')
-        if __custabilizerGF2SparseSparseMatrixMultiply == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerGF2SparseSparseMatrixMultiply = _cyb_dlsym(handle, 'custabilizerGF2SparseSparseMatrixMultiply')
-
-        global __custabilizerCircuitGetAttribute
-        __custabilizerCircuitGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerCircuitGetAttribute')
-        if __custabilizerCircuitGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerCircuitGetAttribute = _cyb_dlsym(handle, 'custabilizerCircuitGetAttribute')
-
-        global __custabilizerCreateLeakageFrameSimulator
-        __custabilizerCreateLeakageFrameSimulator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerCreateLeakageFrameSimulator')
-        if __custabilizerCreateLeakageFrameSimulator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerCreateLeakageFrameSimulator = _cyb_dlsym(handle, 'custabilizerCreateLeakageFrameSimulator')
-
-        global __custabilizerDestroyLeakageFrameSimulator
-        __custabilizerDestroyLeakageFrameSimulator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerDestroyLeakageFrameSimulator')
-        if __custabilizerDestroyLeakageFrameSimulator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerDestroyLeakageFrameSimulator = _cyb_dlsym(handle, 'custabilizerDestroyLeakageFrameSimulator')
-
-        global __custabilizerLeakageFrameSimulatorApplyCircuit
-        __custabilizerLeakageFrameSimulatorApplyCircuit = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'custabilizerLeakageFrameSimulatorApplyCircuit')
-        if __custabilizerLeakageFrameSimulatorApplyCircuit == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __custabilizerLeakageFrameSimulatorApplyCircuit = _cyb_dlsym(handle, 'custabilizerLeakageFrameSimulatorApplyCircuit')
+        for i in range(_cyb_custabilizer_n_functions):
+            _cyb_custabilizer_slots[i][0] = _cyb_dlsym(_cyb_RTLD_DEFAULT, _cyb_custabilizer_names[i])
+            if _cyb_custabilizer_slots[i][0] == NULL:
+                if handle == NULL:
+                    handle = load_library()
+                _cyb_custabilizer_slots[i][0] = _cyb_dlsym(handle, _cyb_custabilizer_names[i])
 
         _cyb_atomic_int_store(<int *>&_cyb___py_custabilizer_init, 1)
         return 0
@@ -246,62 +155,9 @@ cpdef dict _inspect_function_pointers():
 
     _check_or_init_custabilizer()
     cdef dict data = {}
-    global __custabilizerGetVersion
-    data["__custabilizerGetVersion"] = <intptr_t>__custabilizerGetVersion
-
-    global __custabilizerGetErrorString
-    data["__custabilizerGetErrorString"] = <intptr_t>__custabilizerGetErrorString
-
-    global __custabilizerCreate
-    data["__custabilizerCreate"] = <intptr_t>__custabilizerCreate
-
-    global __custabilizerDestroy
-    data["__custabilizerDestroy"] = <intptr_t>__custabilizerDestroy
-
-    global __custabilizerCircuitSizeFromString
-    data["__custabilizerCircuitSizeFromString"] = <intptr_t>__custabilizerCircuitSizeFromString
-
-    global __custabilizerCreateCircuitFromString
-    data["__custabilizerCreateCircuitFromString"] = <intptr_t>__custabilizerCreateCircuitFromString
-
-    global __custabilizerDestroyCircuit
-    data["__custabilizerDestroyCircuit"] = <intptr_t>__custabilizerDestroyCircuit
-
-    global __custabilizerCreateFrameSimulator
-    data["__custabilizerCreateFrameSimulator"] = <intptr_t>__custabilizerCreateFrameSimulator
-
-    global __custabilizerDestroyFrameSimulator
-    data["__custabilizerDestroyFrameSimulator"] = <intptr_t>__custabilizerDestroyFrameSimulator
-
-    global __custabilizerFrameSimulatorApplyCircuit
-    data["__custabilizerFrameSimulatorApplyCircuit"] = <intptr_t>__custabilizerFrameSimulatorApplyCircuit
-
-    global __custabilizerSampleProbArray
-    data["__custabilizerSampleProbArray"] = <intptr_t>__custabilizerSampleProbArray
-
-    global __custabilizerSampleProbArraySparsePrepare
-    data["__custabilizerSampleProbArraySparsePrepare"] = <intptr_t>__custabilizerSampleProbArraySparsePrepare
-
-    global __custabilizerSampleProbArraySparseCompute
-    data["__custabilizerSampleProbArraySparseCompute"] = <intptr_t>__custabilizerSampleProbArraySparseCompute
-
-    global __custabilizerGF2SparseDenseMatrixMultiply
-    data["__custabilizerGF2SparseDenseMatrixMultiply"] = <intptr_t>__custabilizerGF2SparseDenseMatrixMultiply
-
-    global __custabilizerGF2SparseSparseMatrixMultiply
-    data["__custabilizerGF2SparseSparseMatrixMultiply"] = <intptr_t>__custabilizerGF2SparseSparseMatrixMultiply
-
-    global __custabilizerCircuitGetAttribute
-    data["__custabilizerCircuitGetAttribute"] = <intptr_t>__custabilizerCircuitGetAttribute
-
-    global __custabilizerCreateLeakageFrameSimulator
-    data["__custabilizerCreateLeakageFrameSimulator"] = <intptr_t>__custabilizerCreateLeakageFrameSimulator
-
-    global __custabilizerDestroyLeakageFrameSimulator
-    data["__custabilizerDestroyLeakageFrameSimulator"] = <intptr_t>__custabilizerDestroyLeakageFrameSimulator
-
-    global __custabilizerLeakageFrameSimulatorApplyCircuit
-    data["__custabilizerLeakageFrameSimulatorApplyCircuit"] = <intptr_t>__custabilizerLeakageFrameSimulatorApplyCircuit
+    cdef Py_ssize_t i
+    for i in range(_cyb_custabilizer_n_functions):
+        data['__' + _cyb_custabilizer_names[i].decode()] = <intptr_t>_cyb_custabilizer_slots[i][0]
     _cyb_func_ptrs = data
     return data
 
@@ -512,3 +368,63 @@ cdef custabilizerStatus_t _custabilizerLeakageFrameSimulatorApplyCircuit(const c
             raise FunctionNotFoundError("function custabilizerLeakageFrameSimulatorApplyCircuit is not found")
     return (<custabilizerStatus_t (*)(const custabilizerHandle_t, custabilizerLeakageFrameSimulator_t, const custabilizerCircuit_t, int, uint64_t, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, cudaStream_t) noexcept nogil>__custabilizerLeakageFrameSimulatorApplyCircuit)(
         handle, leakageFrameSimulator, circuit, randomizeFrameAfterMeasurement, seed, xTableDevice, zTableDevice, lTableDevice, mTableDevice, stream)
+
+
+cdef custabilizerStatus_t _custabilizerCreateTableauEnsemble(const custabilizerHandle_t handle, int64_t numQubits, int64_t numTableaus, int64_t tableauStrideBytes, int64_t signStrideBytes, custabilizerTableauEnsemble_t* tableauEnsemble) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __custabilizerCreateTableauEnsemble
+    _check_or_init_custabilizer()
+    if __custabilizerCreateTableauEnsemble == NULL:
+        with gil:
+            raise FunctionNotFoundError("function custabilizerCreateTableauEnsemble is not found")
+    return (<custabilizerStatus_t (*)(const custabilizerHandle_t, int64_t, int64_t, int64_t, int64_t, custabilizerTableauEnsemble_t*) noexcept nogil>__custabilizerCreateTableauEnsemble)(
+        handle, numQubits, numTableaus, tableauStrideBytes, signStrideBytes, tableauEnsemble)
+
+
+cdef custabilizerStatus_t _custabilizerDestroyTableauEnsemble(custabilizerTableauEnsemble_t tableauEnsemble) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __custabilizerDestroyTableauEnsemble
+    _check_or_init_custabilizer()
+    if __custabilizerDestroyTableauEnsemble == NULL:
+        with gil:
+            raise FunctionNotFoundError("function custabilizerDestroyTableauEnsemble is not found")
+    return (<custabilizerStatus_t (*)(custabilizerTableauEnsemble_t) noexcept nogil>__custabilizerDestroyTableauEnsemble)(
+        tableauEnsemble)
+
+
+cdef custabilizerStatus_t _custabilizerTableauEnsembleGetWorkspaceSize(const custabilizerHandle_t handle, const custabilizerTableauEnsemble_t tableauEnsemble, const custabilizerCircuit_t circuit, size_t* workspaceSizeBytes) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __custabilizerTableauEnsembleGetWorkspaceSize
+    _check_or_init_custabilizer()
+    if __custabilizerTableauEnsembleGetWorkspaceSize == NULL:
+        with gil:
+            raise FunctionNotFoundError("function custabilizerTableauEnsembleGetWorkspaceSize is not found")
+    return (<custabilizerStatus_t (*)(const custabilizerHandle_t, const custabilizerTableauEnsemble_t, const custabilizerCircuit_t, size_t*) noexcept nogil>__custabilizerTableauEnsembleGetWorkspaceSize)(
+        handle, tableauEnsemble, circuit, workspaceSizeBytes)
+
+
+cdef custabilizerStatus_t _custabilizerTableauEnsembleInitialize(const custabilizerHandle_t handle, custabilizerTableauEnsemble_t tableauEnsemble, const custabilizerBitInt_t* maskDevice, custabilizerBitInt_t* xTableDevice, custabilizerBitInt_t* zTableDevice, custabilizerBitInt_t* sTableDevice, custabilizerBitInt_t* lTableDevice, cudaStream_t stream) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __custabilizerTableauEnsembleInitialize
+    _check_or_init_custabilizer()
+    if __custabilizerTableauEnsembleInitialize == NULL:
+        with gil:
+            raise FunctionNotFoundError("function custabilizerTableauEnsembleInitialize is not found")
+    return (<custabilizerStatus_t (*)(const custabilizerHandle_t, custabilizerTableauEnsemble_t, const custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, cudaStream_t) noexcept nogil>__custabilizerTableauEnsembleInitialize)(
+        handle, tableauEnsemble, maskDevice, xTableDevice, zTableDevice, sTableDevice, lTableDevice, stream)
+
+
+cdef custabilizerStatus_t _custabilizerTableauEnsembleApplyMeasurementFreeCircuit(const custabilizerHandle_t handle, custabilizerTableauEnsemble_t tableauEnsemble, const custabilizerCircuit_t circuit, uint64_t seed, custabilizerBitInt_t* maskDevice, custabilizerBitInt_t* xTableDevice, custabilizerBitInt_t* zTableDevice, custabilizerBitInt_t* sTableDevice, custabilizerBitInt_t* lTableDevice, void* workspaceDevice, size_t workspaceSizeBytes, cudaStream_t stream) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __custabilizerTableauEnsembleApplyMeasurementFreeCircuit
+    _check_or_init_custabilizer()
+    if __custabilizerTableauEnsembleApplyMeasurementFreeCircuit == NULL:
+        with gil:
+            raise FunctionNotFoundError("function custabilizerTableauEnsembleApplyMeasurementFreeCircuit is not found")
+    return (<custabilizerStatus_t (*)(const custabilizerHandle_t, custabilizerTableauEnsemble_t, const custabilizerCircuit_t, uint64_t, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, void*, size_t, cudaStream_t) noexcept nogil>__custabilizerTableauEnsembleApplyMeasurementFreeCircuit)(
+        handle, tableauEnsemble, circuit, seed, maskDevice, xTableDevice, zTableDevice, sTableDevice, lTableDevice, workspaceDevice, workspaceSizeBytes, stream)
+
+
+cdef custabilizerStatus_t _custabilizerTableauEnsembleApplyCircuit(const custabilizerHandle_t handle, custabilizerTableauEnsemble_t tableauEnsemble, const custabilizerCircuit_t circuit, uint64_t seed, custabilizerBitInt_t* maskDevice, custabilizerBitInt_t* xTableDevice, custabilizerBitInt_t* zTableDevice, custabilizerBitInt_t* sTableDevice, custabilizerBitInt_t* lTableDevice, custabilizerBitInt_t* mTableDevice, void* workspaceDevice, size_t workspaceSizeBytes, cudaStream_t stream) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __custabilizerTableauEnsembleApplyCircuit
+    _check_or_init_custabilizer()
+    if __custabilizerTableauEnsembleApplyCircuit == NULL:
+        with gil:
+            raise FunctionNotFoundError("function custabilizerTableauEnsembleApplyCircuit is not found")
+    return (<custabilizerStatus_t (*)(const custabilizerHandle_t, custabilizerTableauEnsemble_t, const custabilizerCircuit_t, uint64_t, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, custabilizerBitInt_t*, void*, size_t, cudaStream_t) noexcept nogil>__custabilizerTableauEnsembleApplyCircuit)(
+        handle, tableauEnsemble, circuit, seed, maskDevice, xTableDevice, zTableDevice, sTableDevice, lTableDevice, mTableDevice, workspaceDevice, workspaceSizeBytes, stream)

@@ -1,5 +1,4 @@
-# Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -249,10 +248,18 @@ class GPUCallback(Callback):
         - Out-of-place callback functions have a signature of ``(t: float, args: cp.ndarray) -> cp.ndarray``.
         - Inplace callback functions have a signature of ``(t: float, args: cp.ndarray, arr: cp.ndarray) -> None``.
         - Callback functions are invoked in a stream and device context and are assumed to return (for out-of-place callbacks) a ``cp.ndarray`` on the current device.
-        - Callback functions receive ``args`` argument as cp.ndarray of shape ``(num_params, batch_size)``.
+        - Callback functions receive ``args`` argument as cp.ndarray of shape ``(num_params, batch_size)``. The callback of a
+          non-batched coefficient or operator receives ``batch_size`` 1, i.e. only the first column of the parameters.
         - In-place gradient callbacks are required to accumulate the gradient contributions of the callback instead of overwriting the output array. 
         - Backward gradient callback functions have a signature of ``(t: float, args: cp.ndarray, adj: cp.ndarray) -> cp.ndarray``.
-          ``adj`` is the adjoint computed through backward pass and of the same shape as the output of the regular callback.
+          ``adj`` is the adjoint computed through backward pass and of the same shape as the output of the regular callback,
+          except for the batch dimension: a gradient callback receives the batch size of the quantum states, so with
+          batched states its ``args`` (and ``args_grad``) have shape ``(num_params, batch_size)`` and ``adj`` is batched
+          also for a non-batched coefficient, whose regular callback receives ``batch_size`` 1.
+        - A gradient callback computes, for each parameter ``p`` (and each instance of the batch), the real contribution
+          ``2*Re(sum(adj * dQ/dp))`` of the quantity ``Q`` returned by the regular callback, the sum running over the
+          elements of ``Q``. An out-of-place gradient callback returns it with the shape of ``args``; an in-place
+          gradient callback adds it to ``args_grad``.
         - In-place gradient callbacks have a signature of ``(t: float, args: cp.ndarray, adj: cp.ndarray, args_grad: cp.ndarray) -> None``.
           ``args_grad`` is the array to accumulate the gradient contributions into, and of the same shape as ``args``.
 
@@ -292,10 +299,18 @@ class CPUCallback(Callback):
         - Out-of-place callback functions have a signature of ``(t: float, args: np.ndarray) -> np.ndarray``.
         - Inplace callback functions have a signature of ``(t: float, args: np.ndarray, arr: np.ndarray) -> None``.
         - Callback functions are invoked in a stream and device context and are assumed to return (for out-of-place callbacks) an ``np.ndarray`` on the current device.
-        - Callback functions receive ``args`` argument as ``np.ndarray`` of shape ``(num_params, batch_size)``.
+        - Callback functions receive ``args`` argument as ``np.ndarray`` of shape ``(num_params, batch_size)``. The callback of a
+          non-batched coefficient or operator receives ``batch_size`` 1, i.e. only the first column of the parameters.
         - In-place gradient callbacks are required to accumulate the gradient contributions of the callback instead of overwriting the output array. 
         - Gradient callback functions have a signature of ``(t: float, args: np.ndarray, adj: np.ndarray) -> np.ndarray``.
-          ``adj`` is the adjoint computed through backward pass and of the same shape as the output of the regular callback.
+          ``adj`` is the adjoint computed through backward pass and of the same shape as the output of the regular callback,
+          except for the batch dimension: a gradient callback receives the batch size of the quantum states, so with
+          batched states its ``args`` (and ``args_grad``) have shape ``(num_params, batch_size)`` and ``adj`` is batched
+          also for a non-batched coefficient, whose regular callback receives ``batch_size`` 1.
+        - A gradient callback computes, for each parameter ``p`` (and each instance of the batch), the real contribution
+          ``2*Re(sum(adj * dQ/dp))`` of the quantity ``Q`` returned by the regular callback, the sum running over the
+          elements of ``Q``. An out-of-place gradient callback returns it with the shape of ``args``; an in-place
+          gradient callback adds it to ``args_grad``.
         - In-place gradient callbacks have a signature of ``(t: float, args: np.ndarray, adj: np.ndarray, args_grad: np.ndarray) -> None``.
           ``args_grad`` is the array to accumulate the gradient contributions into, and of the same shape as ``args``.
 
