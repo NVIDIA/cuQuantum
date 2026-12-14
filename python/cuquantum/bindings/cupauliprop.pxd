@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 26.09.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated with version 26.12.0. Do not modify it directly.
 
 
 
@@ -48,6 +48,7 @@ ctypedef cupaulipropWorkspaceKind_t _WorkspaceKind
 ctypedef cupaulipropTruncationStrategyKind_t _TruncationStrategyKind
 ctypedef cupaulipropSortOrder_t _SortOrder
 ctypedef cupaulipropPauliKind_t _PauliKind
+ctypedef cupaulipropPauliEncoding_t _PauliEncoding
 ctypedef cupaulipropCliffordGateKind_t _CliffordGateKind
 
 
@@ -57,7 +58,7 @@ ctypedef cupaulipropCliffordGateKind_t _CliffordGateKind
 
 cpdef size_t get_version() except? 0
 cpdef str get_error_string(int error)
-cpdef int32_t get_num_packed_integers(int32_t num_qubits) except? -1
+cpdef int32_t get_num_packed_integers_per_pauli_string(int32_t num_qubits) except? -1
 cpdef intptr_t create() except? 0
 cpdef destroy(intptr_t handle)
 cpdef reset_distributed_configuration(intptr_t handle, int provider, intptr_t comm_ptr, size_t comm_size)
@@ -68,15 +69,17 @@ cpdef destroy_workspace_descriptor(intptr_t workspace_desc)
 cpdef int64_t workspace_get_memory_size(intptr_t handle, intptr_t workspace_desc, int mem_space, int workspace_kind) except? -1
 cpdef workspace_set_memory(intptr_t handle, intptr_t workspace_desc, int mem_space, int workspace_kind, intptr_t memory_buffer, int64_t memory_buffer_size)
 cpdef tuple workspace_get_memory(intptr_t handle, intptr_t workspace_descr, int mem_space, int workspace_kind)
-cpdef intptr_t create_pauli_expansion(intptr_t handle, int32_t num_qubits, intptr_t xz_bits_buffer, int64_t xz_bits_buffer_size, intptr_t coef_buffer, int64_t coef_buffer_size, int data_type, int64_t num_local_terms, int sort_order, int32_t has_duplicates) except? 0
+cpdef intptr_t create_pauli_expansion(intptr_t handle, int32_t num_qubits, int pauli_encoding, intptr_t paulis_buffer, int64_t paulis_buffer_size, intptr_t coef_buffer, int64_t coef_buffer_size, int data_type, int64_t num_local_terms, int sort_order, int32_t has_duplicates) except? 0
+cpdef pauli_expansion_populate_from_lists(intptr_t handle, term_paulis, term_qubits, num_qubits_per_term, intptr_t term_coefs, int64_t num_local_terms, intptr_t pauli_expansion, intptr_t stream)
 cpdef destroy_pauli_expansion(intptr_t pauli_expansion)
 cpdef tuple pauli_expansion_get_storage_buffer(intptr_t handle, intptr_t pauli_expansion)
 cpdef int32_t pauli_expansion_get_num_qubits(intptr_t handle, intptr_t pauli_expansion) except? -1
+cpdef int pauli_expansion_get_pauli_encoding(intptr_t handle, intptr_t pauli_expansion) except? -1
 cpdef int64_t pauli_expansion_get_num_terms(intptr_t handle, intptr_t pauli_expansion) except? -1
 cpdef int pauli_expansion_get_data_type(intptr_t handle, intptr_t pauli_expansion) except? -1
 cpdef int pauli_expansion_get_sort_order(intptr_t handle, intptr_t pauli_expansion) except? -1
 cpdef int32_t pauli_expansion_is_deduplicated(intptr_t handle, intptr_t pauli_expansion) except? -1
-cpdef intptr_t pauli_expansion_get_contiguous_range(intptr_t handle, intptr_t pauli_expansion, int64_t start_index, int64_t end_index) except? 0
+cpdef intptr_t pauli_expansion_create_contiguous_view(intptr_t handle, intptr_t pauli_expansion, int64_t start_index, int64_t end_index) except? 0
 cpdef destroy_pauli_expansion_view(intptr_t view)
 cpdef int64_t pauli_expansion_view_get_num_terms(intptr_t handle, intptr_t view) except? -1
 cpdef int pauli_expansion_view_get_location(intptr_t view) except? -1

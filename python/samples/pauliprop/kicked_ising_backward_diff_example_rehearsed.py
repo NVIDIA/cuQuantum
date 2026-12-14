@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -24,19 +23,18 @@ The backward differentiation uses O(1) memory in the number of circuit layers by
 the computation tape in reverse rather than caching intermediates.
 """
 
-from typing import Sequence
-
 import cupy as cp
 import numpy as np
-from cuquantum import MemoryPointer
+from nvmath import MemoryPointer
 
 from cuquantum.pauliprop.experimental import (
     LibraryHandle,
+    PauliEncoding,
     PauliExpansion,
     PauliExpansionOptions,
     PauliRotationGate,
     Truncation,
-    get_num_packed_integers,
+    get_num_packed_integers_per_pauli_string,
 )
 
 
@@ -74,6 +72,9 @@ class PreAllocatedWorkspaceAllocator:
             )
         return MemoryPointer(self._ptr, size, finalizer=None)
 
+
+# Packed Pauli encoding of every expansion. Either CRUMB_I_X_Y_Z or PLANE_I_X_Z_Y works here.
+PAULI_ENCODING = PauliEncoding.CRUMB_I_X_Y_Z
 
 NUM_CIRCUIT_QUBITS = 127
 NUM_ROTATIONS_PER_LAYER = 48
@@ -114,22 +115,6 @@ ZZ_QUBITS_GREEN = np.array([
 ], dtype=np.int32)
 
 
-def get_pauli_string_as_packed_integers(paulis: Sequence[str], qubits: Sequence[int], num_qubits: int) -> np.ndarray:
-    num_packed_ints = get_num_packed_integers(num_qubits)
-    out = np.zeros(num_packed_ints * 2, dtype=np.uint64)
-    x_ptr = out[:num_packed_ints]
-    z_ptr = out[num_packed_ints:]
-    for pauli, qubit in zip(paulis, qubits):
-        int_ind = qubit // 64
-        bit_ind = qubit % 64
-        bit_mask = np.uint64(1 << bit_ind)
-        if pauli in ("X", "Y"):
-            x_ptr[int_ind] |= bit_mask
-        if pauli in ("Z", "Y"):
-            z_ptr[int_ind] |= bit_mask
-    return out
-
-
 def get_x_rotation_layer(angle: float) -> list[PauliRotationGate]:
     return [PauliRotationGate(angle, ["X"], [i]) for i in range(NUM_CIRCUIT_QUBITS)]
 
@@ -164,6 +149,7 @@ def main():
         dtype="float64",
         sort_order=None,
         has_duplicates=True,
+        pauli_encoding=PAULI_ENCODING,
         options=options,
     )
 
@@ -187,15 +173,15 @@ def main():
     # Step 4: Rehearse ALL operations to find max buffer and workspace requirements.
     #
     # The full backward-diff computation consists of:
-    #   Forward:  apply_gate(adjoint=True) for each gate in reverse order
+    #   Forward:  apply_operator(adjoint=True) for each gate in reverse order
     #   Trace:    trace_with_zero_state
     #   Bwd trace: trace_with_zero_state_backward_diff
     #   Backward: for each gate in forward order:
-    #     a) apply_gate(adjoint=False)           -- undo forward gate
-    #     b) apply_gate_backward_diff(adjoint=True)   -- backward through gate
+    #     a) apply_operator(adjoint=False)           -- undo forward gate
+    #     b) apply_operator_backward_diff(adjoint=True)   -- backward through gate
     #
     # Because the different operations return different RehearsalInfo
-    # subclasses (GateApplicationRehearsalInfo, TraceBackwardRehearsalInfo,
+    # subclasses (OperatorApplicationRehearsalInfo, TraceBackwardRehearsalInfo,
     # and the base RehearsalInfo), we keep separate accumulators for each
     # type and combine them manually at the end.  Mixing subclasses via |
     # would decay to the base class, losing the subclass-specific fields
@@ -203,13 +189,13 @@ def main():
 
     print("Rehearsing ...")
 
-    # Accumulator for apply_gate and apply_gate_backward_diff (GateApplicationRehearsalInfo)
+    # Accumulator for apply_operator and apply_operator_backward_diff (OperatorApplicationRehearsalInfo)
     max_gate_info = None
 
     # 4a: Rehearse forward pass gates (adjoint=True)
     for gate_index in range(num_gates - 1, -1, -1):
         gate = circuit[gate_index]
-        info = expansion.apply_gate(
+        info = expansion.apply_operator(
             gate, truncation=truncation, adjoint=True,
             sort_order=None, keep_duplicates=False,
         )
@@ -222,20 +208,20 @@ def main():
     #     cotangent values are unused during rehearsal, pass dummy scalars)
     bwd_trace_info = expansion.trace_with_zero_state_backward_diff(0.0, 0.0, rehearse=True)
 
-    # 4d: Rehearse backward pass: undo gates (adjoint=False) and apply_gate_backward_diff
+    # 4d: Rehearse backward pass: undo gates (adjoint=False) and apply_operator_backward_diff
     for gate_index in range(num_gates):
         gate = circuit[gate_index]
 
         # Undo gate (adjoint=False)
-        undo_info = expansion.apply_gate(
+        undo_info = expansion.apply_operator(
             gate, truncation=truncation, adjoint=False,
             sort_order=None, keep_duplicates=False,
         )
         max_gate_info = max_gate_info | undo_info
 
         # Backward through gate (adjoint=True)
-        bwd_gate_info = expansion.apply_gate_backward_diff(
-            gate=gate,
+        bwd_gate_info = expansion.apply_operator_backward_diff(
+            operator=gate,
             cotangent_out=expansion.view(),
             truncation=truncation,
             adjoint=True,
@@ -268,24 +254,20 @@ def main():
     print()
 
     # Step 5: Allocate buffers at max required capacity based on rehearsal.
-    ints_per_string = get_num_packed_integers(NUM_CIRCUIT_QUBITS)
-    xz_shape = (capacity, 2 * ints_per_string)
+    ints_per_string = get_num_packed_integers_per_pauli_string(NUM_CIRCUIT_QUBITS)
+    packed_paulis_shape = (capacity, ints_per_string)
     coef_shape = (capacity,)
 
-    in_xz = cp.zeros(xz_shape, dtype=cp.uint64, order="C")
+    in_packed_paulis = cp.zeros(packed_paulis_shape, dtype=cp.uint64, order="C")
     in_coef = cp.zeros(coef_shape, dtype=cp.float64)
-    out_xz = cp.empty_like(in_xz)
+    out_packed_paulis = cp.empty_like(in_packed_paulis)
     out_coef = cp.empty_like(in_coef)
-    cot_in_xz = cp.empty_like(in_xz)
+    cot_in_packed_paulis = cp.empty_like(in_packed_paulis)
     cot_in_coef = cp.empty_like(in_coef)
-    cot_out_xz = cp.empty_like(in_xz)
+    cot_out_packed_paulis = cp.empty_like(in_packed_paulis)
     cot_out_coef = cp.empty_like(in_coef)
 
-    # Step 6: Encode the observable (Z_62) into the input buffer.
-    in_xz[0] = cp.asarray(get_pauli_string_as_packed_integers(["Z"], [62], NUM_CIRCUIT_QUBITS))
-    in_coef[0] = 1.0
-
-    # Step 7: Create a preallocated workspace allocator based on rehearsed requirements.
+    # Step 6: Create a preallocated workspace allocator based on rehearsed requirements.
     workspace_bytes = max_workspace
     workspace_allocator = (
         PreAllocatedWorkspaceAllocator(device_id=0, total_size=workspace_bytes)
@@ -298,41 +280,45 @@ def main():
         blocking=True,
     )
 
-    # Step 8: Create real expansions from buffers for ping-pong pattern.
+    # Step 7: Create real expansions from buffers for ping-pong pattern.
     in_expansion = expansion.from_empty(
-        in_xz, in_coef,
-        num_terms=1,
-        sort_order="little_endian_bitwise",
-        has_duplicates=False,
+        in_packed_paulis, in_coef,
+        num_terms=0,
         options=options_sized,
     )
 
     out_expansion = PauliExpansion(
         handle, NUM_CIRCUIT_QUBITS, 0,
-        out_xz, out_coef,
+        out_packed_paulis, out_coef,
         sort_order=None, has_duplicates=True,
+        pauli_encoding=PAULI_ENCODING,
         options=options_sized,
     )
 
     cot_in_expansion = PauliExpansion(
         handle, NUM_CIRCUIT_QUBITS, 0,
-        cot_in_xz, cot_in_coef,
+        cot_in_packed_paulis, cot_in_coef,
         sort_order=None, has_duplicates=True,
+        pauli_encoding=PAULI_ENCODING,
         options=options_sized,
     )
 
     cot_out_expansion = PauliExpansion(
         handle, NUM_CIRCUIT_QUBITS, 0,
-        cot_out_xz, cot_out_coef,
+        cot_out_packed_paulis, cot_out_coef,
         sort_order=None, has_duplicates=True,
+        pauli_encoding=PAULI_ENCODING,
         options=options_sized,
     )
 
-    total_buffer_bytes = 4 * (in_xz.nbytes + in_coef.nbytes) + (workspace_bytes or 0)
+    total_buffer_bytes = 4 * (in_packed_paulis.nbytes + in_coef.nbytes) + (workspace_bytes or 0)
     print(f"Allocated {total_buffer_bytes:,} bytes ({total_buffer_bytes / (1 << 20):.1f} MiB)")
     print(f"  Expansion capacity: {capacity:,} terms (x4 expansions)")
     print(f"  Workspace:          {workspace_bytes:,} bytes")
     print()
+
+    # Step 8: Populate the input expansion with the observable (Z_62 with coefficient 1.0).
+    in_expansion.populate_from([("Z", [62], 1.0)])
 
     # ================================================================
     # Step 9: Forward pass — back-propagate observable through adjoint circuit.
@@ -345,7 +331,7 @@ def main():
 
     for gate_index in range(num_gates - 1, -1, -1):
         gate = circuit[gate_index]
-        in_expansion.apply_gate(
+        in_expansion.apply_operator(
             gate, truncation=truncation,
             expansion_out=out_expansion,
             adjoint=True, keep_duplicates=False,
@@ -401,7 +387,7 @@ def main():
         gate = circuit[gate_index]
 
         # Step a: undo the forward gate to recover the previous intermediate.
-        in_expansion.apply_gate(
+        in_expansion.apply_operator(
             gate, truncation=truncation,
             expansion_out=out_expansion,
             adjoint=False, keep_duplicates=False,
@@ -409,8 +395,8 @@ def main():
         in_expansion, out_expansion = out_expansion, in_expansion
 
         # Step b: backward through this gate application.
-        cot_in_expansion, param_grads = in_expansion.apply_gate_backward_diff(
-            gate=gate,
+        cot_in_expansion, param_grads = in_expansion.apply_operator_backward_diff(
+            operator=gate,
             cotangent_out=cot_out_expansion.view(),
             truncation=truncation,
             cotangent_in=cot_in_expansion,

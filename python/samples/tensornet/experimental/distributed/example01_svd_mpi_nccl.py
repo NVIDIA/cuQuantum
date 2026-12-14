@@ -1,29 +1,37 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
 Distributed truncated SVD of a six-mode tensor with MPI and NCCL.
 
-This example demonstrates distributed_decompose (a distributed truncated
-SVD) on the bond-swapping step of the anisotropic tensor renormalization
-group (ATRG) [Adachi, Okubo, and Todo, Phys. Rev. B 102, 054432 (2020)],
-where two half-tensors are contracted over ``i`` and the result is
-decomposed:
+This example demonstrates the distributed ``decompose`` (a distributed
+truncated SVD) on the bond-swapping step of the anisotropic tensor
+renormalization group (ATRG) [Adachi, Okubo, and Todo, Phys. Rev. B 102,
+054432 (2020)], where two half-tensors are contracted over ``i`` and the
+result is decomposed:
 
     Theta[u, v, a, x, y, b] = sum_i B[i, u, v, a] * C[i, x, y, b]
     Theta ~= sum_g X[a, x, y, g] * s[g] * Y[g, u, v, b]
 
-Theta is built with a replicated NumPy einsum on the host purely to
-produce input data; the SVD below is the sample's only distributed
-cuTensorNet call. See example02_contraction_mpi_nccl.py for distributed
-contraction.
+Every process passes its local shard of Theta and receives its local shards
+of X and Y. Each tensor's placement is an nvmath ``BlockCyclic``
+distribution: along each mode, the block size assigns consecutive blocks
+round-robin across process-grid coordinates, and a process-grid extent of
+one leaves that mode undistributed.
 
-The input and output factors use independent block-cyclic distributions.
-Along each distributed mode, an integer block size assigns consecutive
-blocks round-robin across process-grid coordinates, while ``None`` selects
-one near-even contiguous slab per coordinate. A process-grid extent of one
-leaves that mode undistributed. The result is checked against a NumPy SVD.
+No process ever holds a whole tensor. Each process builds its shards of B and
+C from the global indices it owns (``owned_indices``) and stores them in
+compact column-major layout, which is what the distributions imply; here B and
+C are defined by a formula of their global indices, a stand-in for data that is
+read or computed shard by shard. Each tensor is passed as a tuple of its local
+shard and its distribution. Theta is formed by the distributed contraction (the
+free function ``contract``) and then decomposed. The result is verified in
+place: the factors are contracted back into Theta's own distribution, and every
+process compares the shard it gets with the shard of Theta it holds. This uses
+a stateful ``Network``, reused with new operands. Only at the end, because the
+tensors are small, are
+Theta and its singular values compared with a single-GPU computation:
+Theta is redistributed to a replicated layout.
 
 Run with::
 
@@ -40,83 +48,86 @@ Requirements:
 
 from __future__ import annotations
 
-import itertools
+import math
 
 import cupy as cp
 from mpi4py import MPI
 import numpy as np
 import nvmath.distributed
+from nvmath.distributed.distribution import BlockCyclic, FullyReplicated, ProcessGrid, redistribute
 
 from cuquantum.bindings import cutensornet as cutn
-from cuquantum.tensornet import get_mpi_comm_pointer
-from cuquantum.tensornet.experimental.distributed import (
-    BlockCyclic,
-    DistributedDecompositionOptions,
-    DistributedTensor,
-    ProcessGrid,
-    distributed_decompose,
-    empty_local,
-    get_local_layout,
+from cuquantum.tensornet import NetworkOptions, get_mpi_comm_pointer
+from cuquantum.tensornet.experimental.distributed import Network, contract
+from cuquantum.tensornet.experimental.distributed.tensor import (
+    DecompositionOptions,
+    SVDMethod,
+    decompose,
 )
-from cuquantum.tensornet.tensor import SVDMethod
 
 D = 7       # spatial degrees of freedom (u, v, x, y) and the kept extent of g
 CHI = 13    # vertical bond dimension (a, b), enlarged by bond overspanning
 CHI_T = 6   # temporal bond dimension (i), contracted away below
-BS = 2      # block size of every block-cyclic (explicitly blocked) mode
-SEED = 42
+BS = 2      # block size along every distributed mode
 
 
-def owned_segments(layout):
-    """Return each rank-owned global segment and its local offset.
+def owned_indices(distribution, global_shape, rank):
+    """Return, per mode, the global indices that ``rank`` owns, in local storage order.
 
-    ``owned_global_segments`` lists the global ranges in local storage order,
-    so accumulating their extents gives each range's local start.
+    Blocks of ``block`` indices are dealt round-robin over the ``nprocs``
+    processes of a mode: grid coordinate ``coord`` owns the blocks starting at
+    ``coord * block``, ``(coord + nprocs) * block``, ... (the last block may be
+    short). This assumes what ``decompose`` and the contraction use here: a
+    ``COL_MAJOR`` process grid (the coordinate of mode 0 varies fastest with the
+    rank), ``first_process`` at the origin, and explicit block sizes. Ranks
+    beyond the grid size are replica layers that hold the same data.
     """
-    per_mode = []
-    for mode_segments in layout.owned_global_segments:
-        triples, local_start = [], 0
-        for global_start, extent in mode_segments:
-            triples.append((global_start, local_start, extent))
-            local_start += extent
-        per_mode.append(triples)
-    return per_mode
+    grid = distribution.process_grid
+    rank_in_grid = rank % math.prod(grid.shape)
+    indices = []
+    for extent, block, nprocs in zip(global_shape, distribution.block_sizes, grid.shape):
+        rank_in_grid, coord = divmod(rank_in_grid, nprocs)  # this mode's grid coordinate
+        starts = range(coord * block, extent, nprocs * block) if nprocs > 1 else [0]
+        step = block if nprocs > 1 else extent
+        indices.append([i for s in starts for i in range(s, min(s + step, extent))])
+    # nvmath reports the local extents it expects; the indices above must agree.
+    assert tuple(len(i) for i in indices) == distribution.shape(rank, global_shape)
+    return indices
 
 
-def make_distributed(
-    global_host: np.ndarray,
-    distribution: BlockCyclic,
-) -> DistributedTensor:
-    """Scatter a replicated host tensor into a compact Fortran-order shard."""
-    global_shape = tuple(int(extent) for extent in global_host.shape)
-    local = empty_local(
-        distribution, global_shape, dtype=global_host.dtype, like=cp.empty(0)
-    )
-    tensor = DistributedTensor(local, distribution, global_shape)
-    for combo in itertools.product(*owned_segments(tensor.layout())):
-        global_slices = tuple(slice(g, g + e) for g, _, e in combo)
-        local_slices = tuple(slice(l, l + e) for _, l, e in combo)
-        local[local_slices] = cp.asarray(global_host[global_slices])
-    return tensor
+def element_values(seed, *indices):
+    """Pseudo-random values in [-0.5, 0.5) for the elements at the global ``indices``.
+
+    A hash of the indices (integer arithmetic, so identical on every device):
+    any process can evaluate any element of a tensor that only exists as a
+    formula, without communication.
+    """
+    h = cp.full(indices[0].shape, seed, dtype=cp.uint64)
+    for index in indices:
+        h = (h ^ index.astype(cp.uint64)) * cp.uint64(0x9E3779B97F4A7C15)
+        h ^= h >> cp.uint64(29)
+    return (h >> cp.uint64(11)).astype(cp.float64) / 2.0**53 - 0.5
 
 
-def gather(tensor: DistributedTensor, comm: MPI.Comm) -> np.ndarray:
-    """Reassemble the global tensor on every rank (zero-fill + Allreduce)."""
-    local_host = cp.asnumpy(tensor.local)
-    contrib = np.zeros(tensor.global_shape, dtype=local_host.dtype)
-    for combo in itertools.product(*owned_segments(tensor.layout())):
-        global_slices = tuple(slice(g, g + e) for g, _, e in combo)
-        local_slices = tuple(slice(l, l + e) for _, l, e in combo)
-        contrib[global_slices] = local_host[local_slices]
-    full = np.zeros_like(contrib)
-    comm.Allreduce(contrib, full, op=MPI.SUM)
-    return full
+def mesh(index_lists):
+    """Device arrays of all combinations of the given per-mode global indices."""
+    return cp.meshgrid(*[cp.asarray(i, dtype=cp.int64) for i in index_lists], indexing="ij")
 
 
-def describe_mode(layout, axis: int, mode_name: str) -> str:
-    """Render one mode's owned global segments, e.g. ``u:[0:2)+[4:6)``."""
-    segments = layout.owned_global_segments[axis]
-    return f"{mode_name}:" + "+".join(f"[{s}:{s + e})" for s, e in segments)
+def make_shard(seed, distribution, global_shape, rank):
+    """This rank's compact column-major shard of the tensor ``element_values(seed, ...)``."""
+    owned = owned_indices(distribution, global_shape, rank)
+    return cp.asfortranarray(element_values(seed, *mesh(owned)))
+
+
+def full_tensor(seed, global_shape):
+    """The whole tensor on this GPU; only for tensors small enough to hold on one device."""
+    return element_values(seed, *cp.meshgrid(*[cp.arange(n) for n in global_shape], indexing="ij"))
+
+
+def describe_mode(distribution, global_shape, rank, axis, name):
+    """Render the global indices of one mode owned by ``rank``, e.g. ``u:[0,1,4,5]``."""
+    return f"{name}:{owned_indices(distribution, global_shape, rank)[axis]}"
 
 
 def check(condition: bool, comm: MPI.Comm, message: str) -> None:
@@ -139,50 +150,51 @@ nvmath.distributed.initialize(
 )
 
 handle = cutn.create()
-options = DistributedDecompositionOptions(handle=handle, device_id=device.id)
+options = DecompositionOptions(handle=handle, blocking="auto")
 try:
     cutn.distributed_reset_configuration(handle, *get_mpi_comm_pointer(comm))
 
-    # Build Theta = sum_i B[i,u,v,a] C[i,x,y,b] (replicated on host)
-    rng = np.random.RandomState(SEED)
-    b_half = rng.randn(CHI_T, D, D, CHI)
-    c_half = rng.randn(CHI_T, D, D, CHI)
-    theta_host = np.einsum("iuva,ixyb->uvaxyb", b_half, c_half)
-
-    # Integer entries select round-robin blocks; None selects contiguous slabs.
+    # Block sizes of undistributed modes do not affect the layout; use the extent.
     col_major = ProcessGrid.Layout.COL_MAJOR
     if nranks == 4:
         # Split Theta over a 2x2 grid spanning modes u and x.
-        theta_grid = (2, 1, 1, 2, 1, 1)                # u and x
-        theta_blocks = (BS, None, None, BS, None, None)
+        theta_grid = (2, 1, 1, 2, 1, 1)
+        theta_blocks = (BS, D, CHI, BS, D, CHI)
     else:
         # Use a one-dimensional grid over mode u for other process counts.
-        theta_grid = (nranks, 1, 1, 1, 1, 1)           # u only
-        theta_blocks = (BS, None, None, None, None, None)
-    theta_dist = BlockCyclic(
-        ProcessGrid(shape=theta_grid, layout=col_major), theta_blocks
-    )
+        theta_grid = (nranks, 1, 1, 1, 1, 1)
+        theta_blocks = (BS, D, CHI, D, D, CHI)
+    theta_dist = BlockCyclic(ProcessGrid(shape=theta_grid, layout=col_major), theta_blocks)
     # Split X over x and Y over u; keep the shared mode g undistributed.
-    x_dist = BlockCyclic(
-        ProcessGrid(shape=(1, nranks, 1, 1), layout=col_major),
-        (None, BS, None, None),
+    x_dist = BlockCyclic(ProcessGrid(shape=(1, nranks, 1, 1), layout=col_major), (CHI, BS, D, D))
+    y_dist = BlockCyclic(ProcessGrid(shape=(1, nranks, 1, 1), layout=col_major), (D, BS, D, CHI))
+    # The operands of the contraction: B is split along u in round-robin blocks, C along x
+    # in one contiguous block per process; the contracted bond i stays whole.
+    b_dist = BlockCyclic(ProcessGrid(shape=(1, nranks, 1, 1), layout=col_major), (CHI_T, BS, D, CHI))
+    c_dist = BlockCyclic(
+        ProcessGrid(shape=(1, nranks, 1, 1), layout=col_major), (CHI_T, -(-D // nranks), D, CHI)
     )
-    y_dist = BlockCyclic(
-        ProcessGrid(shape=(1, nranks, 1, 1), layout=col_major),
-        (None, BS, None, None),
-    )
-
-    theta = make_distributed(theta_host, theta_dist)
-
-    # out_left and out_right describe placement; the API allocates storage.
+    b_shape = c_shape = (CHI_T, D, D, CHI)
+    theta_shape = (D, D, CHI, D, D, CHI)
     x_shape = (CHI, D, D, D)
     y_shape = (D, D, D, CHI)
 
-    # Display the global blocks owned by selected local modes on each rank.
+    # Form Theta = sum_i B[i,u,v,a] C[i,x,y,b] with the free function: every process passes
+    # its shards of B and C, each with its distribution, and receives its shard of Theta together with
+    # the distribution requested by ``out`` (which is always required).
+    theta, _ = contract(
+        "iuva,ixyb->uvaxyb",
+        (make_shard(1, b_dist, b_shape, rank), b_dist),
+        (make_shard(2, c_dist, c_shape, rank), c_dist),
+        out=(None, theta_dist),
+        options=NetworkOptions(blocking="auto"),
+    )
+
+    # Display the global indices owned along selected modes on each rank.
     ownership = ", ".join((
-        describe_mode(theta.layout(), 0, "Theta.u"),
-        describe_mode(get_local_layout(x_dist, x_shape), 1, "X.x"),
-        describe_mode(get_local_layout(y_dist, y_shape), 1, "Y.u"),
+        describe_mode(theta_dist, theta_shape, rank, 0, "Theta.u"),
+        describe_mode(x_dist, x_shape, rank, 1, "X.x"),
+        describe_mode(y_dist, y_shape, rank, 1, "Y.u"),
     ))
     for r in range(nranks):
         if r == rank:
@@ -190,112 +202,150 @@ try:
         comm.Barrier()
     if rank == 0:
         print(
-            f"Theta{theta.global_shape} over grid {theta_grid}; "
-            f"local shard {tuple(theta.local.shape)}; "
+            f"Theta{theta_shape} over grid {theta_grid}; "
+            f"local shard {tuple(theta.shape)}; "
             f"bond swap keeps g = {D} of {D * D * CHI} singular values",
             flush=True,
         )
 
-    # Compute the distributed truncated SVD.
-    x_res, s_res, y_res, info = distributed_decompose(
+    # Compute the distributed truncated SVD; the factors are local shards.
+    (x_res, _), s_res, (y_res, _), info = decompose(
         "uvaxyb->axyg,guvb",
-        theta,
-        out_left=x_dist,
-        out_right=y_dist,
+        (theta, theta_dist), out_left=x_dist, out_right=y_dist,
         # Distributed SVD requires algorithm='gesvdp' (SVDMethod defaults to 'gesvd').
         method=SVDMethod(algorithm="gesvdp", max_extent=D),
         options=options,
         return_info=True,
     )
 
-    # Verify against a host reference.
-    theta_mat = np.ascontiguousarray(theta_host.transpose(2, 3, 4, 0, 1, 5))
-    theta_mat = theta_mat.reshape(CHI * D * D, D * D * CHI)
-    s_ref = np.linalg.svd(theta_mat, compute_uv=False)
+    # Theta has no replica layers, so each rank's shard is counted exactly once in the sums below.
+    theta_norm2 = comm.allreduce(float(cp.sum(theta ** 2)), op=MPI.SUM)
 
-    s_host = cp.asnumpy(s_res)
-    s_err = float(np.max(np.abs(s_host - s_ref[:D])))
+    def absorb(x_local, s, y_local, kept, power_in_x):
+        """Apply the singular values to the local factor shards: ``s**power_in_x`` into X and
+        ``s**(1 - power_in_x)`` into Y.
 
-    rec = np.einsum(
-        "axyg,g,guvb->uvaxyb", gather(x_res, comm), s_host, gather(y_res, comm)
-    )
-    theta_norm2 = float(np.sum(theta_host**2))
-    residual2 = float(np.sum((rec - theta_host) ** 2))
-    # ||Theta - X s Y||^2 / ||Theta||^2 equals the relative weight of
-    # the discarded singular values.
-    expected_residual2 = float(np.sum(s_ref[D:] ** 2)) / theta_norm2
+        ``s`` is replicated on every rank, so each rank picks the entries at the global
+        indices of the shared mode g that it holds, which ``owned_indices`` gives for the
+        distribution of each factor (g is mode 3 of X and mode 0 of Y).
+        """
+        g_x = cp.asarray(owned_indices(x_dist, (CHI, D, D, kept), rank)[3])
+        g_y = cp.asarray(owned_indices(y_dist, (kept, D, D, CHI), rank)[0])
+        x_scaled = cp.asfortranarray(x_local * s[g_x] ** power_in_x)
+        y_scaled = cp.asfortranarray(y_local * (s[g_y] ** (1.0 - power_in_x)).reshape(-1, 1, 1, 1))
+        return x_scaled, y_scaled
 
+    def relative_residual2(product):
+        """||Theta - X s Y||^2 / ||Theta||^2 for this rank's shard of the product X s Y.
+
+        The product is formed by the distributed contraction directly in Theta's
+        distribution, so every rank compares its shard of it with its shard of Theta and
+        no factor is gathered.
+        """
+        return comm.allreduce(float(cp.sum((product - theta) ** 2)), op=MPI.SUM) / theta_norm2
+
+    # Reconstruct with the free function, which plans and executes in one call.
+    x_scaled, y_scaled = absorb(x_res, s_res, y_res, D, 1.0)
+    residual = relative_residual2(contract(
+        "axyg,guvb->uvaxyb", (x_scaled, x_dist), (y_scaled, y_dist), out=(None, theta_dist),
+        options=NetworkOptions(blocking="auto"),
+    )[0])
     if rank == 0:
-        print(f"singular values: max|s - s_ref| = {s_err:.3e}", flush=True)
         print(
-            f"truncation: relative residual^2 = {residual2 / theta_norm2:.6f}, "
-            f"reference = {expected_residual2:.6f}, "
+            f"truncation: relative residual^2 = {residual:.6f}, "
             f"reported discarded weight = {info.discarded_weight:.6f}",
             flush=True,
         )
-    check(s_err < 1e-10 * s_ref[0], comm,
-          f"singular values deviate from host reference: {s_err:.3e}")
-    check(abs(residual2 / theta_norm2 - expected_residual2) < 1e-8, comm,
-          "reconstruction residual inconsistent with discarded spectrum")
-    if rank == 0:
-        print("Distributed bond-swap SVD matches the host reference.", flush=True)
+    check(abs(residual - info.discarded_weight) < 1e-8, comm,
+          "reconstruction residual inconsistent with the reported discarded weight")
 
     # Value-based truncation: rel_cutoff discards sigma < rel_cutoff *
-    # sigma_max. Outputs are freshly allocated each call, so no descriptor
-    # rebuild is needed (see the bindings sample).
-    #
-    # The shared mode g is owned by a single rank here (process-grid extent
-    # 1), which satisfies the owner-stability requirement for value-based
-    # truncation. A near-even slab over more than one rank is rejected.
+    # sigma_max. The realized extent k is s.shape[0] (also info.reduced_extent);
+    # the local factors carry it along the shared mode g, which is owned by a
+    # single rank here (process-grid extent 1). Choose the cutoff between the
+    # 4th and 5th retained singular values.
     k_target = 4
-    rel_cutoff = 0.5 * (s_ref[k_target - 1] + s_ref[k_target]) / s_ref[0]
-    x_cut, s_cut, y_cut, info_cut = distributed_decompose(
+    s_kept = cp.asnumpy(s_res)
+    rel_cutoff = 0.5 * (s_kept[k_target - 1] + s_kept[k_target]) / s_kept[0]
+    (x_cut, _), s_cut, (y_cut, _), info_cut = decompose(
         "uvaxyb->axyg,guvb",
-        theta,
-        out_left=BlockCyclic(
-            ProcessGrid(shape=(1, nranks, 1, 1), layout=col_major),
-            (None, BS, None, None),
-        ),
-        out_right=BlockCyclic(
-            ProcessGrid(shape=(1, nranks, 1, 1), layout=col_major),
-            (None, BS, None, None),
-        ),
+        (theta, theta_dist), out_left=x_dist, out_right=y_dist,
         method=SVDMethod(algorithm="gesvdp", rel_cutoff=rel_cutoff),
         options=options,
         return_info=True,
     )
-    kred = int(info_cut.reduced_extent)
-    s_cut_host = cp.asnumpy(s_cut)[:kred]
-    s_err_cut = float(np.max(np.abs(s_cut_host - s_ref[:kred])))
-    rec_cut = np.einsum(
-        "axyg,g,guvb->uvaxyb",
-        gather(x_cut, comm), s_cut_host, gather(y_cut, comm),
-    )
-    residual2_cut = float(np.sum((rec_cut - theta_host) ** 2))
-    expected_residual2_cut = float(np.sum(s_ref[kred:] ** 2)) / theta_norm2
-
+    kred = s_cut.shape[0]
     if rank == 0:
         print(
             f"value-based: rel_cutoff = {rel_cutoff:.3e} -> "
-            f"reduced extent {kred} (cap {D})",
+            f"reduced extent {kred} (info: {int(info_cut.reduced_extent)})",
             flush=True,
         )
+
+    # Reconstruct with a stateful object: contract, then reuse the network with new operands
+    # of the same shapes and distributions. Absorbing sqrt(s) into both factors
+    # instead of s into X changes only the operand values, and must give the same product.
+    x_scaled, y_scaled = absorb(x_cut, s_cut, y_cut, kred, 1.0)
+    with Network(
+        "axyg,guvb->uvaxyb", (x_scaled, x_dist), (y_scaled, y_dist), out=(None, theta_dist),
+        options=NetworkOptions(blocking="auto"),
+    ) as reconstruction:
+        residual_cut = relative_residual2(reconstruction.contract()[0])
+
+        x_split, y_split = absorb(x_cut, s_cut, y_cut, kred, 0.5)
+        reconstruction.reset_operands(x_split, y_split)
+        residual_split = relative_residual2(reconstruction.contract()[0])
+    if rank == 0:
         print(
-            f"value-based: relative residual^2 = "
-            f"{residual2_cut / theta_norm2:.6f}, "
-            f"reference = {expected_residual2_cut:.6f}, "
+            f"value-based, plan reuse: s absorbed into X gives residual^2 {residual_cut:.6f}, "
+            f"sqrt(s) split over X and Y gives {residual_split:.6f}",
+            flush=True,
+        )
+    check(abs(residual_split - residual_cut) < 1e-10, comm,
+          "the product depends on how the singular values are absorbed into the factors")
+    if rank == 0:
+        print(
+            f"value-based: relative residual^2 = {residual_cut:.6f}, "
             f"reported discarded weight = {info_cut.discarded_weight:.6f}",
             flush=True,
         )
-    check(kred == k_target, comm,
+    check(kred == k_target == int(info_cut.reduced_extent), comm,
           f"value-based truncation kept {kred} values, expected {k_target}")
-    check(s_err_cut < 1e-10 * s_ref[0], comm,
-          f"retained singular values deviate from reference: {s_err_cut:.3e}")
-    check(abs(residual2_cut / theta_norm2 - expected_residual2_cut) < 1e-8, comm,
-          "value-based reconstruction inconsistent with discarded spectrum")
+    check(abs(residual_cut - info_cut.discarded_weight) < 1e-8, comm,
+          "value-based reconstruction inconsistent with the reported discarded weight")
     if rank == 0:
-        print("Distributed value-based truncation matches the host reference.",
-              flush=True)
+        print("Distributed truncated SVD is consistent with its reconstruction.", flush=True)
+
+    # The tensor is small, so the singular values can also be compared with an SVD on a
+    # single GPU: redistribute Theta to a replicated layout (a full copy on every process).
+    theta_full = redistribute(theta, theta_dist, FullyReplicated())
+    # The contraction that formed Theta is checked the same way, against the full operands.
+    theta_ref = cp.einsum("iuva,ixyb->uvaxyb", full_tensor(1, b_shape), full_tensor(2, c_shape))
+    theta_err = float(cp.max(cp.abs(theta_full - theta_ref)))
+    if rank == 0:
+        print(f"single-GPU cross-check: max|Theta - reference contraction| = {theta_err:.3e}", flush=True)
+    check(theta_err < 1e-12 * float(cp.max(cp.abs(theta_ref))), comm,
+          f"the distributed contraction deviates from the single-GPU reference: {theta_err:.3e}")
+    theta_mat = cp.ascontiguousarray(theta_full.transpose(2, 3, 4, 0, 1, 5)).reshape(CHI * D * D, D * D * CHI)
+    s_ref = cp.asnumpy(cp.linalg.svd(theta_mat, compute_uv=False))
+    s_err = float(np.max(np.abs(cp.asnumpy(s_res) - s_ref[:D])))
+    s_err_cut = float(np.max(np.abs(cp.asnumpy(s_cut) - s_ref[:kred])))
+    # ||Theta - X s Y||^2 / ||Theta||^2 equals the relative weight of the discarded singular values.
+    expected = float(np.sum(s_ref[D:] ** 2)) / theta_norm2
+    expected_cut = float(np.sum(s_ref[kred:] ** 2)) / theta_norm2
+    if rank == 0:
+        print(f"single-GPU cross-check: max|s - s_ref| = {s_err:.3e} (value-based: {s_err_cut:.3e})", flush=True)
+        print(
+            f"single-GPU cross-check: reference residual^2 = {expected:.6f} "
+            f"(value-based: {expected_cut:.6f})",
+            flush=True,
+        )
+    check(s_err < 1e-10 * s_ref[0] and s_err_cut < 1e-10 * s_ref[0], comm,
+          f"singular values deviate from the single-GPU SVD: {s_err:.3e}, {s_err_cut:.3e}")
+    check(abs(residual - expected) < 1e-8 and abs(residual_cut - expected_cut) < 1e-8, comm,
+          "reconstruction residual inconsistent with the single-GPU spectrum")
+    if rank == 0:
+        print("Distributed truncated SVD matches the single-GPU reference.", flush=True)
     comm.Barrier()
 finally:
     cutn.destroy(handle)

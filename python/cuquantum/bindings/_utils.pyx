@@ -21,7 +21,7 @@ cdef bint is_nested_sequence(data):
             return True
 
 
-cdef int cuqnt_alloc_wrapper(void* ctx, void** ptr, size_t size, Stream stream) noexcept with gil:
+cdef int cuqnt_alloc_wrapper(void* ctx, void** ptr, size_t size, Stream stream) with gil:
     """Assuming the user provides an alloc routine: ptr = alloc(size, stream).
 
     Note: this function holds the Python GIL.
@@ -39,7 +39,7 @@ cdef int cuqnt_alloc_wrapper(void* ctx, void** ptr, size_t size, Stream stream) 
         return 0
 
 
-cdef int cuqnt_free_wrapper(void* ctx, void* ptr, size_t size, Stream stream) noexcept with gil:
+cdef int cuqnt_free_wrapper(void* ctx, void* ptr, size_t size, Stream stream) with gil:
     """Assuming the user provides a free routine: free(ptr, size, stream).
 
     Note: this function holds the Python GIL.
@@ -67,38 +67,10 @@ cdef void logger_callback_with_data(
          *args, **kwargs)
 
 
-cdef void* get_buffer_pointer(buf, Py_ssize_t size, readonly=True) except*:
-    """The caller must ensure ``buf`` is alive when the returned pointer is in use.""" 
-    cdef void* bufPtr
-    cdef int flags = cpython.PyBUF_ANY_CONTIGUOUS
-    if not readonly:
-        flags |= cpython.PyBUF_WRITABLE
-    cdef int status = -1
-    cdef cpython.Py_buffer view
-
-    if isinstance(buf, int):
-        bufPtr = <void*><intptr_t>buf
-    else:  # try buffer protocol
-        try:
-            status = cpython.PyObject_GetBuffer(buf, &view, flags)
-            assert view.len == size
-            assert view.ndim == 1
-        except Exception as e:
-            adj = "writable " if not readonly else ""
-            raise ValueError(
-                 "buf must be either a Python int representing the pointer "
-                f"address to a valid buffer, or a 1D contiguous {adj}"
-                 "buffer, of size bytes") from e
-        else:
-            bufPtr = view.buf
-        finally:
-            if status == 0:
-                cpython.PyBuffer_Release(&view)
-
-    return bufPtr
-
-
-# The (subset of) compute types below are shared by cuStateVec and cuTensorNet
+# Union of compute types from cuStateVec, cuDensityMat, and cuTensorNet.
+# cuStateVec defines DEFAULT, 32F, 64F, and TF32. cuDensityMat defines the floating-point
+# compute types of cuTensorNet (16F, 32F, 64F, 16BF, TF32, 3XTF32, 9X16BF, 64F_FIXEDPOINT_EMULATED, 4X16F).
+# The other names come from cuTensorNet.
 class ComputeType(IntEnum):
     """An enumeration of CUDA compute types."""
     COMPUTE_DEFAULT = 0
@@ -112,6 +84,9 @@ class ComputeType(IntEnum):
     COMPUTE_16BF    = 1 << 10
     COMPUTE_TF32    = 1 << 12
     COMPUTE_3XTF32  = 1 << 13
+    COMPUTE_9X16BF  = 1 << 14
+    COMPUTE_64F_FIXEDPOINT_EMULATED = 1 << 15
+    COMPUTE_4X16F   = 1 << 16
 
 
 # TODO: use those exposed by CUDA Python instead, but before removing these

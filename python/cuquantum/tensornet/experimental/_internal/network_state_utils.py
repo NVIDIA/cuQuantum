@@ -1,6 +1,6 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
+
 import functools
 import importlib
 
@@ -191,8 +191,8 @@ def state_operands_wrapper(operands_arg_index=1, is_single_operand=True, transpo
                     o = o.to(device_id, stream_holder=stream_holder)
                 elif o.device_id != obj.device_id:
                     raise RuntimeError(
-                        f"input operand resides on a different device ({o.device_id}) than specified in options ({obj.device_id}). "
-                        f"Construct the object with options={{'device_id': {o.device_id}}} to use that device, "
+                        f"input operand resides on a different device ({o.device_id}) than the object ({obj.device_id}). "
+                        f"Construct the object with execution=ExecutionCUDA(device_id={o.device_id}) to use that device, "
                         f"or move the operand to device {obj.device_id} before applying it.")
                 new_operands.append(o)
             if is_single_operand:

@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 
@@ -14,7 +13,7 @@ except ImportError:
     from cuda.core.experimental import Device
 import nvmath.internal.utils as nvmath_utils
 
-from cuquantum._internal.utils import get_mpi_comm_pointer
+from cuquantum._internal.mpi_utils import get_mpi_comm_pointer
 import cuquantum.bindings.cupauliprop as cupp
 from ._internal.distributed import (
     ProviderName,
@@ -68,7 +67,7 @@ class LibraryHandle:
     @nvmath_utils.precondition(_check_valid_state)
     def _validated_ptr(self):
         return self._ptr
-    
+
     @property
     def device_id(self):
         return self._device_id

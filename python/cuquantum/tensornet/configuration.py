@@ -1,33 +1,50 @@
-# Copyright (c) 2021-2024, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
 A collection of types for defining options to cutensornet.
 """
 
-__all__ = ['NetworkOptions', 'OptimizerInfo', 'OptimizerOptions', 'PathFinderOptions', 
+__all__ = ['ExecutionCUDA', 'NetworkOptions', 'OptimizerInfo', 'OptimizerOptions', 'PathFinderOptions',
     'ReconfigOptions', 'SlicerOptions']
 
 import collections
 from dataclasses import dataclass
 from logging import Logger
-from typing import Dict, Hashable, Iterable, Literal, Optional, Tuple, Union
+from typing import ClassVar, Dict, Hashable, Iterable, Literal, Optional, Tuple, Union
 
 
-import cuquantum
 from cuquantum.bindings import cutensornet as cutn
+from cuquantum.bindings._utils import ComputeType
 from nvmath.internal import enum_utils, formatters
 from nvmath.internal.mem_limit import check_memory_str
 from nvmath.memory import BaseCUDAMemoryManager
 
+from ._internal.deprecation import _WarnsFutureFrozen, make_warns_future_frozen, warn_future
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExecutionCUDA:
+    """Selector for execution on a CUDA device, and which device to use.
+
+    Attributes:
+        device_id: CUDA device for operations whose operands are on the CPU or that have
+            no operands. The default is 0.
+    """
+    name: ClassVar[Literal["cuda"]] = "cuda"
+    device_id: int = 0
+
+
 @dataclass
-class NetworkOptions(object):
+class NetworkOptions(_WarnsFutureFrozen):
     """A data class for providing options to the :class:`cuquantum.tensornet.Network` object.
 
     Attributes:
         compute_type (cuquantum.ComputeType): CUDA compute type. A suitable compute type will be selected if not specified.
         device_id: CUDA device ordinal (used if the tensor network resides on the CPU). Device 0 will be used if not specified.
+
+            .. deprecated:: 26.12
+                Pass ``execution=ExecutionCUDA(device_id=...)`` to the API instead.
         handle: cuTensorNet library handle. A handle will be created if one is not provided.
         logger (logging.Logger): Python Logger object. The root logger will be used if a logger object is not provided.
         memory_limit: Maximum memory available to cuTensorNet. It can be specified as a value (with optional suffix like
@@ -36,39 +53,55 @@ class NetworkOptions(object):
             such as :meth:`Network.autotune` and :meth:`Network.contract`.
             When ``blocking`` is ``True``, these methods do not return until the operation is complete. When blocking is ``"auto"``,
             the methods return immediately when the input tensors are on the GPU. The execution methods always block when the
-            input tensors are on the CPU. The default is ``True``.
-        allocator: An object that supports the :class:`BaseCUDAMemoryManager` protocol, used to draw device memory. If an
+            input tensors are on the CPU. The default is ``True``. See :ref:`call blocking` for when results must be
+            synchronized with ``"auto"``.
+
+            .. deprecated:: 26.12
+                The default will change to ``"auto"``; set ``blocking`` explicitly to keep or adopt a behavior.
+        allocator: An object that supports the :class:`nvmath.BaseCUDAMemoryManager` protocol, used to draw device memory. If an
             allocator is not provided, a memory allocator from the library package will be used
             (:func:`torch.cuda.caching_allocator_alloc` for PyTorch operands, :func:`cupy.cuda.alloc` otherwise).
     """
-    compute_type : Optional[int] = None
+    compute_type : Optional[ComputeType] = None
     device_id : Optional[int] = None
     handle : Optional[int] = None
     logger : Optional[Logger] = None
     memory_limit : Optional[Union[int, str]] = r'80%'
-    blocking : Literal[True, "auto"] = True
+    blocking : Optional[Literal[True, "auto"]] = None
     allocator : Optional[BaseCUDAMemoryManager] = None
 
     def __post_init__(self):
         #  Defer creating handle as well as computing the memory limit till we know the device the network is on.
 
         if self.compute_type is not None:
-            self.compute_type = cuquantum.ComputeType(self.compute_type)
-
-        if self.device_id is None:
-            self.device_id = 0
+            object.__setattr__(self, 'compute_type', ComputeType(self.compute_type))
 
         check_memory_str(self.memory_limit, "memory limit")
 
-        if self.blocking != True and self.blocking != "auto":
+        if self.blocking is not None and self.blocking != True and self.blocking != "auto":
             raise ValueError("The value specified for blocking must be either True or 'auto'.")
 
         if self.allocator is not None and not isinstance(self.allocator, BaseCUDAMemoryManager):
             raise TypeError("The allocator must be an object of type that fulfils the BaseCUDAMemoryManager protocol.")
 
+        if self.device_id is not None:
+            warn_future(
+                f"{type(self).__name__}.device_id is deprecated and will be removed in a future release; "
+                f"pass execution=ExecutionCUDA(device_id={self.device_id}) to APIs that support a device choice.")
+
+        # Unset blocking: warn, then the current default (later constructions from this object pass it, so warn once).
+        if self.blocking is None:
+            warn_future(
+                f"The default of {type(self).__name__}.blocking will change from True to 'auto' in a future release: "
+                "with 'auto', calls on GPU operands return before the computation finishes (CPU operands still block), "
+                "and results must be synchronized through the stream, for example before CUDA-aware MPI. "
+                "Pass blocking=True to keep the current behavior or blocking='auto' to adopt the new one.")
+            object.__setattr__(self, 'blocking', True)
+
     def _check_compatible_with_state(self):
         if self.compute_type is not None:
-            raise ValueError(f"NetworkState and NetworkOperator only supports default compute_type")
+            raise ValueError("NetworkOperator only supports compute_type=None; "
+                             "set the compute_type of the NetworkState instead")
         
 # Generate the options dataclasses from ContractionOptimizerConfigAttributes.
 
@@ -84,6 +117,10 @@ ReconfigOptions = _create_options('ReconfigOptions', _opt_conf_enum, _get_dtype,
 
 del _create_options, _opt_conf_enum, _get_dtype
 
+make_warns_future_frozen(PathFinderOptions)
+make_warns_future_frozen(SlicerOptions)
+make_warns_future_frozen(ReconfigOptions)
+
 PathType = Iterable[Tuple[int, int]]
 ModeSequenceType = Iterable[Hashable]
 ModesSequenceType = Iterable[ModeSequenceType]
@@ -92,7 +129,7 @@ KeywordArgType = Dict
 
 
 @dataclass
-class OptimizerOptions(object):
+class OptimizerOptions(_WarnsFutureFrozen):
     """A data class for providing options to the cuTensorNet optimizer.
 
     Attributes:
@@ -167,19 +204,23 @@ class OptimizerOptions(object):
 
     def __post_init__(self):
         self._check_int(self.samples, "samples")
-        self.path = self._check_option(self.path, PathFinderOptions, self._check_specified_path)
-        self.slicing = self._check_option(self.slicing, SlicerOptions, self._check_specified_slices)
-        self.reconfiguration = self._check_option(self.reconfiguration, ReconfigOptions, None)
+        object.__setattr__(self, 'path', self._check_option(self.path, PathFinderOptions, self._check_specified_path))
+        object.__setattr__(self, 'slicing', self._check_option(self.slicing, SlicerOptions, self._check_specified_slices))
+        object.__setattr__(self, 'reconfiguration', self._check_option(self.reconfiguration, ReconfigOptions, None))
         self._check_int(self.seed, "seed")
         self._check_int(self.gpu_arch, "gpu_arch")
         if self.cost_function is not None:
-            self.cost_function = cutn.OptimizerCost(self.cost_function)
+            object.__setattr__(self, 'cost_function', cutn.OptimizerCost(self.cost_function))
         if self.smart is not None:
-            self.smart = cutn.SmartOption(self.smart)
+            object.__setattr__(self, 'smart', cutn.SmartOption(self.smart))
+        if isinstance(self.threads, int) and self.threads < 1:
+            warn_future(f"OptimizerOptions(threads={self.threads}): an explicit value below 1 will raise ValueError in a "
+                        "future release. Pass threads=1 for one thread (used now), or leave threads unset (None) for "
+                        "the library default.")
 
 
 @dataclass
-class OptimizerInfo(object):
+class OptimizerInfo(_WarnsFutureFrozen):
     """A data class for capturing optimizer information.
 
     Attributes:

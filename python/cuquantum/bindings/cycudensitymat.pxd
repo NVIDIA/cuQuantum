@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 26.06.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 26.06.0 to 26.12.0. Do not modify it directly.
 
 
 # <<<< PREAMBLE CONTENT >>>>
@@ -49,8 +49,15 @@ ctypedef enum cudensitymatStatus_t "cudensitymatStatus_t":
     _CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR "_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR" = -42
 
 ctypedef enum cudensitymatComputeType_t "cudensitymatComputeType_t":
+    CUDENSITYMAT_COMPUTE_16F "CUDENSITYMAT_COMPUTE_16F" = (1U << 0U)
     CUDENSITYMAT_COMPUTE_32F "CUDENSITYMAT_COMPUTE_32F" = (1U << 2U)
     CUDENSITYMAT_COMPUTE_64F "CUDENSITYMAT_COMPUTE_64F" = (1U << 4U)
+    CUDENSITYMAT_COMPUTE_16BF "CUDENSITYMAT_COMPUTE_16BF" = (1U << 10U)
+    CUDENSITYMAT_COMPUTE_TF32 "CUDENSITYMAT_COMPUTE_TF32" = (1U << 12U)
+    CUDENSITYMAT_COMPUTE_3XTF32 "CUDENSITYMAT_COMPUTE_3XTF32" = (1U << 13U)
+    CUDENSITYMAT_COMPUTE_9X16BF "CUDENSITYMAT_COMPUTE_9X16BF" = (1U << 14U)
+    CUDENSITYMAT_COMPUTE_64F_FIXEDPOINT_EMULATED "CUDENSITYMAT_COMPUTE_64F_FIXEDPOINT_EMULATED" = (1U << 15U)
+    CUDENSITYMAT_COMPUTE_4X16F "CUDENSITYMAT_COMPUTE_4X16F" = (1U << 16U)
 
 ctypedef enum cudensitymatDistributedProvider_t "cudensitymatDistributedProvider_t":
     CUDENSITYMAT_DISTRIBUTED_PROVIDER_NONE "CUDENSITYMAT_DISTRIBUTED_PROVIDER_NONE" = 0
@@ -259,6 +266,16 @@ ctypedef void* cudensitymatSVDConfig_t 'cudensitymatSVDConfig_t'
 
 ctypedef void* cudensitymatDistributedRequest_t 'cudensitymatDistributedRequest_t'
 
+ctypedef void* cudensitymatStateAccumulation_t 'cudensitymatStateAccumulation_t'
+
+ctypedef void* cudensitymatStateNorm_t 'cudensitymatStateNorm_t'
+
+ctypedef void* cudensitymatStateTrace_t 'cudensitymatStateTrace_t'
+
+ctypedef void* cudensitymatStateInnerProduct_t 'cudensitymatStateInnerProduct_t'
+
+ctypedef void* cudensitymatStateScaling_t 'cudensitymatStateScaling_t'
+
 ctypedef struct cudensitymatDistributedCommunicator_t 'cudensitymatDistributedCommunicator_t':
     void* commPtr
     size_t commSize
@@ -394,10 +411,10 @@ cdef cudensitymatStatus_t cudensitymatStateAttachComponentStorage(const cudensit
 cdef cudensitymatStatus_t cudensitymatStateGetComponentNumModes(const cudensitymatHandle_t handle, cudensitymatState_t state, int32_t stateComponentLocalId, int32_t* stateComponentGlobalId, int32_t* stateComponentNumModes, int32_t* batchModeLocation) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef cudensitymatStatus_t cudensitymatStateGetComponentInfo(const cudensitymatHandle_t handle, cudensitymatState_t state, int32_t stateComponentLocalId, int32_t* stateComponentGlobalId, int32_t* stateComponentNumModes, int64_t stateComponentModeExtents[], int64_t stateComponentModeOffsets[]) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef cudensitymatStatus_t cudensitymatStateInitializeZero(const cudensitymatHandle_t handle, cudensitymatState_t state, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
-cdef cudensitymatStatus_t cudensitymatStateComputeScaling(const cudensitymatHandle_t handle, cudensitymatState_t state, const void* scalingFactors, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateComputeScaling(const cudensitymatHandle_t handle, cudensitymatState_t state, const void* scalingCoefficients, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef cudensitymatStatus_t cudensitymatStateComputeNorm(const cudensitymatHandle_t handle, const cudensitymatState_t state, void* norm, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef cudensitymatStatus_t cudensitymatStateComputeTrace(const cudensitymatHandle_t handle, const cudensitymatState_t state, void* trace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
-cdef cudensitymatStatus_t cudensitymatStateComputeAccumulation(const cudensitymatHandle_t handle, const cudensitymatState_t stateIn, cudensitymatState_t stateOut, const void* scalingFactors, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateComputeAccumulation(const cudensitymatHandle_t handle, const cudensitymatState_t stateIn, cudensitymatState_t stateOut, const void* scalingCoefficients, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef cudensitymatStatus_t cudensitymatStateComputeInnerProduct(const cudensitymatHandle_t handle, const cudensitymatState_t stateLeft, const cudensitymatState_t stateRight, void* innerProduct, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef cudensitymatStatus_t cudensitymatCreateElementaryOperator(const cudensitymatHandle_t handle, int32_t numSpaceModes, const int64_t spaceModeExtents[], cudensitymatElementaryOperatorSparsity_t sparsity, int32_t numDiagonals, const int32_t diagonalOffsets[], cudaDataType_t dataType, void* tensorData, cudensitymatWrappedTensorCallback_t tensorCallback, cudensitymatWrappedTensorGradientCallback_t tensorGradientCallback, cudensitymatElementaryOperator_t* elemOperator) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef cudensitymatStatus_t cudensitymatCreateElementaryOperatorBatch(const cudensitymatHandle_t handle, int32_t numSpaceModes, const int64_t spaceModeExtents[], int64_t batchSize, cudensitymatElementaryOperatorSparsity_t sparsity, int32_t numDiagonals, const int32_t diagonalOffsets[], cudaDataType_t dataType, void* tensorData, cudensitymatWrappedTensorCallback_t tensorCallback, cudensitymatWrappedTensorGradientCallback_t tensorGradientCallback, cudensitymatElementaryOperator_t* elemOperator) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
@@ -486,3 +503,24 @@ cdef cudensitymatStatus_t cudensitymatWorkspaceSetMemory(const cudensitymatHandl
 cdef cudensitymatStatus_t cudensitymatWorkspaceGetMemory(const cudensitymatHandle_t handle, const cudensitymatWorkspaceDescriptor_t workspaceDescr, cudensitymatMemspace_t memSpace, cudensitymatWorkspaceKind_t workspaceKind, void** memoryBuffer, size_t* memoryBufferSize) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef cudensitymatStatus_t cudensitymatElementaryOperatorAttachBuffer(const cudensitymatHandle_t handle, cudensitymatElementaryOperator_t elemOperator, void* buffer, size_t bufferSize) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef cudensitymatStatus_t cudensitymatMatrixOperatorDenseLocalAttachBuffer(const cudensitymatHandle_t handle, cudensitymatMatrixOperator_t matrixOperator, void* buffer, size_t bufferSize) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatCreateStateAccumulation(const cudensitymatHandle_t handle, cudensitymatStateAccumulation_t* accumulation) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatDestroyStateAccumulation(cudensitymatStateAccumulation_t accumulation) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateAccumulationConfigure(const cudensitymatHandle_t handle, cudensitymatStateAccumulation_t accumulation, cudensitymatStateFittingAttribute_t attribute, const void* attributeValue, size_t attributeSize) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateAccumulationPrepare(const cudensitymatHandle_t handle, cudensitymatStateAccumulation_t accumulation, const cudensitymatState_t stateIn, const cudensitymatState_t stateOut, cudensitymatComputeType_t computeType, size_t workspaceSizeLimit, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateAccumulationCompute(const cudensitymatHandle_t handle, cudensitymatStateAccumulation_t accumulation, const cudensitymatState_t stateIn, cudensitymatState_t stateOut, const void* scalingCoefficients, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatCreateStateNorm(const cudensitymatHandle_t handle, cudensitymatStateNorm_t* norm) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatDestroyStateNorm(cudensitymatStateNorm_t norm) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateNormPrepare(const cudensitymatHandle_t handle, cudensitymatStateNorm_t norm, const cudensitymatState_t state, cudensitymatComputeType_t computeType, size_t workspaceSizeLimit, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateNormCompute(const cudensitymatHandle_t handle, cudensitymatStateNorm_t norm, const cudensitymatState_t state, void* normValue, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatCreateStateTrace(const cudensitymatHandle_t handle, cudensitymatStateTrace_t* trace) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatDestroyStateTrace(cudensitymatStateTrace_t trace) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateTracePrepare(const cudensitymatHandle_t handle, cudensitymatStateTrace_t trace, const cudensitymatState_t state, cudensitymatComputeType_t computeType, size_t workspaceSizeLimit, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateTraceCompute(const cudensitymatHandle_t handle, cudensitymatStateTrace_t trace, const cudensitymatState_t state, void* traceValue, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatCreateStateInnerProduct(const cudensitymatHandle_t handle, cudensitymatStateInnerProduct_t* innerProduct) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatDestroyStateInnerProduct(cudensitymatStateInnerProduct_t innerProduct) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateInnerProductPrepare(const cudensitymatHandle_t handle, cudensitymatStateInnerProduct_t innerProduct, const cudensitymatState_t stateLeft, const cudensitymatState_t stateRight, cudensitymatComputeType_t computeType, size_t workspaceSizeLimit, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateInnerProductCompute(const cudensitymatHandle_t handle, cudensitymatStateInnerProduct_t innerProduct, const cudensitymatState_t stateLeft, const cudensitymatState_t stateRight, void* innerProductValue, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatCreateStateScaling(const cudensitymatHandle_t handle, cudensitymatStateScaling_t* scaling) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatDestroyStateScaling(cudensitymatStateScaling_t scaling) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateScalingPrepare(const cudensitymatHandle_t handle, cudensitymatStateScaling_t scaling, const cudensitymatState_t state, cudensitymatComputeType_t computeType, size_t workspaceSizeLimit, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef cudensitymatStatus_t cudensitymatStateScalingCompute(const cudensitymatHandle_t handle, cudensitymatStateScaling_t scaling, cudensitymatState_t state, const void* scalingCoefficients, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil

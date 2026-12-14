@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -45,8 +44,11 @@ class ElementaryOperator:
         Initialize an ElementaryOperator object.
 
         Args:
-            data: Data buffer of the elementary operator.
-            diag_offsets: Diagonal offsets of the elementary operator.
+            data: Data buffer of the elementary operator, of shape ``(*mode_extents, *mode_extents)``
+                for a dense operator, or ``(mode_extent, len(diag_offsets))`` for a multidiagonal
+                operator, optionally with a leading batch axis.
+            diag_offsets: Diagonal offsets of a multidiagonal elementary operator, which acts on a
+                single mode. An empty sequence (the default) denotes a dense elementary operator.
         """
         self.data = data
         self.diag_offsets: tuple[int, ...] = tuple(diag_offsets)
@@ -405,8 +407,7 @@ class ElementaryOperator:
 
     def _reset_handles(self) -> None:
         """
-        Clear the cuDensityMat handle state so _create rebuilds it. Used when the same operator
-        is reused at a different batch size (handles are batch-config-specific).
+        Clear the cuDensityMat handle state so _create rebuilds it (handles are batch-config-specific).
         """
         self._ptr = None
         self._callback = None

@@ -123,6 +123,25 @@ function(add_cutensornet_example GROUP_TARGET EXAMPLE_NAME EXAMPLE_SOURCES)
   add_dependencies(${GROUP_TARGET} ${EXAMPLE_TARGET})
 endfunction()
 
+# A few samples exist specifically to demonstrate APIs that the headers annotate as
+# deprecated or experimental. Those annotations are advice for users writing new code,
+# so they are silenced per target here instead of with pragmas in the sample sources,
+# which ship as reference code. MSVC needs no suppression: the annotations are gated
+# on __GNUC__ in cutensornet.h.
+function(suppress_example_api_notices EXAMPLE_TARGET)
+  if (NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    return()
+  endif ()
+  foreach (NOTICE_FLAG IN LISTS ARGN)
+    target_compile_options(
+      ${EXAMPLE_TARGET}
+        PRIVATE
+          $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=${NOTICE_FLAG}>
+          $<$<COMPILE_LANGUAGE:CXX>:${NOTICE_FLAG}>
+    )
+  endforeach ()
+endfunction()
+
 # ##########################################
 # cutensornet_example add all targets
 # ##########################################
@@ -130,11 +149,14 @@ endfunction()
 add_custom_target(cutensornet_examples)
 
 add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet" tensornet_example.cu)
+add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.mtkahypar" tensornet_example_mtkahypar.cu)
 add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.reuse" tensornet_example_reuse.cu)
 add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.gradients" tensornet_example_gradients.cu)
 
 add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.legacy" legacy/tensornet_example_legacy.cu)
 add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.reuse_legacy" legacy/tensornet_example_reuse_legacy.cu)
+suppress_example_api_notices(tensornet_example_legacy -Wno-deprecated-declarations)
+suppress_example_api_notices(tensornet_example_reuse_legacy -Wno-deprecated-declarations)
 
 add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.amplitudes" high_level/amplitudes_example.cu)
 add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.amplitudes" high_level/amplitudes_mcg_example.cu)
@@ -166,9 +188,12 @@ if (MPI_FOUND)
 
   add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.mpi_legacy" legacy/tensornet_example_mpi_legacy.cu)
   add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.mpi.auto_legacy" legacy/tensornet_example_mpi_auto_legacy.cu)
+  suppress_example_api_notices(tensornet_example_mpi_legacy -Wno-deprecated-declarations)
+  suppress_example_api_notices(tensornet_example_mpi_auto_legacy -Wno-deprecated-declarations)
 
   add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.mpi.sampling" high_level/sampling_mpi_example.cu)
   add_cutensornet_example(cutensornet_examples "cuTENSORNet.example.tensornet.mpi.decompose" approxTN/decompose_example_mpi_nccl.cu)
+  suppress_example_api_notices(decompose_example_mpi_nccl -Wno-attribute-warning)
 else ()
   message(WARNING "An MPI installation was not detected. Please install CUDA-aware MPI if you would like to build the distributed example(s).")
 endif ()

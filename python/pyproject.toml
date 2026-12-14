@@ -17,8 +17,8 @@ build-backend = "setuptools.build_meta"
 
 [dependency-groups]
 dev-base = [
-    "nvmath-python>=1.0.0, <2.0.0",
-    "cuda-pathfinder>=1.6.0, <2",
+    "nvmath-python>=1.1.0, <2.0.0",
+    "cuda-pathfinder>=1.8.4, <2",
     "numpy<3,!=2.4.2",
     "opt_einsum",
     "pybind11[global]",

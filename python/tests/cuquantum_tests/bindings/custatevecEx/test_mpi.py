@@ -1,5 +1,4 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Exercise the cuStateVec Ex communicator query."""

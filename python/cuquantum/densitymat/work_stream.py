@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 __all__ = ["WorkStream"]
@@ -7,6 +6,7 @@ __all__ = ["WorkStream"]
 from dataclasses import dataclass
 from logging import Logger, getLogger
 from typing import Optional, Union, Tuple, TYPE_CHECKING
+import warnings
 import weakref
 import collections
 
@@ -16,17 +16,20 @@ import numpy as np
 if TYPE_CHECKING:
     import mpi4py.MPI
 
+from nvmath.internal import tensor_wrapper as nvmath_tensor_wrapper
 from nvmath.internal import utils as nvmath_utils
 from nvmath.internal.mem_limit import check_memory_str
+from nvmath.internal.package_ifc_cuda import CUDAPackage
 
-from . import memory
-from .memory import BaseCUDAMemoryManager
+from nvmath import memory as nvmath_memory
+from nvmath.memory import BaseCUDAMemoryManager, BaseCUDAMemoryManagerAsync
 from cuquantum._internal import utils as cutn_utils
 
 from cuquantum.bindings import cudensitymat as cudm
 from ._internal.library_handle import LibraryHandle
 from ._internal import utils
 from ._internal.utils import InvalidObjectState
+from ._internal.typemaps import ComputeTypeLike
 
 
 # TODO[OPTIONAL]: move this map elsewhere
@@ -45,49 +48,55 @@ class WorkStream:
     """
     A data class containing the library handle, stream, workspace and configuration parameters.
 
-    This object handles allocation and synchronization automatically. Additionally, a method to release the workspace is provided. The size of the workspace buffer is determined by either the :attr:`memory_limit` attribute or the maximum required workspace size among all objects using this ``WorkStream``.
+    This object handles allocation and synchronization automatically.
+    Additionally, a method to release the workspace is provided.
+    The size of the workspace buffer is determined by either the :attr:`memory_limit` attribute or the maximum required workspace size among all objects using this ``WorkStream``.
 
     Attributes:
-        device_id: CUDA device ordinal (used if the tensor network resides on the CPU). Device 0 will be used if not specified.
+        device_id: CUDA device ordinal (used if the tensor network resides on the CPU).
+            Device 0 will be used if not specified.
         stream: CUDA stream. The current stream will be used if not specified.
         memory_limit: Maximum memory available. It can be specified as a value (with optional suffix like
             K[iB], M[iB], G[iB]) or as a percentage. The default is 80% of the device memory.
-        allocator: An object that supports the :class:`BaseCUDAMemoryManager` protocol, used to draw device memory. If an allocator is not provided, a memory allocator from the library package will be used (:func:`torch.cuda.caching_allocator_alloc` for PyTorch operands, :func:`cupy.cuda.alloc` otherwise).
-        compute_type (cuquantum.ComputeType): CUDA compute type. A suitable compute type will be selected if not specified.
+        allocator: An object that supports the :class:`nvmath.BaseCUDAMemoryManager` or the
+            :class:`nvmath.memory.BaseCUDAMemoryManagerAsync` protocol, used to draw device memory for the workspace.
+            Either an allocator instance or an allocator class can be passed; a class is instantiated as
+            ``allocator(device_id, logger)``. The memory is requested with ``memalloc(size)`` or, for a stream-ordered
+            allocator, with ``memalloc_async(size, stream)``, where ``stream`` is the stream of this ``WorkStream``
+            as a ``cuda.core`` stream, as in the nvmath protocol. The returned object
+            must own the allocated memory and expose its address as the attribute ``device_ptr``, ``device_pointer``,
+            or ``ptr``. If an allocator is not provided, the CuPy memory allocator of nvmath
+            (:func:`cupy.cuda.alloc`) is used.
+        compute_type: Deprecated, has no effect. A ``WorkStream`` may serve objects of several data types, so a
+            compute type is requested by the ``compute_type`` argument of the ``prepare`` methods and of the methods of
+            the states, which default to the default compute type of the data type of the object. Passing a value
+            other than ``None`` emits a :class:`DeprecationWarning`.
         logger (logging.Logger): Python Logger object. The root logger will be used if a logger object is not provided.
         workspace_info: A property attribute that stores a 2-tuple of ints representing currently allocated and anticipated device workspace size in bytes.
-        host_workspace_info: A property attribute that stores a 2-tuple of ints representing currently allocated and anticipated host workspace size in bytes. Host workspace is allocated (as pageable host memory) and attached automatically whenever a ``prepare`` call reports a host requirement, e.g. for the SVD inside 2-site MPS updates.
+        host_workspace_info: A property attribute that stores a 2-tuple of ints representing currently allocated and anticipated host workspace size in bytes.
+            A ``prepare`` call records its host workspace requirement, e.g. for the SVD inside 2-site MPS updates; the host workspace is allocated (as pageable host memory) and attached automatically when a computation is run (not during ``prepare``).
 
-    Methods:
-
-        set_communicator(comm: "mpi4py.MPI.Comm" | Tuple[int,int] | int | None, provider="None") -> None
-            Register a communicator with the library.
-            For ``"MPI"`` provider: pass an ``mpi4py.MPI.Comm`` object, an integer pointer, or a tuple of (pointer, size).
-            For ``"NCCL"`` provider: pass an integer pointer or a tuple of (pointer, size) pointing to an existing ``ncclComm_t``.
-            For ``"None"`` provider: pass ``comm=None`` to disable distributed execution.
-
-        get_proc_rank() -> int
-            Return the process rank if a communicator was set previously via :meth:`WorkStream.set_communicator`.
-
-        get_num_ranks() -> int
-            Return the number of processes in the communicator that was set previously via :meth:`WorkStream.set_communicator`.
-
-        get_communicator()
-            Return the communicator object if set previously via :meth:`WorkStream.set_communicator`.
-
-        release_workspace(kind="SCRATCH") -> None
-            Release the workspace.
+    The properties :attr:`workspace_info` and :attr:`host_workspace_info` report the currently allocated and
+    anticipated device and host workspace sizes in bytes.
 
     .. note::
         - Releasing the workspace releases both its workspace buffer and resets the maximum required size among the objects that uses this ``WorkStream`` instance.
-        - Objects which have previously been exposed to this ``WorkStream`` instance do not require explicit calls to their ``prepare`` methods after the workspace has been released.
+        - Objects which have previously been exposed to this ``WorkStream`` instance do not require explicit calls to their ``prepare`` methods after the workspace has been released, except a shift-invert DMRG :class:`EigenDecomposition`, whose :meth:`EigenDecomposition.compute` does not prepare implicitly: call its :meth:`EigenDecomposition.prepare` again (its next compute currently raises ``cuDensityMatError`` otherwise).
         - Releasing the workspace buffer may be useful when intermediate computations do not involve the cuDensityMat API, or when the following computations require less workspace than the preceding ones.
         - Objects can only interact with each other if they use the same ``WorkStream`` and cannot change the ``WorkStream`` they use.
         - Some objects require a ``WorkStream`` at creation (``State``, :class:`OperatorAction`), while other objects require it only when their ``prepare`` method is called (:class:`Operator`).
         - Some objects acquire the ``WorkStream`` possibly indirectly (:class:`Operator`), while other objects acquire it always indirectly (:class:`OperatorTerm`, :class:`DenseOperator`, :class:`MultidiagonalOperator`).
+        - A ``WorkStream`` and the objects using it are not thread-safe: their methods must not be called concurrently from multiple host threads.
 
-    .. attention::
-        The ``compute_type`` argument is currently not used and will default to the data type.
+    .. note::
+        A compute type is honored by the tensor contractions of the action of operators on dense quantum states if
+        they support it for the data type on the GPU; otherwise, the default compute type of the data type is used.
+        The computations on matrix product states (time propagation, eigen-decomposition, operator action) honor
+        ``COMPUTE_32F`` and ``COMPUTE_9X16BF`` for single precision, ``COMPUTE_64F`` and ``COMPUTE_64F_FIXEDPOINT_EMULATED`` for
+        double precision (the emulated compute types from Hopper on), and use the default compute type of the data
+        type otherwise; their emulated singular value and QR decompositions may allocate device memory outside the
+        workspace. The eigen-spectrum computation and the eigen-decomposition replace every compute type other than
+        ``COMPUTE_64F`` and ``COMPUTE_64F_FIXEDPOINT_EMULATED`` by ``COMPUTE_64F``.
 
     Examples:
 
@@ -102,8 +111,8 @@ class WorkStream:
     device_id: Optional[int] = None
     stream: Optional[cp.cuda.Stream] = None
     memory_limit: Optional[Union[int, str]] = r"80%"
-    allocator: Optional[BaseCUDAMemoryManager] = memory._MEMORY_MANAGER["cupy"]
-    compute_type: Optional[str] = None
+    allocator: Optional[Union[BaseCUDAMemoryManager, BaseCUDAMemoryManagerAsync]] = None
+    compute_type: Optional[ComputeTypeLike] = None
     logger: Optional[Logger] = None
 
     def __post_init__(self):
@@ -114,6 +123,13 @@ class WorkStream:
         self._finalizer = weakref.finalize(self, lambda: None)
         self._finalizer.detach()
 
+        if self.compute_type is not None:
+            warnings.warn(
+                "The compute_type of WorkStream is deprecated and has no effect: a WorkStream may serve objects of "
+                "several data types. Pass compute_type to the prepare methods (or to the methods of the states) instead.",
+                DeprecationWarning,
+                stacklevel=3,  # the caller of the generated __init__
+            )
         self.blocking = True  # TODO: Support non-blocking WorkStream
         self.logger = getLogger() if self.logger is None else self.logger
         self.device_id = self.device_id if self.device_id is not None else 0
@@ -126,11 +142,19 @@ class WorkStream:
         self._memory_limit = nvmath_utils.get_memory_limit_from_device_id(
             self.memory_limit, self.device_id
         )
-        if issubclass(self.allocator, BaseCUDAMemoryManager):
+        allocator_protocols = (BaseCUDAMemoryManager, BaseCUDAMemoryManagerAsync)
+        if self.allocator is None:
+            if "cupy" not in nvmath_memory._MEMORY_MANAGER:
+                # nvmath registers its CuPy memory manager when it first encounters a CuPy object
+                with nvmath_utils.device_ctx(self.device_id):
+                    nvmath_tensor_wrapper.infer_tensor_package(cp.empty(0))
+            self.allocator = nvmath_memory._MEMORY_MANAGER["cupy"]
+        if isinstance(self.allocator, type) and issubclass(self.allocator, allocator_protocols):
             self.allocator = self.allocator(self.device_id, self.logger)
-        if not isinstance(self.allocator, BaseCUDAMemoryManager):
+        if not isinstance(self.allocator, allocator_protocols):
             raise TypeError(
-                "The allocator must be an object of type (or subclass of) that fulfils the BaseCUDAMemoryManager protocol."
+                "The allocator must be an object (or a class) that fulfils the BaseCUDAMemoryManager or "
+                "BaseCUDAMemoryManagerAsync protocol."
             )
 
         # internal resource creation and release
@@ -198,6 +222,10 @@ class WorkStream:
         """
         Information on current and anticipated host workspace size in bytes.
 
+        A ``prepare`` call records its host workspace requirement, as some computations on matrix product states
+        have. The host workspace is allocated (as pageable host memory) and attached automatically when a computation
+        is run, not during ``prepare``.
+
         Returns:
             int
                 the size of the currently allocated host workspace buffer.
@@ -214,14 +242,22 @@ class WorkStream:
         """
         Register a communicator with the library.
 
+        The communicator can be set only once per ``WorkStream``: a second call raises :class:`RuntimeError`. Call
+        this method before the ``WorkStream`` is passed to any other API object.
+
         Args:
             comm: The communicator to use. Accepted types depend on the provider:
 
-                - For ``"MPI"``: an ``mpi4py.MPI.Comm`` instance, an integer pointer, or a tuple of (pointer, size).
-                - For ``"NCCL"``: an integer pointer or a tuple of (pointer, size) for an existing ``ncclComm_t``.
+                - For ``"MPI"``: an ``mpi4py.MPI.Comm`` instance, the address of an ``MPI_Comm`` handle as an integer,
+                  or a tuple of (address, size in bytes).
+                - For ``"NCCL"``: an existing ``ncclComm_t`` handle as an integer, or a 2-tuple ``(handle, size)``
+                  whose second element is ignored. Passing an ``mpi4py.MPI.Comm`` raises
+                  :class:`ValueError`. The NCCL communicator is owned by the user, who must keep it valid while the
+                  ``WorkStream`` and the objects using it exist, and destroy it after them.
                 - For ``"None"``: comm should be ``None``.
 
-            provider: The communication backend - ``"None"``, ``"MPI"``, or ``"NCCL"``.
+            provider: The communication backend - ``"None"``, ``"MPI"``, or ``"NCCL"``. The ``"NCCL"`` backend is
+                experimental.
 
         Examples:
             Using MPI with explicit communicator::
@@ -230,7 +266,8 @@ class WorkStream:
                 ctx = WorkStream()
                 ctx.set_communicator(MPI.COMM_WORLD, provider="MPI")
 
-            Using NCCL with an existing communicator::
+            Using NCCL with an existing, user-owned communicator, whose ``ncclComm_t`` handle is the integer
+            ``nccl_comm_ptr``::
 
                 nccl_comm_ptr = ...
                 ctx = WorkStream(device_id=local_rank)
@@ -262,7 +299,7 @@ class WorkStream:
         Releases the workspace.
 
         This method has no direct user-facing side effects on other API objects.
-        Releasing the workspace releases both its workspace buffer and resets the maximum required size among its users. Objects which have previously been exposed to this instance of WorkStream do not require explicit calls to their prepare methods after the workspace has been released.
+        Releasing the workspace releases both its workspace buffer and resets the maximum required size among its users. Objects which have previously been exposed to this instance of WorkStream do not require explicit calls to their prepare methods after the workspace has been released, except a shift-invert DMRG :class:`EigenDecomposition`, which must be prepared again.
         Releasing the workspace buffer may be useful when performing intermediate computation not involving the cudensitymat API.
         Furthermore, releasing the workspace buffer may be useful if the following computations require less workspace than the preceding ones.
         """
@@ -402,19 +439,25 @@ class WorkStream:
                         self.logger.info(
                             f"Allocating memory buffer of size {self._required_size_upper_bound} on device {self.device_id} with stream {self.stream}."
                         )
-                        _buf = self.allocator.memalloc(self._required_size_upper_bound)
+                        if isinstance(self.allocator, BaseCUDAMemoryManagerAsync):
+                            # stream-ordered: allocated, used, and freed on the stream of this WorkStream,
+                            # which the protocol passes as a cuda.core stream
+                            allocation_stream = CUDAPackage.create_external_stream(self.device_id, self.stream.ptr)
+                            _buf = self.allocator.memalloc_async(self._required_size_upper_bound, allocation_stream)
+                        else:
+                            _buf = self.allocator.memalloc(self._required_size_upper_bound)
                     except TypeError as e:
                         message = (
-                            "The method 'memalloc' in the allocator object must conform to the interface in the "
-                            "'BaseCUDAMemoryManager' protocol."
+                            "The method 'memalloc' or 'memalloc_async' in the allocator object must conform to the "
+                            "interface in the 'BaseCUDAMemoryManager' or 'BaseCUDAMemoryManagerAsync' protocol."
                         )
                         raise TypeError(message) from e
                 setattr(self, f"_size_{kind.lower()}", self._required_size_upper_bound)
                 setattr(self, f"_buf_{kind.lower()}", _buf)
-                ptr = _buf.ptr if _buf is not None else 0
+                ptr = nvmath_utils.get_ptr_from_memory_pointer(_buf) if _buf is not None else 0
             else:
                 _buf = getattr(self, f"_buf_{kind.lower()}")
-                ptr = _buf.ptr if _buf is not None else 0
+                ptr = nvmath_utils.get_ptr_from_memory_pointer(_buf) if _buf is not None else 0
 
             self._workspace_set_memory(ptr, getattr(self, f"_size_{kind.lower()}"), memspace, kind)
 
@@ -422,7 +465,7 @@ class WorkStream:
             # buffer currently attached
             # nothing to do here
             assert (
-                getattr(self, f"_buf_{kind.lower()}").ptr,
+                nvmath_utils.get_ptr_from_memory_pointer(getattr(self, f"_buf_{kind.lower()}")),
                 getattr(self, f"_size_{kind.lower()}"),
             ) == (_ptr, _size)
 

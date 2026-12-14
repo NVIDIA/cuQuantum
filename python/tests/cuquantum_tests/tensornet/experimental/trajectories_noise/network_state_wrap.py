@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -74,10 +73,11 @@ class TrajectoryNaive(TrajectorySim):
         self.apply_gate(qubits, gate)
 
     def apply_gate(self, qubits, gate, diagonal=False, control_modes=None, control_values=None):
+        # unitary=None (NetworkState default): classify the operand. Channel Kraus
+        # that happen to be unitary (e.g. Pauli X) skip the simple-update refresh.
         self.ns.apply_tensor_operator(
             qubits,
             gate.astype(self.dtype),
-            unitary=False,
             diagonal=diagonal,
             control_modes=control_modes,
             control_values=control_values,

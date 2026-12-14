@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import contextlib
@@ -20,6 +19,7 @@ import numpy as np
 from nvmath.internal.utils import infer_object_package
 
 from cuquantum.bindings import cutensornet as cutn
+from cuquantum import ComputeType
 from cuquantum.tensornet import Network
 
 from .utils.data import BACKEND_MEMSPACE, dtype_names, einsum_expressions
@@ -30,12 +30,15 @@ from .utils.helpers import _BaseTester
 from .utils.helpers import get_stream_for_backend
 from .utils.helpers import set_path_to_optimizer_options
 from .utils.helpers import Deselector
+from .utils.helpers import set_graph_partitioner_to_optimizer_options
+from .utils.helpers import supported_graph_partitioners, shuffle_stratified
 
 class NetworkBaseTester(_BaseTester):
 
     def _test_runner(
             self, einsum_expr_pack, xp, dtype, order, autotune,
-            stream, use_numpy_path, gradient, reset_none, release_workspace, rng):
+            stream, use_numpy_path, gradient, reset_none, release_workspace, rng,
+            partitioner=None):
         einsum_expr = copy.deepcopy(einsum_expr_pack)
         if isinstance(einsum_expr, list):
             einsum_expr, network_opts, optimizer_opts, _ = einsum_expr
@@ -59,6 +62,9 @@ class NetworkBaseTester(_BaseTester):
         # explicitly calling tn.free() here.
         try:
             if not use_numpy_path:
+                if partitioner is not None:
+                    optimizer_opts = set_graph_partitioner_to_optimizer_options(
+                        optimizer_opts, partitioner)
                 path, info = self._setup_path(tn, optimizer_opts)
                 uninit_f_str = re.compile("{.*}")
                 assert uninit_f_str.search(str(info)) is None
@@ -91,7 +97,7 @@ class NetworkBaseTester(_BaseTester):
                 gradient, out, out_ref, picks, stream, release_workspace)
 
             if reset_none:
-                tn.reset_operands(None, stream=stream)
+                tn.release_operands()
 
             # generate new data and bind them to the TN, 
             # this is now done automatically by the factory to continously evolve with its rng
@@ -348,19 +354,20 @@ class TestNetworkCorrectness(NetworkBaseTester):
             [None, True], # stream
             ['C', 'F'], # order
             [False, 3], # autotune
-            [True, False], # use_numpy_path
+            (None, *supported_graph_partitioners()), # path source: NumPy path, or the path finder with this partitioner
             [True, False], # release_workspace,
             [True, False], # reset_none
         ))
-        
-        rng.shuffle(TEST_CONFIGS)
-        yield from TEST_CONFIGS
+        # Interleave by path source so the NUM_TESTS_PER_CASE rows a case runs
+        # always include the NumPy path and every partitioner.
+        yield from shuffle_stratified(rng, TEST_CONFIGS, key=lambda cfg: cfg[3])
 
     def test_network(self, einsum_expr_pack, xp, dtype, gradient):
         rng = self._get_rng(einsum_expr_pack, xp, dtype, gradient, "network")
         config_iter = self._test_config_iterator(einsum_expr_pack, xp, dtype, gradient)
         for _ in range(NUM_TESTS_PER_CASE):
-            stream, order, autotune, use_numpy_path, release_workspace, reset_none = next(config_iter)
+            stream, order, autotune, path_source, release_workspace, reset_none = next(config_iter)
+            use_numpy_path = path_source is None
             self._test_runner(
                 einsum_expr_pack,
                 xp,
@@ -373,6 +380,7 @@ class TestNetworkCorrectness(NetworkBaseTester):
                 reset_none,
                 release_workspace,
                 rng,
+                partitioner=path_source,
             )
 
 
@@ -403,3 +411,78 @@ def test_none_memory_pool():
             assert cp.allclose(grad, 2)
     exit_allocator = cp.cuda.get_allocator()
     assert entry_allocator is exit_allocator
+
+
+def test_reset_operands_none_deprecated():
+    """The deprecated reset_operands(None) still releases the operands."""
+    a = np.ones((2, 2))
+    b = np.ones((2, 2))
+    with Network("ab,bc->ac", a, b, options={"blocking": "auto"}) as tn:
+        tn.contract_path()
+        tn.contract()
+        with pytest.warns(FutureWarning, match=r"reset_operands\(None\)"):
+            tn.reset_operands(None)
+        with pytest.raises(RuntimeError, match="operands have been released"):
+            tn.contract()
+        tn.reset_operands(2 * a, b)
+        assert np.allclose(tn.contract(), 4)
+
+
+@pytest.mark.skipif(cp is None, reason="cupy is not installed")
+def test_output_gradient_on_other_device_deprecated():
+    """An output_gradient on another device than the operands is still copied, with a FutureWarning."""
+    a = cp.ones((2, 2))
+    b = cp.ones((2, 2))
+    qualifiers = np.zeros(2, dtype=cutn.tensor_qualifiers_dtype)
+    qualifiers[0]["requires_gradient"] = True
+    with Network("ab,bc->ac", a, b, qualifiers=qualifiers, options={"blocking": "auto"}) as tn:
+        tn.contract_path()
+        tn.contract()
+        with pytest.warns(FutureWarning, match="output_gradient must be on the same device as the operands"):
+            grad = tn.gradients(np.ones((2, 2)))[0]
+        assert cp.allclose(grad, 2)
+
+
+@pytest.mark.skipif(cp is None, reason="cupy is not installed")
+def test_output_gradient_from_other_package_deprecated():
+    """An output_gradient from another package than the operands is still accepted, with a FutureWarning."""
+    torch = pytest.importorskip("torch")
+    a = cp.ones((2, 2))
+    b = cp.ones((2, 2))
+    qualifiers = np.zeros(2, dtype=cutn.tensor_qualifiers_dtype)
+    qualifiers[0]["requires_gradient"] = True
+    with Network("ab,bc->ac", a, b, qualifiers=qualifiers, options={"blocking": "auto"}) as tn:
+        tn.contract_path()
+        tn.contract()
+        output_gradient = torch.ones((2, 2), dtype=torch.float64, device=f"cuda:{a.device.id}")
+        with pytest.warns(FutureWarning, match="output_gradient must be from the same package as the operands"):
+            grad = tn.gradients(output_gradient)[0]
+        assert cp.allclose(grad, 2)
+
+
+def test_autotune_zero_iterations_deprecated():
+    """autotune(iterations=0) is still accepted, with a FutureWarning."""
+    a = np.ones((2, 2))
+    b = np.ones((2, 2))
+    with Network("ab,bc->ac", a, b, options={"blocking": "auto"}) as tn:
+        tn.contract_path()
+        with pytest.warns(FutureWarning, match="explicit value below 1 will raise"):
+            tn.autotune(iterations=0)
+        assert np.allclose(tn.contract(), 2)
+
+
+@pytest.mark.parametrize(
+    "dtype,option,expected", [
+        ("float32", None, ComputeType.COMPUTE_32F),
+        ("float32", ComputeType.COMPUTE_DEFAULT, ComputeType.COMPUTE_32F),
+        ("complex128", ComputeType.COMPUTE_DEFAULT, ComputeType.COMPUTE_64F),
+        ("float16", None, ComputeType.COMPUTE_32F),
+        ("float32", ComputeType.COMPUTE_TF32, ComputeType.COMPUTE_TF32),
+    ]
+)
+def test_compute_type_in_effect(dtype, option, expected):
+    """Network.compute_type reports the compute type in effect, never COMPUTE_DEFAULT."""
+    a = np.ones((2, 3), dtype=dtype)
+    b = np.ones((3, 4), dtype=dtype)
+    with Network("ab,bc->ac", a, b, options={'compute_type': option}) as tn:
+        assert tn.compute_type == expected

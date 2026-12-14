@@ -1,5 +1,4 @@
-# Copyright (c) 2024, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import cupy as cp
@@ -40,8 +39,9 @@ hilbert_space_dims = (4, 3, 2, 5, 2, 3)  # six quantum degrees of freedom
 batch_size = 3
 
 ## define some elementary tensor operators
+# the elementary operators must have the same data type as the quantum states they act on (complex128 here)
 A_batched = DenseOperator(
-    cp.random.random((hilbert_space_dims[2],) * 2 + (batch_size,))  # one-body batched elementary tensor operator
+    cp.random.random((hilbert_space_dims[2],) * 2 + (batch_size,)).astype(cp.complex128)  # one-body batched elementary tensor operator
 )
 
 B_batched = DenseOperator(
@@ -52,13 +52,13 @@ B_batched = DenseOperator(
         )
         * 2
         + (batch_size,)
-    )
+    ).astype(np.complex128)
 )
 
-C = DenseOperator(np.random.random((hilbert_space_dims[1],) * 2))  # one-body non-batched elementary tensor operator
+C = DenseOperator(np.random.random((hilbert_space_dims[1],) * 2).astype(np.complex128))  # one-body non-batched elementary tensor operator
 
 # Creating a densed operator is optional, but recommended if the operator appears in multiple terms
-D = np.random.random((hilbert_space_dims[4],) * 2)  # one-body non-batched elementary tensor operator
+D = np.random.random((hilbert_space_dims[4],) * 2).astype(np.complex128)  # one-body non-batched elementary tensor operator
 
 
 print("Defined elementary operators A, B, C, D.")

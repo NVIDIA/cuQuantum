@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 from collections import abc
@@ -633,14 +632,22 @@ class TestOptimizerConfig:
     def test_optimizer_config_get_set_attribute(self, attr):
         handle, config = self.handle, self.config
         dtype = cutn.contraction_optimizer_config_get_attribute_dtype(attr)
-        # Hack: assume this is a valid value for all attrs
-        if attr in (cutn.ContractionOptimizerConfigAttribute.GRAPH_ALGORITHM,
+        # Hack: assume this is a valid value for all attrs.
+        # GRAPH_PARTITIONER=1 is MTKAHYPAR, which is NOT_SUPPORTED when
+        # CUTENSORNET_ENABLE_MTKAHYPAR is OFF, so the generic loop uses METIS.
+        if attr == cutn.ContractionOptimizerConfigAttribute.GRAPH_PARTITIONER:
+            factor = np.asarray([int(cutn.GraphPartitioner.METIS)], dtype=dtype)
+        elif attr in (cutn.ContractionOptimizerConfigAttribute.GRAPH_ALGORITHM,
                     cutn.ContractionOptimizerConfigAttribute.SLICER_MEMORY_MODEL,
                     cutn.ContractionOptimizerConfigAttribute.SLICER_DISABLE_SLICING,
                     cutn.ContractionOptimizerConfigAttribute.SIMPLIFICATION_DISABLE_DR,
                     cutn.ContractionOptimizerConfigAttribute.COST_FUNCTION_OBJECTIVE,
                     cutn.ContractionOptimizerConfigAttribute.SMART_OPTION):
             factor = np.asarray([1], dtype=dtype)
+        elif attr == cutn.ContractionOptimizerConfigAttribute.GPU_ARCH:
+            # Use a recognized SM version. 30 is not valid, and a legacy
+            # major-only value such as 8 is normalized to 80 by the setter.
+            factor = np.asarray([80], dtype=dtype)
         else:
             factor = np.asarray([30], dtype=dtype)
         cutn.contraction_optimizer_config_set_attribute(
@@ -652,6 +659,30 @@ class TestOptimizerConfig:
             handle, config, attr,
             factor2.ctypes.data, factor2.dtype.itemsize)
         assert factor == factor2
+
+    @pytest.mark.parametrize(
+        'partitioner', [val for val in cutn.GraphPartitioner]
+    )
+    @manage_resource('handle')
+    @manage_resource('config')
+    def test_optimizer_config_graph_partitioner(self, partitioner):
+        handle, config = self.handle, self.config
+        attr = cutn.ContractionOptimizerConfigAttribute.GRAPH_PARTITIONER
+        dtype = cutn.contraction_optimizer_config_get_attribute_dtype(attr)
+        value = np.asarray([int(partitioner)], dtype=dtype)
+        try:
+            cutn.contraction_optimizer_config_set_attribute(
+                handle, config, attr, value.ctypes.data, value.dtype.itemsize)
+        except cutn.cuTensorNetError as exc:
+            if (partitioner == cutn.GraphPartitioner.MTKAHYPAR
+                    and "NOT_SUPPORTED" in str(exc)):
+                pytest.skip(
+                    "libcutensornet was not built with CUTENSORNET_ENABLE_MTKAHYPAR")
+            raise
+        readback = np.zeros_like(value)
+        cutn.contraction_optimizer_config_get_attribute(
+            handle, config, attr, readback.ctypes.data, readback.dtype.itemsize)
+        assert value == readback
 
 
 class TestAutotunePreference:
@@ -1768,6 +1799,17 @@ class TestMemHandler(MemHandlerTestBase):
     @manage_resource('handle')
     def test_set_get_device_mem_handler(self, source):
         self._test_set_get_device_mem_handler(source, self.handle)
+
+
+class TestMemHandlerName(MemHandlerTestBase):
+
+    mod = cutn
+    prefix = "cutensornet"
+    error = cutn.cuTensorNetError
+
+    @manage_resource('handle')
+    def test_device_mem_handler_name_length(self):
+        self._test_device_mem_handler_name_length(self.handle)
 
 
 class TensorDecompositionFactory:

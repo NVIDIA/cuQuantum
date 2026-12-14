@@ -55,7 +55,7 @@ ifdef MPI_ROOT
   endif
 endif
 
-all: check-env kicked_ising_example kicked_ising_fused_example kicked_ising_backward_diff_example fused_operators_example kicked_ising_multiprocess_example
+all: check-env kicked_ising_example kicked_ising_fused_example kicked_ising_backward_diff_example fermion_checkerboard_example fused_operators_example kicked_ising_multiprocess_example expansion_encoding_example bfs_dfs_hybrid_example deduplication_frequency_example
 
 kicked_ising_example:
 	${CUDA_PATH}/bin/nvcc kicked_ising_example.cpp ${CXX_FLAGS} -o kicked_ising_example
@@ -66,11 +66,23 @@ kicked_ising_fused_example:
 kicked_ising_backward_diff_example:
 	${CUDA_PATH}/bin/nvcc kicked_ising_backward_diff_example.cpp ${CXX_FLAGS} -o kicked_ising_backward_diff_example
 
+fermion_checkerboard_example:
+	${CUDA_PATH}/bin/nvcc fermion_checkerboard_example.cpp ${CXX_FLAGS} -o fermion_checkerboard_example
+
 fused_operators_example:
 	${CUDA_PATH}/bin/nvcc fused_operators_example.cpp example_utils.cpp ${CXX_FLAGS} -o fused_operators_example
 
 kicked_ising_multiprocess_example:
 	${CUDA_PATH}/bin/nvcc kicked_ising_multiprocess_example.cpp ${CXX_FLAGS} ${MULTIPROCESS_FLAGS} -o kicked_ising_multiprocess_example
+
+expansion_encoding_example:
+	${CUDA_PATH}/bin/nvcc expansion_encoding_example.cpp ${CXX_FLAGS} -o expansion_encoding_example
+
+bfs_dfs_hybrid_example:
+	${CUDA_PATH}/bin/nvcc bfs_dfs_hybrid_example.cpp ${CXX_FLAGS} -o bfs_dfs_hybrid_example
+
+deduplication_frequency_example:
+	${CUDA_PATH}/bin/nvcc deduplication_frequency_example.cpp ${CXX_FLAGS} -o deduplication_frequency_example
 
 check-env:
 	@ echo "" && \
@@ -91,5 +103,9 @@ clean:
 		kicked_ising_example kicked_ising_example.o \
 		kicked_ising_fused_example kicked_ising_fused_example.o \
 		kicked_ising_backward_diff_example kicked_ising_backward_diff_example.o \
+		fermion_checkerboard_example fermion_checkerboard_example.o \
 		fused_operators_example fused_operators_example.o example_utils.o \
-		kicked_ising_multiprocess_example kicked_ising_multiprocess_example.o
+		kicked_ising_multiprocess_example kicked_ising_multiprocess_example.o \
+		expansion_encoding_example expansion_encoding_example.o \
+		bfs_dfs_hybrid_example bfs_dfs_hybrid_example.o \
+		deduplication_frequency_example deduplication_frequency_example.o

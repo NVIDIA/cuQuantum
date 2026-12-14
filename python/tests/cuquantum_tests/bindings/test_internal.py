@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import pytest
@@ -42,7 +41,7 @@ def test_compute_type_alignment_with_nvmath():
             if val.name != ref_val.name:
                 pytest.fail(f"{val.name} from cuquantum has a different name than nvmath.ComputeType")
         except ValueError:
-            assert val.name == "COMPUTE_3XTF32"
+            assert val.name in {"COMPUTE_3XTF32", "COMPUTE_9X16BF", "COMPUTE_64F_FIXEDPOINT_EMULATED", "COMPUTE_4X16F"}
 
     for val in nvmath_compute_type:
         ref_val = ComputeType(val.value)

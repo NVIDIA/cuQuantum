@@ -64,6 +64,45 @@ To run the fused operators example, which benchmarks applying a sequence of oper
 ./fused_operators_example
 ```
 
+The fermion checkerboard example simulates 10,000 qubits (spinless fermions
+hopping on a 100 x 100 square lattice, mapped to qubits by the Jordan-Wigner
+transformation), checks each result against the known, exact solution of
+the circuit, and dedicates 9.2 GB of GPU memory:
+```bash
+./fermion_checkerboard_example
+```
+For a smaller or larger GPU, change `NUM_TROTTER_STEPS` (six by default) in
+`fermion_checkerboard_example.cpp`: with five steps the example dedicates
+4.4 GB, and with nine steps, 47 GB, as the observable grows to 1.7 million
+Pauli strings.
+
+To run the expansion encoding example, which manually packs the Pauli strings
+of a Pauli expansion in both Pauli encodings, and checks its packing
+against `cupaulipropPauliExpansionPopulateFromLists`, use:
+```bash
+./expansion_encoding_example
+```
+
+To run the breadth-first/depth-first hybrid example, which evolves an
+observable through a brickwork circuit of random two-qubit Pauli rotations
+upon a ring of 100 qubits, without truncation, use:
+```bash
+./bfs_dfs_hybrid_example
+```
+It applies gates to the whole expansion ("breadth-first") until its capacity
+is exhausted, then propagates one-tenth of the
+expansion at a time through the remainder of the circuit ("depth-first").
+
+The deduplication frequency example shows that the optimal frequency of
+deduplication can be non-trivial to predict. It simulates a transverse-field
+Ising model of 30 qubits without truncation, deduplicating the Pauli expansion
+after every N-th operator, and prints the runtime and memory of each interval N
+from 1 upward, until an interval needs more than the 10.5 GiB (about 11 GB) of
+GPU memory it dedicates:
+```bash
+./deduplication_frequency_example
+```
+
 The multiprocess example is a single binary that supports single-process
 execution and, when built with the corresponding support, the MPI and NCCL
 distributed providers. Run it single-process:
@@ -91,10 +130,20 @@ Under the MPI provider, ranks may share GPUs (devices are assigned
 round-robin); NCCL requires one GPU per rank by default (NCCL 2.30+ can lift
 this via the experimental `NCCL_MULTI_RANK_GPU_ENABLE=1`).
 
-**Note**: Depending on how CUDA Toolkit is installed,
-you might need to add it to `LD_LIBRARY_PATH` like this:
+**Note**: Depending on how CUDA Toolkit and cuPauliProp are installed,
+you might need to add them to `LD_LIBRARY_PATH` like this:
 ```bash
-export LD_LIBRARY_PATH=$CUDA_PATH/lib64:$LD_LIBRARY_PATH
+export LD_LIBRARY_PATH=$CUDA_PATH/lib64:$CUPAULIPROP_ROOT/lib:$LD_LIBRARY_PATH
+```
+Likewise, a multiprocess example built with `make` loads the MPI (and NCCL)
+library from `MPI_ROOT` (and `NCCL_ROOT`) at runtime; if it is not on the
+default library search path, add it as well. For MPI only:
+```bash
+export LD_LIBRARY_PATH=$MPI_ROOT/lib:$LD_LIBRARY_PATH
+```
+For MPI and NCCL:
+```bash
+export LD_LIBRARY_PATH=$MPI_ROOT/lib:$NCCL_ROOT/lib:$LD_LIBRARY_PATH
 ```
 
 ## Support

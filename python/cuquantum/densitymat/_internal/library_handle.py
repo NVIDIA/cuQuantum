@@ -90,16 +90,19 @@ class LibraryHandle:
         provider: str = "None",
     ) -> None:
         """
-        Sets the communicator attached to the current context's library handle.
+        Sets the communicator attached to the current context's library handle. It can be set only once: a second
+        call raises RuntimeError.
 
         Parameters:
         -----------
         comm:
             The communicator instance. Accepted types depend on the provider:
 
-            - For "MPI": an ``mpi4py.MPI.Comm`` instance, an integer pointer, or a tuple of (pointer, size).
+            - For "MPI": an ``mpi4py.MPI.Comm`` instance, the address of an ``MPI_Comm`` handle as an integer, or a
+              tuple of (address, size in bytes).
             - For "NCCL":
-                - An integer pointer or a tuple of (pointer, size) is required and is assumed to be an ``ncclComm_t`` pointer.
+                - An ``ncclComm_t`` handle as an integer, or a 2-tuple ``(handle, size)`` whose second element is
+                  ignored. The library copies the handle; the user owns the NCCL communicator.
             - For "None": comm should be ``None``.
 
         provider: str
@@ -212,7 +215,8 @@ class LibraryHandle:
     @nvmath_utils.precondition(_check_valid_state)
     def set_random_seed(self, seed: int) -> None:
         """
-        Sets the random seed used by the random number generator inside the library context.
+        Sets the random seed used by the library context to generate a random replacement for a linearly dependent
+        Krylov subspace block (it does not affect the starting block); 0 selects the default seed.
         """
         cudm.reset_random_seed(self._validated_ptr, seed)
 

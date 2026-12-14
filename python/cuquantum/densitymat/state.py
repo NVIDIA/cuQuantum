@@ -1,10 +1,9 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 from abc import ABC, abstractmethod
 from numbers import Number
-from typing import Sequence, Any, Tuple, Union, List
+from typing import Sequence, Any, Tuple, Union, List, Optional
 import weakref
 import collections
 
@@ -16,8 +15,11 @@ import cupy as cp
 import numpy as np
 
 from cuquantum.bindings import cudensitymat as cudm
+from .state_fitting import ALSConfig
 from .work_stream import WorkStream
 from ._internal import utils
+from ._internal.state_operations import _StateOperation
+from ._internal.typemaps import ComputeTypeLike, resolve_compute_type
 from ._internal.utils import InvalidObjectState
 
 
@@ -53,11 +55,13 @@ class State(ABC):
         self._bufs = None
         self._last_compute_event = None
         self._ctx = ctx
+        self._state_ops = {}  # kind -> _StateOperation, created on first use
 
         # register dummy finalizer, for safe cleanup if error occurs before proper finalizer is set
         self._finalizer = weakref.finalize(self, lambda: None)
         self._finalizer.detach()
-        self._upstream_finalizers = collections.OrderedDict()  # not really needed here
+        # state-operation objects prepared with this state register here, so that they are destroyed before it
+        self._upstream_finalizers = collections.OrderedDict()
 
     def _instantiate(self, ctx: WorkStream):
         assert ctx is not None
@@ -126,21 +130,21 @@ class State(ABC):
             self._last_compute_event = None
 
     # override in concrete subclasses if other criteria for compatibility exist
-    def _check_state_compatibility(self, other):
+    def _check_state_compatibility(self, other, operation: str):
         try:
             assert type(self) == type(other)
             assert self.hilbert_space_dims == other.hilbert_space_dims
             assert self.batch_size == other.batch_size
             assert self.dtype == other.dtype
-            assert self._ctx == other._ctx
+            assert self._ctx is other._ctx
             assert self._purity == other._purity
         except AssertionError as e:
             raise ValueError(
-                "`other` argument in State.inner(other) is incompatible with instance."
+                f"`other` argument in State.{operation}(other) is incompatible with instance."
             ) from e
 
-    def _check_and_return_factors(self, factors):
-        # Check input shape
+    def _check_factors(self, factors) -> Union[np.ndarray, cp.ndarray]:
+        """Validate the shape and data type of scaling factor(s) without moving them to the GPU."""
         if isinstance(factors, Number):
             factors = np.full((self.batch_size,), factors)
         elif isinstance(factors, Sequence):
@@ -154,152 +158,207 @@ class State(ABC):
                 )
         else:
             raise TypeError("factors must be of type Number, Sequence, np.ndarray or cp.ndarray.")
+        if not cp.can_cast(factors, self.dtype, casting="same_kind"):
+            raise TypeError(
+                f"The provided scaling factors with data type {type(factors.dtype)} "
+                f"cannot be safely cast to State's data type {self.dtype}."
+            )
+        return factors
 
-        # Put factors onto GPU
-        with nvmath_utils.device_ctx(self._ctx.device_id), utils.cuda_call_ctx(
-            self._ctx, blocking=True
-        ):
-            if not cp.can_cast(factors, self.dtype, casting="same_kind"):
-                raise TypeError(
-                    f"The provided scaling factors with data type {type(factors.dtype)} "
-                    f"cannot be safely cast to State's data type {self.dtype}."
-                )
-            factors_arr = cp.asarray(factors, dtype=self.dtype)
+    def _state_operation(self, kind: str) -> _StateOperation:
+        """Return this state's operation object of ``kind``, creating it on first use or after it was destroyed."""
+        operation = self._state_ops.get(kind)
+        if operation is not None and operation._valid_state:
+            return operation
+        if operation is not None:
+            operation.release_registrations()
+        operation = _StateOperation(kind, self)
+        self._state_ops[kind] = operation
+        return operation
 
-        return factors_arr
+    def _resolve_operation_compute_type(self, compute_type):
+        return resolve_compute_type(compute_type, self.dtype)
+
+    def _run_state_operation(self, operation, states, compute_type, prepare_only, make_value):
+        """
+        Prepare ``operation`` for ``states`` and, unless ``prepare_only``, compute it with the device pointer returned
+        by ``make_value`` (called on the stream of the WorkStream, together with the value it returns to the caller).
+        """
+        operation.prepare(states, compute_type)
+        if prepare_only:
+            return None
+        ctx = self._ctx
+        with nvmath_utils.device_ctx(ctx.device_id), ctx._stream_holder.ctx:
+            value, value_ptr = make_value()
+        ctx._maybe_allocate()
+        with nvmath_utils.device_ctx(ctx.device_id), utils.cuda_call_ctx(ctx) as (event, elapsed):
+            operation.compute(states, value_ptr)
+        for participant in (*states, operation, ctx):
+            participant._last_compute_event = event
+        return value
+
+    def _real_dtype(self) -> str:
+        return np.finfo(self.dtype).dtype.name if self.dtype.startswith("complex") else self.dtype
+
+    def _factors_on_device(self, factors):
+        """``make_value`` callback uploading validated scaling factor(s)."""
+
+        def make_value():
+            factors_arr = cp.ascontiguousarray(cp.asarray(factors, dtype=self.dtype))
+            return factors_arr, factors_arr.data.ptr
+
+        return make_value
+
+    def _result_array(self, dtype):
+        """``make_value`` callback allocating one result per instance of the batch."""
+
+        def make_value():
+            res = cp.empty(self.batch_size, dtype=dtype, order="F")
+            return res, res.data.ptr
+
+        return make_value
 
     @nvmath_utils.precondition(_check_valid_state)
-    def inplace_scale(self, factors: Union[Number, Sequence, np.ndarray, cp.ndarray]) -> None:
+    def inplace_scale(
+        self,
+        factors: Union[Number, Sequence, np.ndarray, cp.ndarray],
+        *,
+        compute_type: Optional[ComputeTypeLike] = None,
+        prepare_only: bool = False,
+    ) -> None:
         """
         Scale the state by scalar factor(s).
 
         Args:
             factors: Scalar factor(s) used in scaling the state. If a single number is provided,
                 scale all batched states by the same factor.
+            compute_type: The compute type (see :meth:`norm`). It is validated, but the scaling of dense and MPS states
+                always uses the precision of the data type of the state.
+            prepare_only: If ``True``, check the arguments and prepare the computation (which determines the workspace
+                size required by the :class:`WorkStream`) without scaling the state.
         """
-        factors_arr = self._check_and_return_factors(factors)
-
-        with nvmath_utils.device_ctx(self._ctx.device_id), utils.cuda_call_ctx(self._ctx) as (
-            self._last_compute_event,
-            elapsed,
-        ):
-            cudm.state_compute_scaling(
-                self._ctx._handle._validated_ptr,
-                self._ptr,
-                factors_arr.data.ptr,
-                self._ctx._stream_holder.ptr,
-            )
+        compute_type = self._resolve_operation_compute_type(compute_type)
+        factors = self._check_factors(factors)
+        operation = self._state_operation("scaling")
+        self._run_state_operation(operation, (self,), compute_type, prepare_only, self._factors_on_device(factors))
 
     @nvmath_utils.precondition(_check_valid_state)
-    def norm(self) -> cp.ndarray:
+    def norm(
+        self, *, compute_type: Optional[ComputeTypeLike] = None, prepare_only: bool = False
+    ) -> Optional[cp.ndarray]:
         """
         Compute the squared Frobenius norm(s) of the state.
 
+        Args:
+            compute_type: The compute type of the computation: a data type name (``"float32"``, ``"float64"``,
+                ``"complex64"``, ``"complex128"``) for its default compute type, or a
+                :class:`cuquantum.bindings.cudensitymat.ComputeType` enumerator (or the :class:`cuquantum.ComputeType`
+                enumerator of the same name; its integer compute types are not supported). ``None`` or
+                ``cuquantum.ComputeType.COMPUTE_DEFAULT`` (default) select the default compute type of the
+                data type of the state. The
+                tensor network contractions of MPS states honor it where they support it for the data type on the GPU;
+                dense states use the default compute type of their data type.
+            prepare_only: If ``True``, check the arguments and prepare the computation (which determines the workspace
+                size required by the :class:`WorkStream`) without computing the norm(s), and return ``None``.
+
         Returns:
-            An array of squared Frobenius norm(s) of length ``batch_size``.
+            An array of squared Frobenius norm(s) of length ``batch_size``, or ``None`` if ``prepare_only`` is ``True``.
         """
-        # Translate complex datatypes to real datatypes
-        storage = self.storage
-        if self.dtype.startswith("complex"):
-
-            if isinstance(storage, Sequence):
-                dtype = storage[0].real.dtype.name
-            else:
-                dtype = storage.real.dtype.name
-        else:
-            dtype = self.dtype
-
-        with nvmath_utils.device_ctx(self._ctx.device_id), utils.cuda_call_ctx(self._ctx) as (
-            self._last_compute_event,
-            elapsed,
-        ):
-            res = cp.empty(self.batch_size, dtype=dtype, order="F")
-            cudm.state_compute_norm(
-                self._ctx._handle._validated_ptr,
-                self._ptr,
-                res.data.ptr,
-                self._ctx._stream_holder.ptr,
-            )
-        return res
+        compute_type = self._resolve_operation_compute_type(compute_type)
+        operation = self._state_operation("norm")
+        return self._run_state_operation(
+            operation, (self,), compute_type, prepare_only, self._result_array(self._real_dtype())
+        )
 
     @nvmath_utils.precondition(_check_valid_state)
-    def trace(self) -> cp.ndarray:
+    def trace(
+        self, *, compute_type: Optional[ComputeTypeLike] = None, prepare_only: bool = False
+    ) -> Optional[cp.ndarray]:
         """
         Compute the trace(s) of the state.
 
+        Args:
+            compute_type: The compute type (see :meth:`norm`).
+            prepare_only: If ``True``, check the arguments and prepare the computation (which determines the workspace
+                size required by the :class:`WorkStream`) without computing the trace(s), and return ``None``.
+
         Returns:
-            An array of trace(s) of length ``batch_size``.
+            An array of trace(s) of length ``batch_size``, or ``None`` if ``prepare_only`` is ``True``.
         """
-        with nvmath_utils.device_ctx(self._ctx.device_id), utils.cuda_call_ctx(self._ctx) as (
-            self._last_compute_event,
-            elapsed,
-        ):
-            res = cp.empty(self.batch_size, dtype=self.dtype, order="F")
-            cudm.state_compute_trace(
-                self._ctx._handle._validated_ptr,
-                self._ptr,
-                res.data.ptr,
-                self._ctx._stream_holder.ptr,
-            )
-        return res
+        compute_type = self._resolve_operation_compute_type(compute_type)
+        operation = self._state_operation("trace")
+        return self._run_state_operation(operation, (self,), compute_type, prepare_only, self._result_array(self.dtype))
 
     @nvmath_utils.precondition(_check_valid_state)
     def inplace_accumulate(
-        self, other, factors: Union[Number, Sequence, np.ndarray, cp.ndarray] = 1
+        self,
+        other,
+        factors: Union[Number, Sequence, np.ndarray, cp.ndarray] = 1,
+        *,
+        compute_type: Optional[ComputeTypeLike] = None,
+        scope_config: Union[ALSConfig, dict, None] = None,
+        prepare_only: bool = False,
     ) -> None:
         """
         Inplace accumulate another state scaled by factor(s) into this state.
+
+        MPS states are accumulated by a variational ALS fitting within the current bond extents of this state, which
+        it keeps. Currently, both MPS states must have the same maximum bond dimensions and at least two sites,
+        ``other`` must be a different state whose storage buffers do not overlap with those of this state, the
+        current and maximum bond dimensions must satisfy the bond limits described in :class:`MPSPureState`
+        (otherwise this method raises ``cuDensityMatError``), and distributed execution is not supported.
 
         Args:
             other: The other state to be scaled and accumulated into this state.
             factors: Scalar factor(s) used in scaling `other`. If a single number is provided,
                 scale all batched states in `other` by the same factor. Defaults to 1.
+            compute_type: The compute type (see :meth:`norm`); the ALS fitting of MPS states honors it where it supports
+                it for the data type on the GPU.
+            scope_config: Configuration of the ALS fitting of MPS states as an :class:`ALSConfig` object, or a ``dict``
+                containing the parameters of its constructor. If not specified, the defaults documented in
+                :class:`ALSConfig` are used. Ignored for dense states.
+            prepare_only: If ``True``, check the arguments and prepare the computation (which determines the workspace
+                size required by the :class:`WorkStream`) without accumulating.
         """
-        self._check_state_compatibility(other)
-        factors_arr = self._check_and_return_factors(factors)
-
-        with nvmath_utils.device_ctx(self._ctx.device_id), utils.cuda_call_ctx(self._ctx) as (
-            self._last_compute_event,
-            elapsed,
-        ):
-            # update last event in other
-            other._last_compute_event = self._last_compute_event
-            cudm.state_compute_accumulation(
-                self._ctx._handle._validated_ptr,
-                other._validated_ptr,
-                self._ptr,
-                factors_arr.data.ptr,
-                self._ctx._stream_holder.ptr,
-            )
+        compute_type = self._resolve_operation_compute_type(compute_type)
+        scope_config = nvmath_utils.check_or_create_options(
+            ALSConfig, scope_config, "ALS configuration", keep_none=True
+        )
+        self._check_state_compatibility(other, "inplace_accumulate")
+        factors = self._check_factors(factors)
+        operation = self._state_operation("accumulation")
+        if isinstance(self, FactorizedState):  # the ALS configuration applies to MPS states only
+            operation.configure_scope(scope_config)
+        self._run_state_operation(
+            operation, (other, self), compute_type, prepare_only, self._factors_on_device(factors)
+        )
 
     @nvmath_utils.precondition(_check_valid_state)
-    def inner_product(self, other) -> cp.ndarray:
+    def inner_product(
+        self, other, *, compute_type: Optional[ComputeTypeLike] = None, prepare_only: bool = False
+    ) -> Optional[cp.ndarray]:
         """
         Compute the inner product(s) between two states.
 
+        The inner product is ``<self|other>``: the coefficients of this state are complex-conjugated. For mixed states,
+        it is the Frobenius (Hilbert-Schmidt) inner product ``Tr(self^dagger other)`` of the density matrices.
+
         Args:
             other: The other state to compute inner product with.
+            compute_type: The compute type (see :meth:`norm`).
+            prepare_only: If ``True``, check the arguments and prepare the computation (which determines the workspace
+                size required by the :class:`WorkStream`) without computing the inner product(s), and return
+                ``None``.
 
         Returns:
-            An array of inner product(s) of length ``batch_size``.
+            An array of inner product(s) of length ``batch_size``, or ``None`` if ``prepare_only`` is ``True``.
         """
-        self._check_state_compatibility(other)
-        with nvmath_utils.device_ctx(self._ctx.device_id), utils.cuda_call_ctx(self._ctx) as (
-            self._last_compute_event,
-            elapsed,
-        ):
-            # update last event in other
-            other._last_compute_event = self._last_compute_event
-            # update last event in participating elementary/general operators to ensure proper stream synchronization and shutdown order
-            res = cp.empty(self.batch_size, dtype=self.dtype, order="F")
-            cudm.state_compute_inner_product(
-                self._ctx._handle._validated_ptr,
-                self._ptr,
-                other._validated_ptr,
-                res.data.ptr,
-                self._ctx._stream_holder.ptr,
-            )
-        return res
+        compute_type = self._resolve_operation_compute_type(compute_type)
+        self._check_state_compatibility(other, "inner_product")
+        operation = self._state_operation("inner_product")
+        return self._run_state_operation(
+            operation, (self, other), compute_type, prepare_only, self._result_array(self.dtype)
+        )
 
     @nvmath_utils.precondition(_check_valid_state)
     def _attach_component_storage(self, data: Sequence) -> None:
@@ -555,13 +614,18 @@ class FactorizedState(State):
         super().__init__(ctx, hilbert_space_dims, batch_size, dtype)
         self.bond_dims = tuple(bond_dims)
 
-    def _check_state_compatibility(self, other):
-        super()._check_state_compatibility(other)
+    def _check_state_compatibility(self, other, operation: str):
+        super()._check_state_compatibility(other, operation)
+        if operation == "inner_product":
+            return  # the inner product accepts different maximum (and current) bond dimensions
+        if other is self:
+            raise ValueError(f"An MPS state cannot be passed as `other` to its own State.{operation}(other).")
         try:
             assert self.bond_dims == other.bond_dims
         except AssertionError as e:
             raise ValueError(
-                "`other` argument in State.inner(other) is incompatible with instance."
+                f"`other` argument in State.{operation}(other) is incompatible with instance: "
+                "the maximum bond dimensions differ."
             ) from e
 
     def _instantiate(self, ctx: WorkStream):
@@ -621,7 +685,8 @@ class FactorizedState(State):
 
         Returns:
             List[Tuple[Tuple[int], Tuple[int]]]:
-                A list of (mode_extents, mode_offsets) tuples, one per component.
+                A list of (mode_extents, mode_offsets) tuples, one per component. The last mode of each component is
+                the batch mode, of extent 1.
         """
         return self._local_info
 
@@ -699,12 +764,28 @@ class MPSPureState(FactorizedState):
     information on the storage layout are available in the :attr:`local_info` attribute.
 
     Args:
-        ctx: The execution context, which contains information on device ID, logging and blocking/non-blocking execution.
+        ctx: The execution context, which contains information on device ID and logging.
         hilbert_space_dims: A tuple of the local Hilbert space dimensions.
-        bond_dims: A tuple of the bond dimensions. For open boundary conditions, the length must be
+        bond_dims: A tuple of the maximum bond dimensions. For open boundary conditions, the length must be
             equal to the number of space modes minus one.
-        batch_size: Batch dimension of the state.
+        batch_size: Batch dimension of the state, which must be 1: batched MPS states are not supported.
         dtype: Numeric data type of the state's coefficients.
+
+    .. note::
+        - One-site bond limit: the one-site updates (the ALS fitting of :meth:`inplace_accumulate` and of
+          :class:`OperatorAction`, one-site TDVP, and one-site DMRG) require every current bond extent to be at most
+          the physical dimension of each neighbouring site times the current extent of that site's other bond (a
+          chain end counting as 1); otherwise they raise ``cuDensityMatError`` (status ``NOT_SUPPORTED``) when they
+          are prepared. For example, with four sites of dimension 2 the largest such bond extents are
+          ``(2, 4, 2)``.
+        - The maximum bond dimensions ``bond_dims`` must satisfy the same limit, with the maximum extents of the
+          neighbouring bonds, independently of the current bond extents (see :meth:`set_current_bond_extents`).
+        - After writing to the attached storage buffers in place, call :meth:`attach_storage` again (which keeps the
+          current bond extents) or :meth:`set_current_bond_extents` (for example with :attr:`current_bond_extents`)
+          before computing the :meth:`norm` or :meth:`trace` of this state or its :meth:`inner_product` with itself,
+          or using it as the initial state of a two-site shift-invert DMRG :class:`EigenDecomposition`; otherwise
+          these computations may return wrong results.
+        - The operations on MPS states do not support distributed execution.
 
     Examples:
         >>> import cupy as cp
@@ -714,7 +795,7 @@ class MPSPureState(FactorizedState):
 
         >>> ctx = WorkStream(stream=cp.cuda.Stream())
         >>> hilbert_space_dims = (2, 2, 2)
-        >>> bond_dims = (4, 4)
+        >>> bond_dims = (2, 2)
         >>> psi = MPSPureState(ctx, hilbert_space_dims, bond_dims, 1, "complex128")
         >>> psi.allocate_storage()
     """
@@ -741,9 +822,8 @@ class MPSPureState(FactorizedState):
     def current_bond_extents(self) -> Tuple[int, ...]:
         """The current (valid) bond extents, one per bond.
 
-        For open boundary conditions there are ``len(hilbert_space_dims) - 1`` bonds; a
-        single-site state has none and returns an empty tuple. The current extents may
-        differ from the maximum (buffer) extents :attr:`bond_dims` after truncating updates.
+        For open boundary conditions there are ``len(hilbert_space_dims) - 1`` bonds. The current
+        extents may differ from the maximum (buffer) extents :attr:`bond_dims` after truncating updates.
         """
         n_bonds = len(self.bond_dims)
         if n_bonds == 0:
@@ -760,8 +840,7 @@ class MPSPureState(FactorizedState):
         Args:
             bond_extents: Current bond extents, length equal to the number of bonds
                 (``len(hilbert_space_dims) - 1`` for open boundary conditions); each must
-                satisfy ``0 < extent <= bond_dims[i]``. May be ``None`` for a single-site
-                state, which has no bonds.
+                satisfy ``0 < extent <= bond_dims[i]``.
         """
         n_bonds = len(self.bond_dims)
         if n_bonds == 0:
@@ -793,7 +872,7 @@ class DensePureState(DenseState):
     A storage buffer needs to be attached via the :meth:`attach_storage` method or allocated via the :meth:`allocate_storage` method. The appropriate size for the storage buffer as well as information on the storage layout is available in the :attr:`local_info` attribute.
 
     Args:
-        ctx: The execution context, which contains information on device ID, logging and blocking/non-blocking execution.
+        ctx: The execution context, which contains information on device ID and logging.
         hilbert_space_dims: A tuple of the local Hilbert space dimensions.
         batch_size: Batch dimension of the state.
         dtype: Numeric data type of the state's coefficients.
@@ -833,7 +912,7 @@ class DenseMixedState(DenseState):
     A storage buffer needs to be attached via the :meth:`attach_storage` method or allocated via the :meth:`allocate_storage` method. The appropriate size for the storage buffer as well as information on the storage layout is available in the :attr:`local_info` attribute.
 
     Args:
-        ctx: The execution context, which contains information on device ID, logging and blocking/non-blocking execution.
+        ctx: The execution context, which contains information on device ID and logging.
         hilbert_space_dims: A tuple of the local Hilbert space dimensions.
         batch_size: Batch dimension of the state.
         dtype: Numeric data type of the state's coefficients.

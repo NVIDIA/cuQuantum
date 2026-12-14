@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Matrix product operator (MPO)."""
@@ -41,14 +40,26 @@ class MatrixProductOperator:
     Here ``phys_ket`` and ``phys_bra`` have the extent of the local Hilbert space dimension at that site,
     while ``bond_left`` and ``bond_right`` have the extents of the corresponding bond dimensions.
 
+    When the MPO acts on a state, the ``phys_ket`` mode of each site tensor is contracted with the state mode the
+    site acts on, and the ``phys_bra`` mode becomes the corresponding mode of the result. This is the reverse of the
+    convention of :class:`DenseOperator`, whose bra modes are contracted with the state: for example, an MPO with
+    unit bond dimensions whose site tensors hold the matrices ``W_i[phys_ket, phys_bra]`` acts as the tensor product
+    of the matrices ``W_i.T``. To represent operators given as matrices in the convention of :class:`DenseOperator`,
+    store their transposes in the physical modes of the site tensors.
+
+    MPOs act only on :class:`MPSPureState` states and are used through :func:`mpo_product`, which does not support
+    batching.
+
     Args:
         tensor_data: A list of GPU data buffers (``cp.ndarray``), one per site tensor of the MPO.
-            Each tensor must be Fortran contiguous.
+            Each tensor must be Fortran contiguous. The buffers are not copied: the MPO references them for its
+            lifetime and keeps them alive.
         hilbert_space_dims: A tuple of the local Hilbert space dimensions.
         bond_dims: A tuple of the bond dimensions between adjacent sites. For open boundary conditions,
             the length must be equal to ``len(hilbert_space_dims) - 1``.
         callbacks: An optional list of :class:`GPUCallback` instances (or ``None`` entries), one per site tensor.
-        gradient_callbacks: An optional list of :class:`GPUCallback` instances (or ``None`` entries), one per site tensor.
+        gradient_callbacks: An optional list of :class:`GPUCallback` instances (or ``None`` entries), one per site
+            tensor. MPO gradient callbacks are currently not supported and are ignored.
 
     Examples:
         >>> import cupy as cp

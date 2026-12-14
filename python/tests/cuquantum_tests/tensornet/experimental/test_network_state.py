@@ -1,5 +1,4 @@
-# Copyright (c) 2023-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import math
@@ -22,6 +21,7 @@ from cuquantum.tensornet._internal.helpers import _get_backend_asarray_func
 from cuquantum.tensornet.experimental import NetworkState, MPSConfig, TNConfig, NetworkOperator
 from cuquantum.tensornet.experimental._internal.network_state_utils import (
     EXACT_MPS_EXTENT_LIMIT, get_mps_output_extents)
+from cuquantum import ComputeType
 from cuquantum.bindings import cutensornet as cutn
 
 from ..utils.data import ARRAY_BACKENDS
@@ -3653,3 +3653,148 @@ class TestLongMPS:
         infidelity = 1 - np.exp(2 * _log_overlap(actual, expected)
                                 - _log_overlap(actual, actual) - _log_overlap(expected, expected))
         assert infidelity < 1e-10
+
+
+# (dtype, compute type) pairs accepted by NetworkState: native and emulated compute type of each precision.
+_STATE_COMPUTE_TYPE_CASES = (
+    ("complex64", ComputeType.COMPUTE_32F),
+    ("complex64", ComputeType.COMPUTE_9X16BF),
+    ("complex128", ComputeType.COMPUTE_64F),
+    ("complex128", ComputeType.COMPUTE_64F_FIXEDPOINT_EMULATED),
+)
+
+
+def _state_compute_type(state):
+    value = np.zeros(1, dtype=cutn.state_get_attribute_dtype(cutn.StateAttribute.CONFIG_COMPUTE_TYPE))
+    cutn.state_get_info(state.handle, state.state, cutn.StateAttribute.CONFIG_COMPUTE_TYPE,
+                        value.ctypes.data, value.dtype.itemsize)
+    return ComputeType(int(value[0]))
+
+
+def _last_task_compute_type(state):
+    """CONFIG_COMPUTE_TYPE of the property object (expectation, accessor, marginal, sampler) cached last."""
+    (key, task_obj), = state.cached_task_obj.items()
+    cutn_task = state._get_cutn_task_name(key[0])
+    attr = getattr(cutn, f"{cutn_task.capitalize()}Attribute").CONFIG_COMPUTE_TYPE
+    value = np.zeros(1, dtype=getattr(cutn, f"{cutn_task}_get_attribute_dtype")(attr))
+    getattr(cutn, f"{cutn_task}_get_info")(state.handle, task_obj, attr, value.ctypes.data, value.dtype.itemsize)
+    return ComputeType(int(value[0]))
+
+
+def _random_two_qubit_layers(n, num_layers, seed):
+    """Brickwork of random two-qubit unitaries as ``(modes, operand)`` pairs with operand modes (out, out, in, in)."""
+    rng = np.random.default_rng(seed)
+    gates = []
+    for layer in range(num_layers):
+        for q in range(layer % 2, n - 1, 2):
+            u, _ = np.linalg.qr(rng.standard_normal((4, 4)) + 1j * rng.standard_normal((4, 4)))
+            gates.append(((q, q + 1), u.reshape(2, 2, 2, 2)))
+    return gates
+
+
+def _dense_state_vector(n, gates):
+    psi = np.zeros((2,) * n, dtype=np.complex128)
+    psi[(0,) * n] = 1
+    for modes, op in gates:
+        psi = np.moveaxis(np.tensordot(op, psi, axes=((2, 3), modes)), (0, 1), modes)
+    return psi
+
+
+def _two_site_mpo(op):
+    """Split a two-qubit operator (out, out, in, in) into the two MPO tensors of :meth:`NetworkState.apply_mpo`."""
+    # Group the site axes in the apply_mpo order of each tensor, (k, b) = (in, out), then split across the sites.
+    u, s, vh = np.linalg.svd(op.transpose(2, 0, 3, 1).reshape(4, 4))
+    left = (u * s).reshape(2, 2, 4).transpose(0, 2, 1)
+    right = vh.reshape(4, 2, 2)
+    return [left, right]
+
+
+class TestNetworkStateComputeType:
+    """``NetworkOptions.compute_type`` sets the compute type of all contractions, SVDs and QRs of the state."""
+
+    n = 6
+
+    @pytest.mark.parametrize("config", SimulationConfigMatrix.exactConfigs())
+    @pytest.mark.parametrize("dtype,compute_type", _STATE_COMPUTE_TYPE_CASES)
+    def test_properties(self, config, dtype, compute_type):
+        gates = _random_two_qubit_layers(self.n, 4, seed=7)
+        sv_ref = _dense_state_vector(self.n, gates)
+        tol = get_contraction_tolerance(dtype)
+        with NetworkState((2,) * self.n, dtype=dtype, config=config, options={'compute_type': compute_type}) as state:
+            assert _state_compute_type(state) == compute_type
+            for modes, op in gates:
+                state.apply_tensor_operator(modes, op.astype(dtype), unitary=True)
+            sv = state.compute_state_vector()
+            QuantumStateTestHelper.verify_state_vector(sv_ref, TensorBackend.to_numpy(sv), **tol)
+            # The property objects carry the compute type of the state options as well.
+            bitstring = '01' * (self.n // 2)
+            QuantumStateTestHelper.verify_amplitude(sv_ref, bitstring, state.compute_amplitude(bitstring), **tol)
+            assert _last_task_compute_type(state) == compute_type
+            rdm = state.compute_reduced_density_matrix((1, 2))
+            QuantumStateTestHelper.verify_reduced_density_matrix(sv_ref, (1, 2), TensorBackend.to_numpy(rdm), **tol)
+            assert _last_task_compute_type(state) == compute_type
+            pauli_strings = {'ZZIIII': 0.5, 'IXYIIZ': 0.25}
+            exp = state.compute_expectation(pauli_strings)
+            QuantumStateTestHelper.verify_expectation(sv_ref, pauli_strings, exp, **tol)
+            assert _last_task_compute_type(state) == compute_type
+            samples = state.compute_sampling(64)
+            assert sum(samples.values()) == 64
+            assert _last_task_compute_type(state) == compute_type
+
+    @pytest.mark.parametrize(
+        "dtype,native", (("complex64", ComputeType.COMPUTE_32F), ("complex128", ComputeType.COMPUTE_64F)))
+    def test_default_is_native(self, dtype, native):
+        with NetworkState((2,) * self.n, dtype=dtype) as state:
+            assert _state_compute_type(state) == native
+            modes, op = _random_two_qubit_layers(self.n, 1, seed=3)[0]
+            state.apply_tensor_operator(modes, op.astype(dtype), unitary=True)
+            state.compute_expectation({'Z' * self.n: 1.0})
+            assert _last_task_compute_type(state) == native
+
+    @pytest.mark.parametrize(
+        "dtype,native", (("complex64", ComputeType.COMPUTE_32F), ("complex128", ComputeType.COMPUTE_64F)))
+    def test_explicit_default(self, dtype, native):
+        # COMPUTE_DEFAULT selects the library default; the state reports the compute type in effect.
+        gates = _random_two_qubit_layers(self.n, 2, seed=5)
+        sv_ref = _dense_state_vector(self.n, gates)
+        options = {'compute_type': ComputeType.COMPUTE_DEFAULT}
+        with NetworkState((2,) * self.n, dtype=dtype, config=MPSConfig(), options=options) as state:
+            assert _state_compute_type(state) == native
+            for modes, op in gates:
+                state.apply_tensor_operator(modes, op.astype(dtype), unitary=True)
+            sv = state.compute_state_vector()
+            QuantumStateTestHelper.verify_state_vector(sv_ref, TensorBackend.to_numpy(sv), **get_contraction_tolerance(dtype))
+
+    @pytest.mark.parametrize("dtype,compute_type", (
+        ("complex64", ComputeType.COMPUTE_64F_FIXEDPOINT_EMULATED),
+        ("complex128", ComputeType.COMPUTE_9X16BF),
+        ("complex64", ComputeType.COMPUTE_TF32),
+        ("complex128", ComputeType.COMPUTE_4X16F),
+    ))
+    def test_unsupported_compute_type_raises(self, dtype, compute_type):
+        with pytest.raises(ValueError, match="compute_type"):
+            NetworkState((2,) * self.n, dtype=dtype, options={'compute_type': compute_type})
+
+    @pytest.mark.parametrize("config", SimulationConfigMatrix.exactConfigs())
+    def test_apply_mpo_with_compute_type(self, config):
+        # The state creates the operators of apply_mpo and of Pauli expectations from its own options;
+        # the compute type stays a state attribute.
+        dtype, compute_type = "complex128", ComputeType.COMPUTE_64F_FIXEDPOINT_EMULATED
+        gates = _random_two_qubit_layers(self.n, 3, seed=11)
+        (mpo_modes, mpo_op), others = gates[-1], gates[:-1]
+        sv_ref = _dense_state_vector(self.n, gates)
+        tol = get_contraction_tolerance(dtype)
+        with NetworkState((2,) * self.n, dtype=dtype, config=config, options={'compute_type': compute_type}) as state:
+            for modes, op in others:
+                state.apply_tensor_operator(modes, op, unitary=True)
+            state.apply_mpo(mpo_modes, _two_site_mpo(mpo_op), unitary=True)
+            assert _state_compute_type(state) == compute_type
+            sv = state.compute_state_vector()
+            QuantumStateTestHelper.verify_state_vector(sv_ref, TensorBackend.to_numpy(sv), **tol)
+            pauli_strings = {'ZZIIII': 1.0, 'XIIIIX': 0.5}
+            exp = state.compute_expectation(pauli_strings)
+            QuantumStateTestHelper.verify_expectation(sv_ref, pauli_strings, exp, **tol)
+
+    def test_network_operator_rejects_compute_type(self):
+        with pytest.raises(ValueError, match="NetworkState"):
+            NetworkOperator((2,) * self.n, dtype="complex128", options={'compute_type': ComputeType.COMPUTE_64F_FIXEDPOINT_EMULATED})

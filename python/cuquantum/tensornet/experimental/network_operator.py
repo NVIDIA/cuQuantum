@@ -1,5 +1,4 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 __all__ = ['NetworkOperator']
@@ -12,6 +11,7 @@ from nvmath.internal import utils, tensor_wrapper
 from nvmath.internal.typemaps import NAME_TO_DATA_TYPE
 
 from ._internal.network_state_utils import STATE_DEFAULT_DTYPE, check_dtype_supported, create_pauli_operands, state_operands_wrapper
+from .._internal.deprecation import keyword_only_argument, resolve_execution_device_id
 from .._internal.helpers import get_auto_backend_name
 from .. import configuration
 
@@ -31,6 +31,8 @@ def _cleanup_network_operator(network_operator, handle, own_handle, logger):
     
 class NetworkOperator:
     """
+    NetworkOperator(state_mode_extents, dtype='complex128', *, options=None, execution=None)
+
     Create a tensor network operator object.
 
     Args:
@@ -45,17 +47,21 @@ class NetworkOperator:
         options : Specify options for the state computation as a :class:`cuquantum.tensornet.NetworkOptions` object. 
             Alternatively, a `dict` containing the parameters for the ``NetworkOptions`` constructor can also be provided. 
             If not specified, the value will be set to the default-constructed ``NetworkOptions`` object.
+        execution : CUDA execution options, provided as a :class:`cuquantum.tensornet.ExecutionCUDA` object, ``"cuda"``,
+            or a `dict` containing the parameters for the ``ExecutionCUDA`` constructor. ``device_id`` selects the device for the operator.
+            If not specified, CUDA device 0 is used.
     """
 
-    def __init__(self, state_mode_extents, dtype=STATE_DEFAULT_DTYPE, options=None):
+    def __init__(self, state_mode_extents, dtype=STATE_DEFAULT_DTYPE, _options=None, *, options=None, execution=None):
         """
-        __init__(state_mode_extents, dtype='complex128', options=None)
+        __init__(state_mode_extents, dtype='complex128', *, options=None, execution=None)
         """
+        options = keyword_only_argument("NetworkOperator()", "options", _options, options)
         options = utils.check_or_create_options(configuration.NetworkOptions, options, "network options")
         options._check_compatible_with_state()
         self.options = options
 
-        self.device_id = options.device_id
+        self.device_id = resolve_execution_device_id(options, execution)
 
         # Logger.
         self.logger = options.logger if options.logger is not None else logging.getLogger()
@@ -118,12 +124,11 @@ class NetworkOperator:
     def _get_key(self):
         return (self.network_operator, len(self.tensor_products), len(self.mpos))
     
-    # cutensornetNetworkOperatorAppendProduct expects ket modes before bra modes,
-    # so we swap the two halves to bridge from the user convention (ABC...abc...)
-    # to the C API convention (abc...ABC...).
-    @state_operands_wrapper(operands_arg_index=3, is_single_operand=False, swap_bra_ket=True)
-    def append_product(self, coefficient, modes, tensors, stream=None):
-        """Append a tensor product component to the tensor network operator.
+    def append_product(self, coefficient, modes, tensors, _stream=None, *, stream=None):
+        """
+        append_product(coefficient, modes, tensors, *, stream=None)
+
+        Append a tensor product component to the tensor network operator.
 
         Args:
             coefficient : A scalar for the cofficient of the full tensor product.
@@ -132,14 +137,22 @@ class NetworkOperator:
                 The currently supported types are :class:`numpy.ndarray`, :class:`cupy.ndarray`, and :class:`torch.Tensor`.
                 The modes of each operand are expected to be ordered as ``ABC...abc...``, 
                 where ``ABC...`` denotes output bra modes and ``abc...`` denotes input ket modes corresponding to ``modes``.
-            stream : Provide the CUDA stream to use for appending tensor product (this is used to copy the operands to the GPU if they are provided on the CPU). 
-                Acceptable inputs include ``cudaStream_t`` (as Python :class:`int`), :class:`cuda.core.Stream` for NumPy operands, 
-                :class:`cupy.cuda.Stream` for CuPy operands, and :class:`torch.cuda.Stream` for PyTorch operands. 
+            stream : Provide the CUDA stream to use for appending tensor product (this is used to copy the operands to the GPU if they are provided on the CPU).
+                Acceptable inputs include ``cudaStream_t`` (as Python :class:`int`), :class:`cuda.core.Stream` for NumPy operands,
+                :class:`cupy.cuda.Stream` for CuPy operands, and :class:`torch.cuda.Stream` for PyTorch operands.
                 If a stream is not provided, the current stream will be used.
         """
+        stream = keyword_only_argument("NetworkOperator.append_product()", "stream", _stream, stream)
+        return self._append_product(coefficient, modes, tensors, stream=stream)
+
+    # cutensornetNetworkOperatorAppendProduct expects ket modes before bra modes,
+    # so we swap the two halves to bridge from the user convention (ABC...abc...)
+    # to the C API convention (abc...ABC...).
+    @state_operands_wrapper(operands_arg_index=3, is_single_operand=False, swap_bra_ket=True)
+    def _append_product(self, coefficient, modes, tensors, stream=None):
         num_tensors = len(tensors)
         assert num_tensors == len(modes)
-        
+
         num_modes = []
         tensor_mode_strides = []
         tensor_data = []
@@ -157,9 +170,11 @@ class NetworkOperator:
         self.logger.info(f"Tensor product operators with coeff {coefficient} acting on {modes} have been appended.")
         return
     
-    @state_operands_wrapper(operands_arg_index=3, is_single_operand=False)
-    def append_mpo(self, coefficient, modes, mpo_tensors, stream=None):
-        """Append a matrix product operator (MPO) component to the tensor network operator.
+    def append_mpo(self, coefficient, modes, mpo_tensors, _stream=None, *, stream=None):
+        """
+        append_mpo(coefficient, modes, mpo_tensors, *, stream=None)
+
+        Append a matrix product operator (MPO) component to the tensor network operator.
 
         Args:
             coefficient : A scalar for the cofficient of the full tensor product.
@@ -177,6 +192,11 @@ class NetworkOperator:
                 :class:`cupy.cuda.Stream` for CuPy operands, and :class:`torch.cuda.Stream` for PyTorch operands. 
                 If a stream is not provided, the current stream will be used.
         """
+        stream = keyword_only_argument("NetworkOperator.append_mpo()", "stream", _stream, stream)
+        return self._append_mpo(coefficient, modes, mpo_tensors, stream=stream)
+
+    @state_operands_wrapper(operands_arg_index=3, is_single_operand=False)
+    def _append_mpo(self, coefficient, modes, mpo_tensors, stream=None):
         num_tensors = len(mpo_tensors)
         assert num_tensors == len(modes)
         
@@ -205,6 +225,7 @@ class NetworkOperator:
         backend="auto",
         remove_identity="auto",
         options=None,
+        execution=None,
         stream=None
     ):
         """
@@ -230,6 +251,9 @@ class NetworkOperator:
             options : Specify options for the state computation as a :class:`cuquantum.tensornet.NetworkOptions` object. 
                 Alternatively, a `dict` containing the parameters for the ``NetworkOptions`` constructor can also be provided. 
                 If not specified, the value will be set to the default-constructed ``NetworkOptions`` object.
+            execution : CUDA execution options, provided as a :class:`cuquantum.tensornet.ExecutionCUDA` object, ``"cuda"``,
+                or a `dict` containing the parameters for the ``ExecutionCUDA`` constructor. ``device_id`` selects the device for the operator.
+                If not specified, CUDA device 0 is used.
             stream : Provide the CUDA stream to use for tensor network operator construction, which is needed for stream-ordered operations such as allocating memory. 
                 Acceptable inputs include ``cudaStream_t`` (as Python :class:`int`), :class:`cuda.core.Stream` for NumPy operands, 
                 :class:`cupy.cuda.Stream` for CuPy operands, and :class:`torch.cuda.Stream` for PyTorch operands. 
@@ -255,10 +279,10 @@ class NetworkOperator:
 
         n_qubits = len(list(pauli_strings.keys())[0])
         state_mode_extents = (2, ) * n_qubits
-        operator_obj = cls(state_mode_extents, dtype=dtype, options=options)
+        operator_obj = cls(state_mode_extents, dtype=dtype, options=options, execution=execution)
         if backend == "auto":
             backend = get_auto_backend_name()
-        operands_data = create_pauli_operands(pauli_strings, backend, dtype, remove_identity, options.device_id, stream=stream)
+        operands_data = create_pauli_operands(pauli_strings, backend, dtype, remove_identity, operator_obj.device_id, stream=stream)
         
         for tensors, modes, coefficient in operands_data:
             operator_obj.append_product(coefficient, modes, tensors, stream=stream)

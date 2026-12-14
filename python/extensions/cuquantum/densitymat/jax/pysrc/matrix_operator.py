@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -40,7 +39,8 @@ class MatrixOperator:
         Initialize a MatrixOperator object.
 
         Args:
-            data: Data buffer of the matrix operator.
+            data: Data buffer of the matrix operator, of shape ``(*dims, *dims)`` over the full
+                Hilbert space with dimensions ``dims``, optionally with a leading batch axis.
         """
         self.data = data
         self.dtype: jnp.dtype = self.data.dtype if isinstance(data, jax.Array) else jnp.dtype(float)
@@ -324,8 +324,7 @@ class MatrixOperator:
 
     def _reset_handles(self) -> None:
         """
-        Clear the cuDensityMat handle state so _create rebuilds it. Used when the same operator
-        is reused at a different batch size (handles are batch-config-specific).
+        Clear the cuDensityMat handle state so _create rebuilds it (handles are batch-config-specific).
         """
         self._ptr = None
         self._callback = None

@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -21,9 +20,10 @@ logging.basicConfig(
 
 from cuquantum.pauliprop.experimental import (
     LibraryHandle,
+    PauliEncoding,
     PauliExpansion,
     PauliRotationGate,
-    get_num_packed_integers,
+    get_num_packed_integers_per_pauli_string,
 )
 
 
@@ -39,17 +39,20 @@ def main():
     # Step 3: Prepare data for a simple Pauli expansion.
     num_qubits = 4
     num_terms = 1
-    ints_per_string = get_num_packed_integers(num_qubits)
+    ints_per_string = get_num_packed_integers_per_pauli_string(num_qubits)
 
-    xz_bits = cp.zeros((num_terms, 2 * ints_per_string), dtype=cp.uint64)
+    packed_paulis = cp.zeros((num_terms, ints_per_string), dtype=cp.uint64)
     coeffs = cp.ones(num_terms, dtype=cp.complex128)
 
     # Step 4: Create a PauliExpansion (logs INFO on creation).
-    expansion = PauliExpansion(handle, num_qubits, num_terms, xz_bits, coeffs)
+    expansion = PauliExpansion(
+        handle, num_qubits, num_terms, packed_paulis, coeffs,
+        pauli_encoding=PauliEncoding.CRUMB_I_X_Y_Z,
+    )
 
     # Step 5: Apply a gate (logs INFO on start/completion, DEBUG for details).
     gate = PauliRotationGate(angle=0.5, pauli_string="X", qubit_indices=[0])
-    result = expansion.apply_gate(gate, sort_order=None)
+    result = expansion.apply_operator(gate, sort_order=None)
 
     # Step 6: Compute trace (logs INFO on start/completion).
     trace_significand, trace_exponent = result.trace_with_zero_state()

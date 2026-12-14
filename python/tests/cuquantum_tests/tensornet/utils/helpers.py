@@ -1,9 +1,10 @@
-# Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
+import dataclasses
 import os
 import re
+import functools
 import hashlib
 import importlib
 from itertools import count, cycle
@@ -34,7 +35,7 @@ except ImportError:
     torch = None
 
 from cuquantum.bindings import cutensornet as cutn
-from cuquantum.tensornet import OptimizerOptions, contract
+from cuquantum.tensornet import OptimizerOptions, PathFinderOptions, contract
 from cuquantum.tensornet import tensor
 from cuquantum.tensornet.experimental import NetworkOperator, NetworkState, TNConfig
 from cuquantum.tensornet.experimental._internal.network_state_utils import (
@@ -86,7 +87,98 @@ def set_path_to_optimizer_options(optimizer_opts, path):
         optimizer_opts["path"] = path
     else:
         assert isinstance(optimizer_opts, OptimizerOptions)
-        optimizer_opts.path = path
+        optimizer_opts = dataclasses.replace(optimizer_opts, path=path)
+    return optimizer_opts
+
+
+# Pathfinder graph partitioners (CUTENSORNET_CONTRACTION_OPTIMIZER_CONFIG_GRAPH_PARTITIONER).
+# MTKAHYPAR is only accepted by a libcutensornet built with CUTENSORNET_ENABLE_MTKAHYPAR=ON.
+GRAPH_PARTITIONERS = tuple(cutn.GraphPartitioner)
+
+
+@functools.lru_cache(maxsize=None)
+def is_graph_partitioner_supported(partitioner):
+    """Return whether the loaded libcutensornet accepts ``partitioner``."""
+    partitioner = cutn.GraphPartitioner(partitioner)
+    handle = cutn.create()
+    config = cutn.create_contraction_optimizer_config(handle)
+    try:
+        attr = cutn.ContractionOptimizerConfigAttribute.GRAPH_PARTITIONER
+        dtype = cutn.contraction_optimizer_config_get_attribute_dtype(attr)
+        value = np.asarray([int(partitioner)], dtype=dtype)
+        cutn.contraction_optimizer_config_set_attribute(
+            handle, config, attr, value.ctypes.data, value.dtype.itemsize)
+        return True
+    except cutn.cuTensorNetError as exc:
+        if "NOT_SUPPORTED" in str(exc):
+            return False
+        raise
+    finally:
+        cutn.destroy_contraction_optimizer_config(config)
+        cutn.destroy(handle)
+
+
+@functools.lru_cache(maxsize=1)
+def supported_graph_partitioners():
+    """The partitioners the loaded libcutensornet accepts, for test config products."""
+    return tuple(p for p in GRAPH_PARTITIONERS if is_graph_partitioner_supported(p))
+
+
+def shuffle_stratified(rng, configs, key):
+    """Shuffle ``configs`` so that any prefix cycles through the groups given by ``key``.
+
+    The rows of each group are shuffled independently and the groups are then
+    interleaved (one row from group 0, one from group 1, ..., then group 0 again).
+    A test that runs only the first ``n`` rows is therefore guaranteed to see
+    every group as long as ``n`` is at least the number of groups, which a flat
+    shuffle does not guarantee.
+    """
+    groups = {}
+    for cfg in configs:
+        groups.setdefault(key(cfg), []).append(cfg)
+    buckets = list(groups.values())
+    for bucket in buckets:
+        rng.shuffle(bucket)
+    rng.shuffle(buckets)
+    interleaved = []
+    for depth in range(max(len(b) for b in buckets)):
+        for bucket in buckets:
+            if depth < len(bucket):
+                interleaved.append(bucket[depth])
+    return interleaved
+
+
+def skip_if_graph_partitioner_unsupported(partitioner):
+    if not is_graph_partitioner_supported(partitioner):
+        name = cutn.GraphPartitioner(partitioner).name
+        pytest.skip(f"libcutensornet was not built with support for GraphPartitioner.{name}")
+
+
+def set_graph_partitioner_to_optimizer_options(optimizer_opts, partitioner):
+    """Select ``partitioner`` for the path finder, keeping the other optimizer options."""
+    if optimizer_opts is None:
+        optimizer_opts = {}
+    if isinstance(optimizer_opts, dict):
+        path = optimizer_opts.get("path")
+        if path is None:
+            path = {}
+        elif isinstance(path, PathFinderOptions):
+            path.partitioner = partitioner
+            optimizer_opts["path"] = path
+            return optimizer_opts
+        elif not isinstance(path, dict):
+            raise ValueError("an explicit contraction path leaves no partitioner choice")
+        path = dict(path)
+        path["partitioner"] = partitioner
+        optimizer_opts["path"] = path
+    else:
+        assert isinstance(optimizer_opts, OptimizerOptions)
+        if optimizer_opts.path is None:
+            path = PathFinderOptions(partitioner=partitioner)
+        else:
+            assert isinstance(optimizer_opts.path, PathFinderOptions)
+            path = dataclasses.replace(optimizer_opts.path, partitioner=partitioner)
+        optimizer_opts = dataclasses.replace(optimizer_opts, path=path)
     return optimizer_opts
 
 

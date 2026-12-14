@@ -339,8 +339,8 @@ void exampleWorkflow(cudensitymatHandle_t handle)
                          << MAX_SWEEPS << ", energy_tol=" << ENERGY_TOL << ")\n";
 
   // --- 5b. Configure the Krylov sub-config.
-  // The 1-site local problem is only bL*d*bR = 4 at the boundary; the engine
-  // needs dim >= (Krylov max_dim + min block size), so cap max_dim at 3.
+  // The 1-site local problem is only bL*d*bR = 4 at the boundary; the library limits the number
+  // of Krylov blocks to what each local problem dimension admits, and max_dim = 3 suffices here.
   cudensitymatEigenDecompositionApproachKrylovConfig_t krylovCfg = nullptr;
   HANDLE_CUDM_ERROR(cudensitymatCreateEigenDecompositionApproachKrylovConfig(handle, &krylovCfg));
   {

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 26.09.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 26.09.0 to 26.12.0. Do not modify it directly.
 
 
 # <<<< PREAMBLE CONTENT >>>>
@@ -50,8 +50,7 @@ class CommunicatorStatus(_cyb_IntEnum):
 
 class StateVectorCapability(_cyb_IntEnum):
     """
-    Bitmask that specifies state vector capability. This enum is reserved
-    for future use.
+    Bitmask that specifies state vector capability.
 
     See `custatevecExStateVectorCapability_t`.
     """
@@ -148,6 +147,7 @@ class StateVectorProperty(_cyb_IntEnum):
     MAX_NUM_INTERPROC_DEVICE_WIRES = CUSTATEVEC_EX_SV_PROP_MAX_NUM_INTERPROC_DEVICE_WIRES
     MAX_NUM_INPROC_DEVICE_WIRES = CUSTATEVEC_EX_SV_PROP_MAX_NUM_INPROC_DEVICE_WIRES
     MAX_NUM_MIGRATION_WIRES = CUSTATEVEC_EX_SV_PROP_MAX_NUM_MIGRATION_WIRES
+    NUM_LOCALITY_DOMAINS = CUSTATEVEC_EX_SV_PROP_NUM_LOCALITY_DOMAINS
 
 class PermutationType(_cyb_IntEnum):
     """
@@ -643,7 +643,7 @@ cpdef state_vector_reassign_wire_ordering(intptr_t state_vector, wire_ordering, 
 
     Args:
         state_vector (intptr_t): state vector instance.
-        wire_ordering (object): the pointer to a integer host array that
+        wire_ordering (object): the pointer to an integer host array that
             holds wire ordering. It can be:
 
             - an :class:`int` as the pointer address to the array, or

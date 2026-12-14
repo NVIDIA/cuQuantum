@@ -12,9 +12,10 @@
  * @details The circuit, observable, truncation strategies, and propagation
  * algorithm are unchanged from kicked_ising_example.cpp. This example adds the
  * execution setup and semantics needed for distribution: each rank selects a
- * GPU and owns local expansion buffers, rank 0 supplies the initial observable,
- * operator application and trace evaluation become collective operations, and
- * MPI reductions combine rank-local term-count statistics for reporting.
+ * GPU and owns local expansion buffers; population of the initial observable
+ * (supplied by rank 0), operator application and trace evaluation become
+ * collective operations; and MPI reductions combine rank-local term-count
+ * statistics for reporting.
  *
  * CMake builds a single kicked_ising_multiprocess_example binary. It is
  * single-process when CMake is configured without MPI; with MPI it supports
@@ -48,13 +49,12 @@
 #include <cupauliprop.h>
 #include <cuda_runtime.h>
 
-#include <algorithm>
-#include <cassert>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 // MPI supplies process launch and rank discovery in every distributed build.
@@ -280,39 +280,6 @@ std::vector<cupaulipropQuantumOperator_t> getIBMHeavyHexIsingCircuit(
 
 // Sphinx: #5
 // ========================================================================
-// Observable preparation
-// ========================================================================
-
-std::vector<cupaulipropPackedIntegerType_t> getPauliStringAsPackedIntegers(
-  std::vector<cupaulipropPauliKind_t> paulis,
-  std::vector<uint32_t> qubits
-) {
-  assert(paulis.size() == qubits.size());
-  assert(*std::max_element(qubits.begin(), qubits.end()) < NUM_CIRCUIT_QUBITS);
-
-  int32_t numPackedInts;
-  HANDLE_CUPP_ERROR(cupaulipropGetNumPackedIntegers(NUM_CIRCUIT_QUBITS, &numPackedInts));
-
-  std::vector<cupaulipropPackedIntegerType_t> out(numPackedInts * 2, 0);
-  auto xPtr = &out[0];
-  auto zPtr = &out[numPackedInts];
-
-  for (auto i = 0; i < qubits.size(); i++) {
-    auto numBitsPerPackedInt = 8 * sizeof(cupaulipropPackedIntegerType_t);
-    auto intInd = qubits[i] / numBitsPerPackedInt;
-    auto bitInd = qubits[i] % numBitsPerPackedInt;
-
-    if (paulis[i] == CUPAULIPROP_PAULI_X || paulis[i] == CUPAULIPROP_PAULI_Y)
-      xPtr[intInd] = xPtr[intInd] | (1ULL << bitInd);
-    if (paulis[i] == CUPAULIPROP_PAULI_Z || paulis[i] == CUPAULIPROP_PAULI_Y)
-      zPtr[intInd] = zPtr[intInd] | (1ULL << bitInd);
-  }
-  return out;
-}
-
-
-// Sphinx: #6
-// ========================================================================
 // Main
 // ========================================================================
 
@@ -436,7 +403,7 @@ int main(int argc, char** argv) {
   }
 
 
-  // Sphinx: #7
+  // Sphinx: #6
   // ========================================================================
   // Decide memory usage
   // ========================================================================
@@ -453,14 +420,16 @@ int main(int argc, char** argv) {
     size_t totalUsableMem = static_cast<size_t>(totalFreeMem * MAX_VRAM_PERCENT / 100);
 
     int32_t numPackedInts;
-    HANDLE_CUPP_ERROR(cupaulipropGetNumPackedIntegers(NUM_CIRCUIT_QUBITS, &numPackedInts));
-    size_t pauliMemPerTerm = 2 * numPackedInts * sizeof(cupaulipropPackedIntegerType_t);
+    HANDLE_CUPP_ERROR(cupaulipropGetNumPackedIntegersPerPauliString(
+      NUM_CIRCUIT_QUBITS, &numPackedInts));
+    size_t pauliMemPerTerm =
+      numPackedInts * sizeof(cupaulipropPackedIntegerType_t);
     size_t coefMemPerTerm = sizeof(double);
     size_t totalMemPerTerm = pauliMemPerTerm + coefMemPerTerm;
 
     // Reserve approximately 20% for each expansion and 60% for workspace.
-    // Distributed redistribution and deduplication require overlapping scratch
-    // buffers, so they need a larger share than either local expansion.
+    // Distributed operator application needs a larger share for workspace
+    // than for either local expansion.
     size_t perExpansionMem = totalUsableMem / 5;
     size_t expansionTermCapacity = perExpansionMem / totalMemPerTerm;
     expansionPauliMem = expansionTermCapacity * pauliMemPerTerm;
@@ -497,7 +466,7 @@ int main(int argc, char** argv) {
   }
 
 
-  // Sphinx: #8
+  // Sphinx: #7
   // ========================================================================
   // Pauli expansion preparation
   // ========================================================================
@@ -511,52 +480,49 @@ int main(int argc, char** argv) {
   HANDLE_CUDA_ERROR(cudaMalloc(&d_outExpansionPauliBuffer, expansionPauliMem));
   HANDLE_CUDA_ERROR(cudaMalloc(&d_outExpansionCoefBuffer,  expansionCoefMem));
 
-  if (rank == 0) {
-    std::cout << "Observable: Z_62\n" << std::endl;
-  }
-  std::vector<cupaulipropPauliKind_t> observablePaulis = {CUPAULIPROP_PAULI_Z};
-  std::vector<uint32_t> observableQubits = {62};
-  double observableCoef = 1.0;
-
-  int64_t numLocalTerms = 0;
-  if (rank == 0) {
-    numLocalTerms = 1;
-    auto observablePackedInts =
-      getPauliStringAsPackedIntegers(observablePaulis, observableQubits);
-    size_t numObservableBytes =
-      observablePackedInts.size() * sizeof(observablePackedInts[0]);
-    HANDLE_CUDA_ERROR(cudaMemcpy(
-      d_inExpansionPauliBuffer, observablePackedInts.data(),
-      numObservableBytes, cudaMemcpyHostToDevice));
-    HANDLE_CUDA_ERROR(cudaMemcpy(
-      d_inExpansionCoefBuffer, &observableCoef,
-      sizeof(observableCoef), cudaMemcpyHostToDevice));
-  }
-
   cupaulipropPauliExpansion_t inExpansion;
   cupaulipropPauliExpansion_t outExpansion;
   cupaulipropSortOrder_t sortOrder = CUPAULIPROP_SORT_ORDER_NONE;
-  int32_t hasDuplicates = 0;
   cudaDataType_t dataType = CUDA_R_64F;
+  cupaulipropPauliEncoding_t pauliEncoding = CUPAULIPROP_PAULI_ENCODING_CRUMB_I_X_Y_Z;
 
-  // Each call creates only this rank's local segment of the distributed
-  // expansion. The buffers, their capacities, and the local term count may
-  // differ between ranks; together, the local segments form the full expansion.
+  // Each call creates this rank's empty local segment of the distributed
+  // expansion. The buffers and their capacities may differ between ranks.
   HANDLE_CUPP_ERROR(cupaulipropCreatePauliExpansion(
-    handle, NUM_CIRCUIT_QUBITS,
+    handle, NUM_CIRCUIT_QUBITS, pauliEncoding,
     d_inExpansionPauliBuffer, expansionPauliMem,
     d_inExpansionCoefBuffer, expansionCoefMem,
-    dataType, numLocalTerms, sortOrder, hasDuplicates,
+    dataType, 0, sortOrder, 0,
     &inExpansion));
   HANDLE_CUPP_ERROR(cupaulipropCreatePauliExpansion(
-    handle, NUM_CIRCUIT_QUBITS,
+    handle, NUM_CIRCUIT_QUBITS, pauliEncoding,
     d_outExpansionPauliBuffer, expansionPauliMem,
     d_outExpansionCoefBuffer, expansionCoefMem,
-    dataType, 0, CUPAULIPROP_SORT_ORDER_NONE, 0,
+    dataType, 0, sortOrder, 0,
     &outExpansion));
 
+  // The initial distributed expansion represents Z_62 with a coefficient of
+  // unity. Population is collective: rank 0 supplies the term, while every
+  // other rank supplies zero terms, and so may pass NULL arrays.
+  if (rank == 0) {
+    std::cout << "Observable: Z_62\n" << std::endl;
+  }
 
-  // Sphinx: #9
+  const cupaulipropPauliKind_t observablePaulis[] = {CUPAULIPROP_PAULI_Z};
+  const int32_t observableQubits[] = {62};
+  const int32_t numQubitsPerObservableTerm[] = {1};
+  const double observableCoef = 1.0;
+  const int64_t numLocalTerms = rank == 0 ? 1 : 0;
+  HANDLE_CUPP_ERROR(cupaulipropPauliExpansionPopulateFromLists(
+    handle,
+    rank == 0 ? observablePaulis : nullptr,
+    rank == 0 ? observableQubits : nullptr,
+    rank == 0 ? numQubitsPerObservableTerm : nullptr,
+    rank == 0 ? &observableCoef : nullptr,
+    numLocalTerms, inExpansion, stream));
+
+
+  // Sphinx: #8
   // ========================================================================
   // Workspace preparation
   // ========================================================================
@@ -572,7 +538,7 @@ int main(int argc, char** argv) {
     d_workspaceBuffer, workspaceMem));
 
 
-  // Sphinx: #10
+  // Sphinx: #9
   // ========================================================================
   // Truncation parameter preparation
   // ========================================================================
@@ -607,7 +573,7 @@ int main(int argc, char** argv) {
   }
 
 
-  // Sphinx: #11
+  // Sphinx: #10
   // ========================================================================
   // Back-propagation of the observable through the circuit
   // ========================================================================
@@ -660,7 +626,7 @@ int main(int argc, char** argv) {
     int64_t currentNumLocalTerms;
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetNumTerms(
       handle, inExpansion, &currentNumLocalTerms));
-    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetContiguousRange(
+    HANDLE_CUPP_ERROR(cupaulipropPauliExpansionCreateContiguousView(
       handle, inExpansion, 0, currentNumLocalTerms, &inView));
 
     if (currentNumLocalTerms > maxNumLocalTerms)
@@ -681,7 +647,7 @@ int main(int argc, char** argv) {
     int64_t reqExpansionCoefMem;
     int64_t reqWorkspaceMem;
     HANDLE_CUPP_ERROR(cupaulipropPauliExpansionViewPrepareOperatorApplication(
-      handle, inView, gate, sortOrder, keepDuplicates,
+      handle, inView, gate, adjoint, sortOrder, keepDuplicates,
       appliedNumTruncStrats, appliedTruncStrats,
       workspaceMem,
       &reqExpansionPauliMem, &reqExpansionCoefMem, workspace));
@@ -747,13 +713,13 @@ int main(int argc, char** argv) {
 #endif
 
 
-  // Sphinx: #12
+  // Sphinx: #11
   // ========================================================================
   // Evaluation of the expectation value of the observable
   // ========================================================================
 
   cupaulipropPauliExpansionView_t outView;
-  HANDLE_CUPP_ERROR(cupaulipropPauliExpansionGetContiguousRange(
+  HANDLE_CUPP_ERROR(cupaulipropPauliExpansionCreateContiguousView(
     handle, outExpansion, 0, numOutTerms, &outView));
 
   // Sum rank-local output sizes for display in either distributed mode. This
@@ -812,7 +778,7 @@ int main(int argc, char** argv) {
   }
 
 
-  // Sphinx: #13
+  // Sphinx: #12
   // ========================================================================
   // Clean up
   // ========================================================================

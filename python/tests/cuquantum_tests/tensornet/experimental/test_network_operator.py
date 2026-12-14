@@ -1,5 +1,4 @@
-# Copyright (c) 2023-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import pytest
@@ -30,7 +29,8 @@ class TestNetworkOperator:
         if isinstance(state_dim_extents, int):
             state_dim_extents = (2, ) * state_dim_extents
         network_operator = get_random_network_operator(state_dim_extents, 
-            backend=backend, rng=np.random.default_rng(2), num_repeats=2, dtype=dtype, options={'device_id': device_id})
+            backend=backend, rng=np.random.default_rng(2), num_repeats=2, dtype=dtype,
+            execution=None if device_id is None else {'device_id': device_id})
         expected_backend, expected_device = get_state_internal_backend_device(backend, device_id)
         for tensors, _, _ in network_operator.mpos + network_operator.tensor_products:
             for o in tensors:
@@ -47,7 +47,8 @@ class TestNetworkOperator:
         if backend == 'torch-gpu':
             backend = 'torch'
         pauli_strings = CircuitHelper.get_random_pauli_strings(n_qubits, num_pauli_strings, np.random.default_rng(4))
-        network_operator = NetworkOperator.from_pauli_strings(pauli_strings, dtype=dtype, backend=backend, options={'device_id': device_id})
+        network_operator = NetworkOperator.from_pauli_strings(pauli_strings, dtype=dtype, backend=backend,
+            execution=None if device_id is None else {'device_id': device_id})
         expected_device = 0 if device_id is None else device_id
         for tensors, _, _ in network_operator.mpos + network_operator.tensor_products:
             for o in tensors:

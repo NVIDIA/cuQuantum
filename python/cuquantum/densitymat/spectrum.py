@@ -1,5 +1,4 @@
-# Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 
@@ -22,7 +21,7 @@ from .state import DensePureState
 from .work_stream import WorkStream
 from .operators import Operator
 from ._internal import utils
-from ._internal.typemaps import CUDENSITYMAT_COMPUTE_TYPE_MAP
+from ._internal.typemaps import ComputeTypeLike, effective_compute_type, resolve_compute_type
 from ._internal.utils import NDArrayType, InvalidObjectState, check_and_get_batchsize, wrap_operand
 from .operators import _handle_callback_params
 
@@ -41,8 +40,8 @@ class OperatorSpectrumResult:
     convergence information and residual norms for analysis of solution quality.
 
     Attributes:
-        evals: The computed eigenvalues as a 1D array. For batched computations,
-            this will be a 2D array with shape ``[num_eigvals, batch_size]``. Elements are ordered 
+        evals: The computed eigenvalues as a 2D array with shape ``[num_eigvals, batch_size]``, also for
+            non-batched computations (the ``i``-th eigenvalue is ``evals[i, 0]``). Elements are ordered
             according to the ``which`` parameter used in the solver initialization.
         evecs: The computed eigenstates as a sequence of :class:`DensePureState` objects. 
             Each state corresponds to one (or batch of) eigenvalue(s) and contains the eigenstate data. For batched 
@@ -107,7 +106,8 @@ class OperatorSpectrumSolver:
     Eigenvalue solver for computing the spectrum (eigenvalues and eigenstates) of quantum operators.
     
     This class provides an interface for finding eigenvalues and eigenstates of :class:`Operator` objects
-    using iterative methods.
+    using iterative methods. It currently supports non-batched Hermitian operators acting on non-batched
+    :class:`DensePureState` states of data type ``float64`` or ``complex128``.
 
     Args:
         operator: The quantum operator whose eigenvalues and eigenstates are to be computed.
@@ -134,6 +134,7 @@ class OperatorSpectrumSolver:
         self.operator = operator
         self._which = which
         self._is_hermitian = hermitian
+        self._current_compute_type = None  # compute type of the last successful preparation
         if not hermitian:
             raise NotImplementedError("OperatorSpectrumSolver does not currently support non-Hermitian operators.")
         self._last_compute_event = None
@@ -157,9 +158,7 @@ class OperatorSpectrumSolver:
             config: Configuration for the eigensolver. Can be instance of :class:`OperatorSpectrumConfig` or ``dict``.
         """
         config = nvmath_utils.check_or_create_options(OperatorSpectrumConfig, config, "OperatorSpectrumConfig")
-        if utils.check_equal_config(self._config, config):
-            pass
-        else: 
+        if self._config != config:
             self._config = config
             self._requires_configuration = True
         
@@ -245,6 +244,8 @@ class OperatorSpectrumSolver:
         ctx: WorkStream,
         repr_state: DensePureState,
         max_num_eigvals: int = 1,
+        *,
+        compute_type: Optional[ComputeTypeLike] = None,
         ) -> None:
         """
         Prepare the eigensolver for computation.
@@ -253,6 +254,11 @@ class OperatorSpectrumSolver:
             ctx: :class:`WorkStream` to use for computation. This includes library handle, workspace buffer allocation as well stream on which the computation will be performed.
             repr_state: Representative state to use for computation.
             max_num_eigvals: Maximum number of eigenvalues to compute.
+            compute_type: The compute type (see :meth:`Operator.prepare_action`). ``None`` or ``COMPUTE_DEFAULT``
+                (default) select the default compute type of the data type of the operator. The eigen-spectrum
+                computation requires double-precision arithmetic: it replaces every compute type other than
+                ``COMPUTE_64F`` and ``COMPUTE_64F_FIXEDPOINT_EMULATED`` by ``COMPUTE_64F``. The compute type is reused by the implicit
+                preparation of the subsequent :meth:`compute` calls.
         """
         if not self._valid_state:
             self._maybe_instantiate(ctx)
@@ -265,7 +271,8 @@ class OperatorSpectrumSolver:
             raise NotImplementedError("OperatorSpectrumSolver does not currently support batched operators.")
         if repr_state.batch_size != self._batch_size:
             raise ValueError(f"Inconsistent batch size of representative state {repr_state.batch_size} and operator {self._batch_size}. For spectrum computation, the batch size of the representative state must match the batch size of the operator.")
-        _compute_type = CUDENSITYMAT_COMPUTE_TYPE_MAP[self.operator.dtype]
+        compute_type = effective_compute_type(compute_type, self.operator.dtype)
+        _compute_type = resolve_compute_type(compute_type, self.operator.dtype)  # validated before the preparation
         if self._requires_configuration:
             self._set_spectrum_config_options()
         cudm.operator_spectrum_prepare(
@@ -278,6 +285,7 @@ class OperatorSpectrumSolver:
             self._ctx._validated_ptr,
             0)
 
+        self._current_compute_type = compute_type  # recorded after a successful preparation
         self._work_size, _ = self._ctx._update_required_size_upper_bound()
         self._max_num_eigvals = max_num_eigvals
         self._ctx = ctx
@@ -294,12 +302,13 @@ class OperatorSpectrumSolver:
 
         Args:
             t: Time argument to be passed to all callback functions.
-            params: Additional arguments to be passed to all callback functions. The element type is required to be float (i.e ``"float64"`` for arrays).
-                If batched operators or coefficients are used, they need to be passed as 2-dimensional the last dimension of which is the batch size.
+            params: Additional arguments to be passed to all callback functions: ``None``, a sequence of floats
+                (non-batched), or a 2-dimensional ``float64`` array of shape ``(num_params, batch_size)``, the last
+                dimension of which is the batch size (arrays of other dimensions raise :class:`ValueError`).
                 To avoid copy of the argument array, it can be passed as a fortran-contiguous GPU array.
             states: Block of linearly-independent initial states for Krylov iteration, which will be in-place updated with the final eigenstates.
                 The number of requested eigenstates is equal to the number of provided initial states.
-            tol: Tolerance for residuals ``||A*x - lambda*x||``. Can be either scalar or array of shape [num_eigvals] or [num_eigvals, batch_size]. If None, square root of machine precision is used.
+            tol: Tolerance for residuals ``||A*x - lambda*x||``. Can be either a ``float`` or a ``float64`` array of shape [num_eigvals] or [num_eigvals, batch_size]. If None, square root of machine precision is used.
         Returns:
             :class:`OperatorSpectrumResult`: Dataclass holding the requested eigenvalues and eigenstates of the :class:`Operator`.
         """
@@ -318,7 +327,7 @@ class OperatorSpectrumSolver:
         if self._max_num_eigvals != None and self._max_num_eigvals < len(states):
             warnings.warn("Performing compute calls without prior prepare call for a larger or equal number of requested eigenstates is undocumented behavior and may raise an error in future releases.", UserWarning)
         
-        self.prepare(self._ctx, states[0], len(states))
+        self.prepare(self._ctx, states[0], len(states), compute_type=self._current_compute_type)
         
         self._ctx._maybe_allocate()
 
@@ -410,4 +419,3 @@ class OperatorSpectrumSolver:
         """
         return self._which
 
- 

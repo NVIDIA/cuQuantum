@@ -30,6 +30,7 @@ CXX_FLAGS        = -std=c++11 $(INCLUDE_DIRS) $(LIBRARY_DIRS) $(LINKER_FLAGS) $(
 
 all: check-env
 	${CUDA_PATH}/bin/nvcc tensornet_example.cu -o tensornet_example ${CXX_FLAGS}
+	${CUDA_PATH}/bin/nvcc tensornet_example_mtkahypar.cu -o tensornet_example_mtkahypar ${CXX_FLAGS}
 	${CUDA_PATH}/bin/nvcc tensornet_example_reuse.cu -o tensornet_example_reuse ${CXX_FLAGS}
 	${CUDA_PATH}/bin/nvcc tensornet_example_gradients.cu -o tensornet_example_gradients ${CXX_FLAGS}
 	${CUDA_PATH}/bin/nvcc legacy/tensornet_example_legacy.cu -o tensornet_example_legacy ${CXX_FLAGS}
@@ -82,6 +83,7 @@ check-env:
 
 clean:
 	rm -f tensornet_example tensornet_example.o
+	rm -f tensornet_example_mtkahypar tensornet_example_mtkahypar.o
 	rm -f tensornet_example_reuse tensornet_example_reuse.o
 	rm -f tensornet_example_gradients tensornet_example_gradients.o
 	rm -f tensornet_example_legacy tensornet_example_legacy.o

@@ -324,7 +324,7 @@ int main(int argc, char ** argv)
     std::cout << "Created a library handle\n";
 
   // Reset distributed configuration with NCCL communicator
-  // The barrier buffer is now managed internally by cuDensityMat
+  // (the library copies the ncclComm_t object; the communicator must stay valid while the handle uses it)
   HANDLE_CUDM_ERROR(cudensitymatResetDistributedConfiguration(handle,
                       CUDENSITYMAT_DISTRIBUTED_PROVIDER_NCCL,
                       &ncclComm, sizeof(ncclComm)));
@@ -334,7 +334,7 @@ int main(int argc, char ** argv)
   // Run the example
   exampleWorkflow(handle);
 
-  // Synchronize processes via NCCL barrier (uses allreduce internally)
+  // Synchronize the device and all processes before destroying the library handle
   HANDLE_CUDA_ERROR(cudaDeviceSynchronize());
   HANDLE_MPI_ERROR(MPI_Barrier(MPI_COMM_WORLD));
 

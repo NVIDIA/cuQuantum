@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import numpy as np
@@ -65,6 +64,7 @@ def test_circuit_get_attribute():
         A.NUM_LEAKAGE_INSTRUCTIONS: 0,
         A.NUM_LEAKAGE_READOUTS: 0,
         A.NUM_MEASUREMENT_BITS: 5,
+        A.NUM_LOSS_INSTRUCTIONS: 0,
     }
     for attr, want in expected.items():
       out = np.empty(1, dtype=custab.get_circuit_attribute_dtype(attr))
@@ -89,9 +89,19 @@ def test_circuit_get_attribute():
     err = cudart.cudaFree(device_ptr)[0]
     assert err == 0
 
-def test_circuit_leakage_attributes():
+@pytest.mark.parametrize(
+    "channel,herald,num_leakage,num_leakage_readouts,num_loss",
+    [
+        ("LEAKAGE_MARK1", "HERALD_LEAKAGE_EVENT", 2, 1, 0),
+        ("LOSS1", "HERALD_LOSS_EVENT", 0, 0, 2),
+    ],
+    ids=["leakage", "loss"],
+)
+def test_circuit_leakage_and_loss_attributes(
+    channel, herald, num_leakage, num_leakage_readouts, num_loss
+):
   handle = custab.create()
-  circuit_string = "R 0 1\nLEAKAGE_MARK1(0.5) 0\nHERALD_LEAKAGE_EVENT 0\nM 0 1"
+  circuit_string = f"R 0 1\n{channel}(0.5) 0\n{herald} 0\nM 0 1"
   buffer_size = custab.circuit_size_from_string(handle, circuit_string)
   err, device_ptr = cudart.cudaMalloc(buffer_size)
   assert err == 0
@@ -101,10 +111,11 @@ def test_circuit_leakage_attributes():
 
     A = custab.CircuitAttribute
     for attr, want in (
-        (A.NUM_LEAKAGE_INSTRUCTIONS, 2),
-        (A.NUM_LEAKAGE_READOUTS, 1),
+        (A.NUM_LEAKAGE_INSTRUCTIONS, num_leakage),
+        (A.NUM_LEAKAGE_READOUTS, num_leakage_readouts),
         (A.NUM_MEASUREMENT_GATES, 2),
         (A.NUM_MEASUREMENT_BITS, 3),
+        (A.NUM_LOSS_INSTRUCTIONS, num_loss),
     ):
       out = np.empty(1, dtype=custab.get_circuit_attribute_dtype(attr))
       custab.circuit_get_attribute(handle, circuit, attr, out.ctypes.data, out.itemsize)

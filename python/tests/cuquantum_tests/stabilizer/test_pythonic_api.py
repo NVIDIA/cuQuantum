@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Tests for the pythonic stabilizer API."""
@@ -57,6 +56,15 @@ def test_circuit_attributes():
     assert circ.has_noise is True
     assert circ.has_leakage is False
     assert circ.num_leakage_readouts == 0
+    assert circ.has_loss is False
+
+
+def test_circuit_loss_attributes():
+    circ = Circuit("R 0 1\nLOSS1(0.5) 0\nHERALD_LOSS_EVENT 0\nM 0 1")
+    assert circ.has_loss is True
+    assert circ.num_loss_instructions == 2
+    assert circ.has_leakage is False
+    assert circ.num_measurements == 3  # gates + herald readouts
 
 
 def test_circuit_leakage_attributes():
@@ -85,6 +93,15 @@ def test_from_circuit_matches_explicit():
 def test_frame_simulator_rejects_leakage_circuit():
     circ = Circuit("LEAKAGE_MARK1(1) 0\nM 0")
     sim = FrameSimulator(1, 1024, num_measurements=1)
+    with pytest.raises(custab.cuStabilizerError):
+        sim.apply(circ)
+
+
+@pytest.mark.parametrize("simulator_cls", [FrameSimulator, LeakageFrameSimulator])
+def test_frame_simulators_reject_loss_circuit(simulator_cls):
+    # Loss is tableau-only; both frame simulators reject the circuit (NOT_SUPPORTED).
+    circ = Circuit("LOSS1(0.1) 0\nM 0")
+    sim = simulator_cls(1, 1024, num_measurements=1)
     with pytest.raises(custab.cuStabilizerError):
         sim.apply(circ)
 

@@ -43,6 +43,9 @@ constexpr int32_t NUM_CLIFFORD_GATES = 300;
 
 constexpr int32_t NUM_PAULI_NOISE_CHANNELS = 300;
 
+// Either Pauli encoding works; this example uses the CRUMB_I_X_Y_Z encoding
+constexpr cupaulipropPauliEncoding_t PAULI_ENCODING = CUPAULIPROP_PAULI_ENCODING_CRUMB_I_X_Y_Z;
+
 
 
 // Sphinx: #2
@@ -78,9 +81,10 @@ constexpr cupaulipropTruncationStrategy_t* TRUNC_STRATS = nullptr;
 auto getPauliStrAndCoefSizes() {
 
   // Size of Pauli string depends upon the number of qubits
-  int32_t numPackedIntsPerXZMask;
-  HANDLE_CUPP_ERROR( cupaulipropGetNumPackedIntegers(NUM_QUBITS, &numPackedIntsPerXZMask) );
-  size_t numBytesPerPauliStr = 2 * numPackedIntsPerXZMask * sizeof(cupaulipropPackedIntegerType_t);
+  int32_t numPackedIntsPerPauliStr;
+  HANDLE_CUPP_ERROR( cupaulipropGetNumPackedIntegersPerPauliString(NUM_QUBITS, &numPackedIntsPerPauliStr) );
+  size_t numBytesPerPauliStr =
+    numPackedIntsPerPauliStr * sizeof(cupaulipropPackedIntegerType_t);
 
   // Size of coefficient depends upon type
   size_t numBytesPerCoef = sizeof(double); // COEF_TYPE = CUDA_R_64F
@@ -104,7 +108,7 @@ auto getNewExpansionBufferSizes() {
 
 auto getExistingExpansionBufferSizes(cupaulipropHandle_t handle, cupaulipropPauliExpansion_t expansion) {
 
-  int64_t xzBitsBufferSize;
+  int64_t pauliBufferSize;
   int64_t coefBufferSize;
 
   void* dummyBuffer;
@@ -113,32 +117,32 @@ auto getExistingExpansionBufferSizes(cupaulipropHandle_t handle, cupaulipropPaul
 
   HANDLE_CUPP_ERROR( cupaulipropPauliExpansionGetStorageBuffer(
     handle, expansion, 
-    &dummyBuffer, &xzBitsBufferSize, 
+    &dummyBuffer, &pauliBufferSize,
     &dummyBuffer, &coefBufferSize, 
     &dummyNumTerms, &dummyLocatin) );
 
-  return std::array{xzBitsBufferSize, coefBufferSize};
+  return std::array{pauliBufferSize, coefBufferSize};
 }
 
 
 int64_t getExistingExpansionTermCapacity(cupaulipropHandle_t handle, cupaulipropPauliExpansion_t expansion) {
 
-  auto [xzBitsBufferSize, coefBufferSize] = getExistingExpansionBufferSizes(handle, expansion);
+  auto [pauliBufferSize, coefBufferSize] = getExistingExpansionBufferSizes(handle, expansion);
   auto [numBytesPerPauliStr, numBytesPerCoef] = getPauliStrAndCoefSizes();
 
   return std::min(
-    xzBitsBufferSize / static_cast<int64_t>(numBytesPerPauliStr),
-    coefBufferSize   / static_cast<int64_t>(numBytesPerCoef));
+    pauliBufferSize / static_cast<int64_t>(numBytesPerPauliStr),
+    coefBufferSize  / static_cast<int64_t>(numBytesPerCoef));
 }
 
 
 int64_t getPopulatedExpansionMemorySize(int64_t numTerms) {
 
-  int32_t numPackedIntsPerXZMask;
-  HANDLE_CUPP_ERROR( cupaulipropGetNumPackedIntegers(NUM_QUBITS, &numPackedIntsPerXZMask) );
+  int32_t numPackedIntsPerPauliStr;
+  HANDLE_CUPP_ERROR( cupaulipropGetNumPackedIntegersPerPauliString(NUM_QUBITS, &numPackedIntsPerPauliStr) );
 
   int64_t numBytesPerPauliStr =
-    2LL * numPackedIntsPerXZMask * static_cast<int64_t>(sizeof(cupaulipropPackedIntegerType_t));
+    numPackedIntsPerPauliStr * static_cast<int64_t>(sizeof(cupaulipropPackedIntegerType_t));
 
   int64_t numBytesPerCoef = sizeof(double); // COEF_TYPE = CUDA_R_64F
   return numTerms * (numBytesPerPauliStr + numBytesPerCoef);
@@ -151,7 +155,7 @@ auto createViewOfAllTerms(cupaulipropHandle_t handle, cupaulipropPauliExpansion_
   HANDLE_CUPP_ERROR( cupaulipropPauliExpansionGetNumTerms(handle, expansion, &numTerms) );
 
   cupaulipropPauliExpansionView_t inView;
-  HANDLE_CUPP_ERROR( cupaulipropPauliExpansionGetContiguousRange(
+  HANDLE_CUPP_ERROR( cupaulipropPauliExpansionCreateContiguousView(
     handle, expansion, 0, numTerms, &inView) );
 
   return inView;
@@ -185,7 +189,7 @@ void applySingleOperator(
   int64_t requiredCoefSize;
   HANDLE_CUPP_ERROR( cupaulipropPauliExpansionViewPrepareOperatorApplication(
     handle, inView, quantumOp,
-    SORT_ORDER, DUPLICATES, NUM_TRUNC_STRATS, TRUNC_STRATS,
+    ADJOINT, SORT_ORDER, DUPLICATES, NUM_TRUNC_STRATS, TRUNC_STRATS,
     workspaceBufferSize, &requiredPauliSize, &requiredCoefSize, workspace) );
 
   // The required workspace size is attached to the descriptor
@@ -268,16 +272,15 @@ void applyFusedOperators(
       break;
     case CUPAULIPROP_STATUS_INSUFFICIENT_DEVICE_PROPERTY:
       std::cout
-        << "Too many fused operators (" << quantumOps.size() << ") were given, exceeding "
-        << "a hardware limitation of the user's device. One could dynamically shrink "
-        << "the number passed, but in this simple example, we treat this as an error."
+        << "Your device cannot support the given sequence of fused operators. While one could "
+        << "automatically fall back to passing fewer operators, we treat this as an error in "
+        << "this simple example."
         << std::endl;
       std::abort();
     default:
       HANDLE_CUPP_ERROR(prepareStatus);
 
-    // Below are not thrown by the Prepare() call
-    // case CUPAULIPROP_STATUS_INSUFFICIENT_WORKSPACE:
+    // Below is not returned by the Prepare() call
     // case CUPAULIPROP_STATUS_INSUFFICIENT_OUT_EXPANSION:
   }
 
@@ -306,7 +309,7 @@ void applyFusedOperators(
   // Compare our pre-allocated expansion and workspace buffers to the min-memory scenario,
   // for which the outputs cannot overflow without a returned error code. Note that we
   // already know the workspace is sufficient, since the above Prepare() call would 
-  // otherwise return error CUPAULIPROP_STATUS_INSUFFICIENT_WORKSPACE.
+  // otherwise have failed.
   if (minOutCapacity > outTermCapacity || minWorkspaceSize > workspaceBufferSize)
   {
     std::cout
@@ -390,7 +393,7 @@ void applyFusedOperators(
       HANDLE_CUPP_ERROR(computeStatus);
 
     // Below are made impossible by our prior Prepare() call:
-    // case CUPAULIPROP_FAILURE_NUM_OPERATORS_EXCEEDS_DEVICE_LIMITATION:
+    // case CUPAULIPROP_STATUS_INSUFFICIENT_DEVICE_PROPERTY:
   }
 
   HANDLE_CUPP_ERROR( cupaulipropDestroyPauliExpansionView(inView) );
@@ -561,30 +564,32 @@ int main()
   HANDLE_CUDA_ERROR( cudaMalloc(&d_outPauliBuffer,  pauliBufferSize) );
   HANDLE_CUDA_ERROR( cudaMalloc(&d_outCoefBuffer,   coefBufferSize ) );
 
-  // Initialise the "in" Pauli expansion to a single term; X on qubit 0
-  const cupaulipropPackedIntegerType_t initX = 1;
-  const double initCoef = 1.0;
-  HANDLE_CUDA_ERROR( cudaMemset(d_inPauliBuffer, 0, pauliBufferSize) );
-  HANDLE_CUDA_ERROR( cudaMemcpy(d_inPauliBuffer, &initX,    sizeof(initX),    cudaMemcpyHostToDevice) );
-  HANDLE_CUDA_ERROR( cudaMemcpy(d_inCoefBuffer,  &initCoef, sizeof(initCoef), cudaMemcpyHostToDevice) );
-
   // Create two Pauli expansions, to ping-pong as input and output to the cuPP API
   cupaulipropPauliExpansion_t inExpansion;
   cupaulipropPauliExpansion_t outExpansion;
   HANDLE_CUPP_ERROR( cupaulipropCreatePauliExpansion(
-    handle, NUM_QUBITS,
+    handle, NUM_QUBITS, PAULI_ENCODING,
     d_inPauliBuffer, pauliBufferSize,
     d_inCoefBuffer,  coefBufferSize, COEF_TYPE,
-    /*numTerms=*/1,
+    /*numLocalTerms=*/0,
     SORT_ORDER, DUPLICATES,
     &inExpansion) );
   HANDLE_CUPP_ERROR( cupaulipropCreatePauliExpansion(
-    handle, NUM_QUBITS,
+    handle, NUM_QUBITS, PAULI_ENCODING,
     d_outPauliBuffer, pauliBufferSize,
     d_outCoefBuffer,  coefBufferSize, COEF_TYPE,
-    /*numTerms=*/0,
+    /*numLocalTerms=*/0,
     SORT_ORDER, DUPLICATES,
     &outExpansion) );
+
+  // Initialize the "in" expansion to a single term, X on qubit 0
+  const cupaulipropPauliKind_t initPaulis[] = {CUPAULIPROP_PAULI_X};
+  const int32_t initQubits[] = {0};
+  const int32_t numQubitsPerInitTerm[] = {1};
+  const double initCoef = 1.0;
+  HANDLE_CUPP_ERROR( cupaulipropPauliExpansionPopulateFromLists(
+    handle, initPaulis, initQubits, numQubitsPerInitTerm, &initCoef,
+    /*numLocalTerms=*/1, inExpansion, stream) );
 
   // Allocate workspace buffer; descriptors are created where needed.
   void* d_workspaceBuffer;

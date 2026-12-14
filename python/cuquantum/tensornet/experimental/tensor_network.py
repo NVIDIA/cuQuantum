@@ -1,5 +1,4 @@
-# Copyright (c) 2024, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -8,6 +7,7 @@ Tensor network contraction and decomposition.
 
 __all__ = ['contract_decompose']
 
+import copy
 import dataclasses
 import logging
 
@@ -18,15 +18,16 @@ from nvmath.internal import tensor_wrapper
 from .configuration import ContractDecomposeAlgorithm, ContractDecomposeInfo
 from ._internal.utils import is_gate_split, maybe_truncate_qr_output_operands
 from ...bindings import cutensornet as cutn
-from ..configuration import NetworkOptions
+from ..configuration import ExecutionCUDA, NetworkOptions
 from ..tensor import decompose, SVDInfo
 from ..tensor_network import contract
 from .._internal import decomposition_utils
 from .._internal import einsum_parser
+from .._internal.deprecation import suppress_contract_return_info
 
 
 
-def _gate_split(wrapped_operands, inputs, outputs, size_dict, max_mid_extent, algorithm, options, stream, return_info):
+def _gate_split(wrapped_operands, inputs, outputs, size_dict, max_mid_extent, algorithm, options, execution, stream, return_info):
     """
     perform gate split operation by calling ``cutensornetGateSplit``
 
@@ -37,6 +38,7 @@ def _gate_split(wrapped_operands, inputs, outputs, size_dict, max_mid_extent, al
         size_dict : A dictionary mapping the modes to the extent.
         algorithm : A ``ContractDecomposeAlgorithm`` object specifying the algorithm for the gate split operation.
         options : Specify options for the operation as a :class:`cuquantum.tensornet.NetworkOptions` object.
+        execution : CUDA execution options, as accepted by :func:`contract_decompose`.
         max_mid_extent : The maximal mid extent (reduced) expected for the output of the operation.
         stream : Provide the CUDA stream to use for the autotuning operation. Acceptable inputs include ``cudaStream_t``
             (as Python :class:`int`), :class:`cupy.cuda.Stream`, and :class:`torch.cuda.Stream`. If a stream is not provided,
@@ -52,13 +54,14 @@ def _gate_split(wrapped_operands, inputs, outputs, size_dict, max_mid_extent, al
     try:
         # Options converted to an internal option
         wrapped_operands, options, own_handle, operands_location, stream_holder = decomposition_utils.parse_decompose_operands_options(
-            options, wrapped_operands, stream, allowed_dtype_names=decomposition_utils.DECOMPOSITION_DTYPE_NAMES)
-        
+            options, execution, wrapped_operands, stream, allowed_dtype_names=decomposition_utils.DECOMPOSITION_DTYPE_NAMES)
+
         if options.allocator is None:
             # options is now a new instance of DecompositionOptions and we can modify it
             package = wrapped_operands[0].name
-            options.allocator = memory._MEMORY_MANAGER[package](options.device_id, options.logger)
+            object.__setattr__(options, 'allocator', memory._MEMORY_MANAGER[package](options.device_id, options.logger))
 
+        decomposition_utils.check_svd_compute_type(algorithm.svd_method, nvmath_utils.get_operands_dtype(wrapped_operands))
         mid_extent = max_mid_extent if algorithm.svd_method.max_extent is None else min(max_mid_extent, algorithm.svd_method.max_extent)
 
         handle = options.handle
@@ -165,7 +168,7 @@ def _gate_split(wrapped_operands, inputs, outputs, size_dict, max_mid_extent, al
         return u, s, v
 
 
-def contract_decompose(subscripts, *operands, algorithm=None, options=None, optimize=None, stream=None, return_info=False):
+def contract_decompose(subscripts, *operands, algorithm=None, options=None, execution=None, optimize=None, stream=None, return_info=False):
     r"""
     Evaluate the compound expression for contraction and decomposition on the input operands. 
 
@@ -191,6 +194,10 @@ def contract_decompose(subscripts, *operands, algorithm=None, options=None, opti
         options : Specify options for the tensor network as a :class:`cuquantum.tensornet.NetworkOptions` object. Alternatively, a `dict`
             containing the parameters for the ``NetworkOptions`` constructor can also be provided. If not specified,
             the value will be set to the default-constructed ``NetworkOptions`` object.
+        execution : CUDA execution options, provided as a :class:`cuquantum.tensornet.ExecutionCUDA` object, ``"cuda"``,
+            or a `dict` containing the parameters for the ``ExecutionCUDA`` constructor. When the operands are on the CPU,
+            ``device_id`` selects the device used for the computation; GPU operands select their own device.
+            If not specified, CUDA device 0 is used for CPU operands.
         optimize :  This parameter specifies options for path optimization as an :class:`cuquantum.tensornet.OptimizerOptions` object. Alternatively, a
             dictionary containing the parameters for the ``OptimizerOptions`` constructor can also be provided. If not
             specified, the value will be set to the default-constructed ``OptimizerOptions`` object.
@@ -320,14 +327,14 @@ def contract_decompose(subscripts, *operands, algorithm=None, options=None, opti
 
     if is_gate_split(inputs, outputs, algorithm):
         # dedicated kernel for GateSplit problem
-        return _gate_split(wrapped_operands, inputs, outputs, size_dict, max_mid_extent, algorithm, options, stream, return_info)
+        return _gate_split(wrapped_operands, inputs, outputs, size_dict, max_mid_extent, algorithm, options, execution, stream, return_info)
 
     own_handle = False
     try:
         # contraction followed by decomposition
         # copy_to_device is set to False to avoid double transfer
         wrapped_operands, options, own_handle, operands_location, stream_holder = decomposition_utils.parse_decompose_operands_options(
-            options, wrapped_operands, stream, allowed_dtype_names=decomposition_utils.DECOMPOSITION_DTYPE_NAMES, copy_to_device=False)
+            options, execution, wrapped_operands, stream, allowed_dtype_names=decomposition_utils.DECOMPOSITION_DTYPE_NAMES, copy_to_device=False)
         
         intermediate_modes = einsum_parser.infer_output_mode_labels(outputs)
 
@@ -351,7 +358,8 @@ def contract_decompose(subscripts, *operands, algorithm=None, options=None, opti
         info_dict = {'svd_method': algorithm.svd_method,
                     'qr_method': algorithm.qr_method}
         logger.info("Beginning contraction of the input tensor network...")
-        intm_output = contract(einsum_subscripts, *operands, options=options, optimize=optimize, stream=stream, return_info=return_info)
+        with suppress_contract_return_info():
+            intm_output = contract(einsum_subscripts, *operands, options=options, optimize=optimize, stream=stream, return_info=return_info)
         logger.info("Contraction of the input tensor network is completed.")
         if return_info:
             intm_output, (_, info_dict['optimizer_info']) = intm_output    # Discard the path as it's part of optimizer_info.
@@ -368,26 +376,28 @@ def contract_decompose(subscripts, *operands, algorithm=None, options=None, opti
         logger.info("Beginning decomposition of the intermediate tensor...")
         decompose_options = dataclasses.asdict(options)
         decompose_options['compute_type'] = None
+        # The resolved device goes through execution: an explicit device_id would issue the deprecation warning.
+        decompose_options['device_id'] = None
+        decompose_execution = ExecutionCUDA(device_id=options.device_id)
         if algorithm.qr_method and algorithm.svd_method is False:
             # contract and QR decompose
             results = decompose(
                 decompose_subscripts, intm_output, method=algorithm.qr_method, options=decompose_options,
-                stream=stream, return_info=False)
+                execution=decompose_execution, stream=stream, return_info=False)
             results = maybe_truncate_qr_output_operands(results, outputs, max_mid_extent)
             if operands_location == 'cpu':
                 results = [tensor_wrapper.wrap_operand(o).to('cpu', stream_holder=stream_holder).tensor for o in results]
         elif algorithm.svd_method and algorithm.qr_method is False:
             # contract and SVD decompose
             
-            use_max_mid_extent = algorithm.svd_method.max_extent is None
-            if use_max_mid_extent:
-                algorithm.svd_method.max_extent = max_mid_extent
+            svd_method = algorithm.svd_method
+            if svd_method.max_extent is None:
+                # A copy without re-validation
+                svd_method = copy.copy(svd_method)
+                object.__setattr__(svd_method, 'max_extent', max_mid_extent)
             results = decompose(
-                decompose_subscripts, intm_output, method=algorithm.svd_method, options=decompose_options,
-                stream=stream, return_info=return_info)
-            if use_max_mid_extent:
-                # revert back
-                algorithm.svd_method.max_extent = None
+                decompose_subscripts, intm_output, method=svd_method, options=decompose_options,
+                execution=decompose_execution, stream=stream, return_info=return_info)
 
             if return_info:
                 results, info_dict['svd_info'] = results[:-1], results[-1]

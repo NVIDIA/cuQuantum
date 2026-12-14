@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -14,20 +13,20 @@ It uses a preallocated workspace allocator to avoid repeated overhead from memor
 """
 # Sphinx
 import time
-from typing import Sequence
 
 import cupy as cp
 import numpy as np
-from cuquantum import MemoryPointer
+from nvmath import MemoryPointer
 
 from cuquantum.pauliprop.experimental import (
     LibraryHandle,
+    PauliEncoding,
     PauliExpansion,
     PauliExpansionOptions,
     PauliRotationGate,
     RehearsalInfo,
     Truncation,
-    get_num_packed_integers,
+    get_num_packed_integers_per_pauli_string,
 )
 
 
@@ -65,6 +64,9 @@ class PreAllocatedWorkspaceAllocator:
             )
         return MemoryPointer(self._ptr, size, finalizer=None)
 
+
+# Packed Pauli encoding of every expansion. Either CRUMB_I_X_Y_Z or PLANE_I_X_Z_Y works here.
+PAULI_ENCODING = PauliEncoding.CRUMB_I_X_Y_Z
 
 # Circuit constants (IBM heavy-hex kicked Ising)
 NUM_CIRCUIT_QUBITS = 127
@@ -107,22 +109,6 @@ ZZ_QUBITS_GREEN = np.array([
 ], dtype=np.int32)
 
 
-def get_pauli_string_as_packed_integers(paulis: Sequence[str], qubits: Sequence[int], num_qubits: int) -> np.ndarray:
-    num_packed_ints = get_num_packed_integers(num_qubits)
-    out = np.zeros(num_packed_ints * 2, dtype=np.uint64)
-    x_ptr = out[:num_packed_ints]
-    z_ptr = out[num_packed_ints:]
-    for pauli, qubit in zip(paulis, qubits):
-        int_ind = qubit // 64
-        bit_ind = qubit % 64
-        bit_mask = np.uint64(1 << bit_ind)
-        if pauli in ("X", "Y"):
-            x_ptr[int_ind] |= bit_mask
-        if pauli in ("Z", "Y"):
-            z_ptr[int_ind] |= bit_mask
-    return out
-
-
 def get_x_rotation_layer(angle: float) -> list[PauliRotationGate]:
     return [PauliRotationGate(angle, ["X"], [i]) for i in range(NUM_CIRCUIT_QUBITS)]
 
@@ -158,6 +144,7 @@ def main():
         dtype="float64",
         sort_order=None,
         has_duplicates=True,
+        pauli_encoding=PAULI_ENCODING,
         options=options,
     )
 
@@ -181,7 +168,7 @@ def main():
     for gate_index in range(len(circuit) - 1, -1, -1):
         gate = circuit[gate_index]
         active_truncation = truncation if (gate_index % num_gates_between_truncations == 0) else None
-        rehearsal_info = expansion.apply_gate(
+        rehearsal_info = expansion.apply_operator(
             gate,
             truncation=active_truncation,
             adjoint=True,
@@ -194,21 +181,17 @@ def main():
     max_rehearsal_info = max_rehearsal_info | trace_rehearsal_info
 
     # Step 7: Allocate buffers at max required capacity based on rehearsal.
-    ints_per_string = get_num_packed_integers(NUM_CIRCUIT_QUBITS)
+    ints_per_string = get_num_packed_integers_per_pauli_string(NUM_CIRCUIT_QUBITS)
     capacity = max_rehearsal_info.num_terms_required
-    xz_shape = (capacity, 2 * ints_per_string)
+    packed_paulis_shape = (capacity, ints_per_string)
     coef_shape = (capacity,)
 
-    in_xz = cp.zeros(xz_shape, dtype=cp.uint64, order="C")
+    in_packed_paulis = cp.zeros(packed_paulis_shape, dtype=cp.uint64, order="C")
     in_coef = cp.zeros(coef_shape, dtype=cp.float64)
-    out_xz = cp.empty_like(in_xz)
+    out_packed_paulis = cp.empty_like(in_packed_paulis)
     out_coef = cp.empty_like(in_coef)
 
-    # Step 8: Encode the observable (Z_62) into the input buffer.
-    in_xz[0] = cp.asarray(get_pauli_string_as_packed_integers(["Z"], [62], NUM_CIRCUIT_QUBITS))
-    in_coef[0] = 1.0
-
-    # Step 9: Create a preallocated workspace allocator based on rehearsed requirements.
+    # Step 8: Create a preallocated workspace allocator based on rehearsed requirements.
     workspace_bytes = max_rehearsal_info.device_scratch_workspace_required
     workspace_allocator = (
         PreAllocatedWorkspaceAllocator(device_id=0, total_size=workspace_bytes)
@@ -221,13 +204,10 @@ def main():
         blocking=True,
     )
 
-    # Step 10: Create real expansions from buffers for ping-pong pattern.
-    # Use sort_order="little_endian_bitwise" because a Pauli expansion with a single term is always sorted.
+    # Step 9: Create real expansions from buffers for ping-pong pattern.
     in_expansion = expansion.from_empty(
-        in_xz, in_coef,
-        num_terms=1,
-        sort_order="little_endian_bitwise",
-        has_duplicates=False,
+        in_packed_paulis, in_coef,
+        num_terms=0,
         options=options_sized,
     )
 
@@ -235,12 +215,16 @@ def main():
         handle,
         NUM_CIRCUIT_QUBITS,
         0,
-        out_xz,
+        out_packed_paulis,
         out_coef,
         sort_order=None,
         has_duplicates=True,
+        pauli_encoding=PAULI_ENCODING,
         options=options_sized,
     )
+
+    # Step 10: Populate the input expansion with the observable (Z_62 with coefficient 1.0).
+    in_expansion.populate_from([("Z", [62], 1.0)])
 
     # Step 11: Back-propagate through the adjoint circuit.
     start_event = cp.cuda.Event()
@@ -251,7 +235,7 @@ def main():
     for gate_index in range(len(circuit) - 1, -1, -1):
         gate = circuit[gate_index]
         active_truncation = truncation if (gate_index % num_gates_between_truncations == 0) else None
-        in_expansion.apply_gate(
+        in_expansion.apply_operator(
             gate,
             truncation=active_truncation,
             expansion_out=out_expansion,

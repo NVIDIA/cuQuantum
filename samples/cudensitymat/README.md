@@ -8,11 +8,18 @@
 |--------|-------------|
 | `operator_action_example` | Single-GPU operator action on a mixed quantum state |
 | `operator_action_mpi_example` | Multi-GPU operator action using MPI |
-| `operator_action_nccl_example` | Multi-GPU operator action using NCCL |
+| `operator_action_nccl_example` | Multi-GPU operator action using NCCL (experimental) |
 | `operator_action_gradient_example` | Single-GPU operator action with backward differentiation |
 | `operator_action_batched_gradient_example` | Single-GPU batched operator action with backward differentiation |
 | `operator_eigenspectrum_example` | Single-GPU operator eigen-spectrum computation |
-| `mps_tdvp_example` | Single-GPU MPS TDVP time propagation |
+| `mps_tdvp_example` | Single-GPU MPS time propagation with one-site TDVP |
+| `mps_tdvp_two_site_example` | Single-GPU MPS time propagation with two-site TDVP (adaptive bond extents) |
+| `mps_mpo_action_example` | Single-GPU MPO action on an MPS state via variational ALS fitting |
+| `mps_mpo_action_benchmark` | Single-GPU performance benchmark of the MPO action on an MPS state |
+| `dmrg_eigensolver_one_site_example` | Single-GPU MPS ground state with one-site DMRG |
+| `dmrg_eigensolver_two_site_example` | Single-GPU MPS ground state with two-site DMRG (adaptive bond extents) |
+| `shift_invert_dmrg_eigensolver_one_site_example` | Single-GPU MPS eigenpair nearest a target energy with one-site shift-invert DMRG |
+| `shift_invert_dmrg_eigensolver_two_site_example` | Single-GPU MPS eigenpair nearest a target energy with two-site shift-invert DMRG |
 
 ## Install
 
@@ -84,6 +91,13 @@ To execute the single-GPU samples, simply use:
 ./operator_action_batched_gradient_example
 ./operator_eigenspectrum_example
 ./mps_tdvp_example
+./mps_tdvp_two_site_example
+./mps_mpo_action_example
+./mps_mpo_action_benchmark
+./dmrg_eigensolver_one_site_example
+./dmrg_eigensolver_two_site_example
+./shift_invert_dmrg_eigensolver_one_site_example
+./shift_invert_dmrg_eigensolver_two_site_example
 ```
 
 To execute the multi-GPU MPI sample, run:
@@ -115,7 +129,7 @@ The exact library paths depends on how cuTENSOR and the CUDA toolkit were instal
 
 ## Support
 
-* **Supported SM Architectures:** SM 7.0, SM 7.5, SM 8.0, SM 8.6, SM 9.0, SM 10.0, SM 12.0
+* **Supported GPU Architectures:** Turing, Ampere, Ada, Hopper, Blackwell, Rubin (SM 7.5 and newer)
 * **Supported OSes:** Linux
 * **Supported CPU Architectures**: x86_64, aarch64-sbsa
 * **Language**: C++17 or above
@@ -124,7 +138,8 @@ The exact library paths depends on how cuTENSOR and the CUDA toolkit were instal
 
 * [CUDA Toolkit 12.x](https://developer.nvidia.com/cuda-downloads) or higher and compatible driver
 (see [CUDA Driver Release Notes](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html#cuda-major-component-versions)).
-* cuTENSOR 2.8.0+.
+* cuTENSOR 2.9.0+.
+* cuTensorNet 2.16.0+.
 * CMake 3.22+ if using `cmake`.
-* A CUDA-aware MPI library (e.g., OpenMPI, MPICH, MVAPICH) for the MPI and NCCL examples.
-* NCCL for the NCCL example.
+* A CUDA-aware MPI library (e.g., OpenMPI, MPICH, MVAPICH built with CUDA support) for the MPI and NCCL examples.
+* NCCL for the NCCL example (the NCCL backend is experimental).

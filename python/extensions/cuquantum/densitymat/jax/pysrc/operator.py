@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -47,8 +46,9 @@ class Operator:
 
         Args:
             dims: Hilbert space dimensions.
-            simplify: Controls operator-product simplification at compile time. ``True``
-                uses the default passes; ``False`` disables all passes; a
+            simplify: Controls operator-product simplification, which runs when
+                ``operator_action`` is first called on the operator (at tracing time under
+                ``jax.jit``). ``True`` uses the default passes; ``False`` disables all passes; a
                 :class:`SimplifierConfig` object selects custom conditions. Opt-in for now:
                 the passes are newly added, their failure mode is a silently different
                 result rather than an error, and their benefit has not been quantified.
@@ -251,9 +251,11 @@ class Operator:
         Append an operator term to an operator.
 
         Args:
-            op_term: Operator term to be appended.
+            op_term: Operator term to be appended. All operator terms of an operator must have the
+                same data type.
             dual: Duality of the operator term.
-            coeff: Non-batched coefficient or batched coefficients of the operator term.
+            coeff: Non-batched coefficient or batched coefficients (a 1-D ``complex128`` array with
+                one entry per batch element) of the operator term.
         """
         if self._ptr is not None:
             raise RuntimeError("Cannot modify operator after it has been used in an operator action.")
@@ -326,7 +328,7 @@ class Operator:
     def _reset_handles(self) -> None:
         """
         Clear the cuDensityMat handle state (own and cascading to op terms) so _create rebuilds
-        it for a new batch size. The coefficient-pointer lists are reassigned to fresh placeholder
+        it. The coefficient-pointer lists are reassigned to fresh placeholder
         lists (not mutated in place): pytree copies share these list objects, so in-place mutation
         by a later _create would corrupt another copy's handles.
         """

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 26.06.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 26.06.0 to 26.12.0. Do not modify it directly.
 
 
 
@@ -179,782 +179,176 @@ cdef void* __cudensitymatWorkspaceSetMemory = NULL
 cdef void* __cudensitymatWorkspaceGetMemory = NULL
 cdef void* __cudensitymatElementaryOperatorAttachBuffer = NULL
 cdef void* __cudensitymatMatrixOperatorDenseLocalAttachBuffer = NULL
+cdef void* __cudensitymatCreateStateAccumulation = NULL
+cdef void* __cudensitymatDestroyStateAccumulation = NULL
+cdef void* __cudensitymatStateAccumulationConfigure = NULL
+cdef void* __cudensitymatStateAccumulationPrepare = NULL
+cdef void* __cudensitymatStateAccumulationCompute = NULL
+cdef void* __cudensitymatCreateStateNorm = NULL
+cdef void* __cudensitymatDestroyStateNorm = NULL
+cdef void* __cudensitymatStateNormPrepare = NULL
+cdef void* __cudensitymatStateNormCompute = NULL
+cdef void* __cudensitymatCreateStateTrace = NULL
+cdef void* __cudensitymatDestroyStateTrace = NULL
+cdef void* __cudensitymatStateTracePrepare = NULL
+cdef void* __cudensitymatStateTraceCompute = NULL
+cdef void* __cudensitymatCreateStateInnerProduct = NULL
+cdef void* __cudensitymatDestroyStateInnerProduct = NULL
+cdef void* __cudensitymatStateInnerProductPrepare = NULL
+cdef void* __cudensitymatStateInnerProductCompute = NULL
+cdef void* __cudensitymatCreateStateScaling = NULL
+cdef void* __cudensitymatDestroyStateScaling = NULL
+cdef void* __cudensitymatStateScalingPrepare = NULL
+cdef void* __cudensitymatStateScalingCompute = NULL
+
+cdef enum: _cyb_cudensitymat_n_functions = 131
+cdef void** _cyb_cudensitymat_slots[_cyb_cudensitymat_n_functions]
+cdef const char* _cyb_cudensitymat_names[_cyb_cudensitymat_n_functions]
+_cyb_cudensitymat_slots[0] = &__cudensitymatGetVersion; _cyb_cudensitymat_names[0] = b'cudensitymatGetVersion'
+_cyb_cudensitymat_slots[1] = &__cudensitymatCreate; _cyb_cudensitymat_names[1] = b'cudensitymatCreate'
+_cyb_cudensitymat_slots[2] = &__cudensitymatDestroy; _cyb_cudensitymat_names[2] = b'cudensitymatDestroy'
+_cyb_cudensitymat_slots[3] = &__cudensitymatResetDistributedConfiguration; _cyb_cudensitymat_names[3] = b'cudensitymatResetDistributedConfiguration'
+_cyb_cudensitymat_slots[4] = &__cudensitymatGetNumRanks; _cyb_cudensitymat_names[4] = b'cudensitymatGetNumRanks'
+_cyb_cudensitymat_slots[5] = &__cudensitymatGetProcRank; _cyb_cudensitymat_names[5] = b'cudensitymatGetProcRank'
+_cyb_cudensitymat_slots[6] = &__cudensitymatResetRandomSeed; _cyb_cudensitymat_names[6] = b'cudensitymatResetRandomSeed'
+_cyb_cudensitymat_slots[7] = &__cudensitymatCreateState; _cyb_cudensitymat_names[7] = b'cudensitymatCreateState'
+_cyb_cudensitymat_slots[8] = &__cudensitymatCreateStateMPS; _cyb_cudensitymat_names[8] = b'cudensitymatCreateStateMPS'
+_cyb_cudensitymat_slots[9] = &__cudensitymatStateMPSSetCurrentBondExtents; _cyb_cudensitymat_names[9] = b'cudensitymatStateMPSSetCurrentBondExtents'
+_cyb_cudensitymat_slots[10] = &__cudensitymatStateMPSGetCurrentBondExtents; _cyb_cudensitymat_names[10] = b'cudensitymatStateMPSGetCurrentBondExtents'
+_cyb_cudensitymat_slots[11] = &__cudensitymatDestroyState; _cyb_cudensitymat_names[11] = b'cudensitymatDestroyState'
+_cyb_cudensitymat_slots[12] = &__cudensitymatStateGetNumComponents; _cyb_cudensitymat_names[12] = b'cudensitymatStateGetNumComponents'
+_cyb_cudensitymat_slots[13] = &__cudensitymatStateGetComponentStorageSize; _cyb_cudensitymat_names[13] = b'cudensitymatStateGetComponentStorageSize'
+_cyb_cudensitymat_slots[14] = &__cudensitymatStateAttachComponentStorage; _cyb_cudensitymat_names[14] = b'cudensitymatStateAttachComponentStorage'
+_cyb_cudensitymat_slots[15] = &__cudensitymatStateGetComponentNumModes; _cyb_cudensitymat_names[15] = b'cudensitymatStateGetComponentNumModes'
+_cyb_cudensitymat_slots[16] = &__cudensitymatStateGetComponentInfo; _cyb_cudensitymat_names[16] = b'cudensitymatStateGetComponentInfo'
+_cyb_cudensitymat_slots[17] = &__cudensitymatStateInitializeZero; _cyb_cudensitymat_names[17] = b'cudensitymatStateInitializeZero'
+_cyb_cudensitymat_slots[18] = &__cudensitymatStateComputeScaling; _cyb_cudensitymat_names[18] = b'cudensitymatStateComputeScaling'
+_cyb_cudensitymat_slots[19] = &__cudensitymatStateComputeNorm; _cyb_cudensitymat_names[19] = b'cudensitymatStateComputeNorm'
+_cyb_cudensitymat_slots[20] = &__cudensitymatStateComputeTrace; _cyb_cudensitymat_names[20] = b'cudensitymatStateComputeTrace'
+_cyb_cudensitymat_slots[21] = &__cudensitymatStateComputeAccumulation; _cyb_cudensitymat_names[21] = b'cudensitymatStateComputeAccumulation'
+_cyb_cudensitymat_slots[22] = &__cudensitymatStateComputeInnerProduct; _cyb_cudensitymat_names[22] = b'cudensitymatStateComputeInnerProduct'
+_cyb_cudensitymat_slots[23] = &__cudensitymatCreateElementaryOperator; _cyb_cudensitymat_names[23] = b'cudensitymatCreateElementaryOperator'
+_cyb_cudensitymat_slots[24] = &__cudensitymatCreateElementaryOperatorBatch; _cyb_cudensitymat_names[24] = b'cudensitymatCreateElementaryOperatorBatch'
+_cyb_cudensitymat_slots[25] = &__cudensitymatDestroyElementaryOperator; _cyb_cudensitymat_names[25] = b'cudensitymatDestroyElementaryOperator'
+_cyb_cudensitymat_slots[26] = &__cudensitymatCreateMatrixOperatorDenseLocal; _cyb_cudensitymat_names[26] = b'cudensitymatCreateMatrixOperatorDenseLocal'
+_cyb_cudensitymat_slots[27] = &__cudensitymatCreateMatrixOperatorDenseLocalBatch; _cyb_cudensitymat_names[27] = b'cudensitymatCreateMatrixOperatorDenseLocalBatch'
+_cyb_cudensitymat_slots[28] = &__cudensitymatDestroyMatrixOperator; _cyb_cudensitymat_names[28] = b'cudensitymatDestroyMatrixOperator'
+_cyb_cudensitymat_slots[29] = &__cudensitymatCreateMatrixProductOperator; _cyb_cudensitymat_names[29] = b'cudensitymatCreateMatrixProductOperator'
+_cyb_cudensitymat_slots[30] = &__cudensitymatDestroyMatrixProductOperator; _cyb_cudensitymat_names[30] = b'cudensitymatDestroyMatrixProductOperator'
+_cyb_cudensitymat_slots[31] = &__cudensitymatCreateOperatorTerm; _cyb_cudensitymat_names[31] = b'cudensitymatCreateOperatorTerm'
+_cyb_cudensitymat_slots[32] = &__cudensitymatDestroyOperatorTerm; _cyb_cudensitymat_names[32] = b'cudensitymatDestroyOperatorTerm'
+_cyb_cudensitymat_slots[33] = &__cudensitymatOperatorTermAppendElementaryProduct; _cyb_cudensitymat_names[33] = b'cudensitymatOperatorTermAppendElementaryProduct'
+_cyb_cudensitymat_slots[34] = &__cudensitymatOperatorTermAppendElementaryProductBatch; _cyb_cudensitymat_names[34] = b'cudensitymatOperatorTermAppendElementaryProductBatch'
+_cyb_cudensitymat_slots[35] = &__cudensitymatOperatorTermAppendMatrixProduct; _cyb_cudensitymat_names[35] = b'cudensitymatOperatorTermAppendMatrixProduct'
+_cyb_cudensitymat_slots[36] = &__cudensitymatOperatorTermAppendMatrixProductBatch; _cyb_cudensitymat_names[36] = b'cudensitymatOperatorTermAppendMatrixProductBatch'
+_cyb_cudensitymat_slots[37] = &__cudensitymatOperatorTermAppendMPOProduct; _cyb_cudensitymat_names[37] = b'cudensitymatOperatorTermAppendMPOProduct'
+_cyb_cudensitymat_slots[38] = &__cudensitymatCreateOperator; _cyb_cudensitymat_names[38] = b'cudensitymatCreateOperator'
+_cyb_cudensitymat_slots[39] = &__cudensitymatDestroyOperator; _cyb_cudensitymat_names[39] = b'cudensitymatDestroyOperator'
+_cyb_cudensitymat_slots[40] = &__cudensitymatOperatorAppendTerm; _cyb_cudensitymat_names[40] = b'cudensitymatOperatorAppendTerm'
+_cyb_cudensitymat_slots[41] = &__cudensitymatOperatorAppendTermBatch; _cyb_cudensitymat_names[41] = b'cudensitymatOperatorAppendTermBatch'
+_cyb_cudensitymat_slots[42] = &__cudensitymatAttachBatchedCoefficients; _cyb_cudensitymat_names[42] = b'cudensitymatAttachBatchedCoefficients'
+_cyb_cudensitymat_slots[43] = &__cudensitymatCreateStateFittingScopeSplitALSConfig; _cyb_cudensitymat_names[43] = b'cudensitymatCreateStateFittingScopeSplitALSConfig'
+_cyb_cudensitymat_slots[44] = &__cudensitymatDestroyStateFittingScopeSplitALSConfig; _cyb_cudensitymat_names[44] = b'cudensitymatDestroyStateFittingScopeSplitALSConfig'
+_cyb_cudensitymat_slots[45] = &__cudensitymatStateFittingScopeSplitALSConfigSetAttribute; _cyb_cudensitymat_names[45] = b'cudensitymatStateFittingScopeSplitALSConfigSetAttribute'
+_cyb_cudensitymat_slots[46] = &__cudensitymatStateFittingScopeSplitALSConfigGetAttribute; _cyb_cudensitymat_names[46] = b'cudensitymatStateFittingScopeSplitALSConfigGetAttribute'
+_cyb_cudensitymat_slots[47] = &__cudensitymatCreateStateFittingApproachLinSolveConfig; _cyb_cudensitymat_names[47] = b'cudensitymatCreateStateFittingApproachLinSolveConfig'
+_cyb_cudensitymat_slots[48] = &__cudensitymatDestroyStateFittingApproachLinSolveConfig; _cyb_cudensitymat_names[48] = b'cudensitymatDestroyStateFittingApproachLinSolveConfig'
+_cyb_cudensitymat_slots[49] = &__cudensitymatStateFittingApproachLinSolveConfigSetAttribute; _cyb_cudensitymat_names[49] = b'cudensitymatStateFittingApproachLinSolveConfigSetAttribute'
+_cyb_cudensitymat_slots[50] = &__cudensitymatStateFittingApproachLinSolveConfigGetAttribute; _cyb_cudensitymat_names[50] = b'cudensitymatStateFittingApproachLinSolveConfigGetAttribute'
+_cyb_cudensitymat_slots[51] = &__cudensitymatOperatorPrepareAction; _cyb_cudensitymat_names[51] = b'cudensitymatOperatorPrepareAction'
+_cyb_cudensitymat_slots[52] = &__cudensitymatOperatorComputeAction; _cyb_cudensitymat_names[52] = b'cudensitymatOperatorComputeAction'
+_cyb_cudensitymat_slots[53] = &__cudensitymatOperatorPrepareActionBackwardDiff; _cyb_cudensitymat_names[53] = b'cudensitymatOperatorPrepareActionBackwardDiff'
+_cyb_cudensitymat_slots[54] = &__cudensitymatOperatorComputeActionBackwardDiff; _cyb_cudensitymat_names[54] = b'cudensitymatOperatorComputeActionBackwardDiff'
+_cyb_cudensitymat_slots[55] = &__cudensitymatCreateOperatorAction; _cyb_cudensitymat_names[55] = b'cudensitymatCreateOperatorAction'
+_cyb_cudensitymat_slots[56] = &__cudensitymatDestroyOperatorAction; _cyb_cudensitymat_names[56] = b'cudensitymatDestroyOperatorAction'
+_cyb_cudensitymat_slots[57] = &__cudensitymatOperatorActionConfigure; _cyb_cudensitymat_names[57] = b'cudensitymatOperatorActionConfigure'
+_cyb_cudensitymat_slots[58] = &__cudensitymatOperatorActionPrepare; _cyb_cudensitymat_names[58] = b'cudensitymatOperatorActionPrepare'
+_cyb_cudensitymat_slots[59] = &__cudensitymatOperatorActionCompute; _cyb_cudensitymat_names[59] = b'cudensitymatOperatorActionCompute'
+_cyb_cudensitymat_slots[60] = &__cudensitymatCreateExpectation; _cyb_cudensitymat_names[60] = b'cudensitymatCreateExpectation'
+_cyb_cudensitymat_slots[61] = &__cudensitymatDestroyExpectation; _cyb_cudensitymat_names[61] = b'cudensitymatDestroyExpectation'
+_cyb_cudensitymat_slots[62] = &__cudensitymatExpectationPrepare; _cyb_cudensitymat_names[62] = b'cudensitymatExpectationPrepare'
+_cyb_cudensitymat_slots[63] = &__cudensitymatExpectationCompute; _cyb_cudensitymat_names[63] = b'cudensitymatExpectationCompute'
+_cyb_cudensitymat_slots[64] = &__cudensitymatCreateOperatorSpectrum; _cyb_cudensitymat_names[64] = b'cudensitymatCreateOperatorSpectrum'
+_cyb_cudensitymat_slots[65] = &__cudensitymatDestroyOperatorSpectrum; _cyb_cudensitymat_names[65] = b'cudensitymatDestroyOperatorSpectrum'
+_cyb_cudensitymat_slots[66] = &__cudensitymatOperatorSpectrumConfigure; _cyb_cudensitymat_names[66] = b'cudensitymatOperatorSpectrumConfigure'
+_cyb_cudensitymat_slots[67] = &__cudensitymatOperatorSpectrumPrepare; _cyb_cudensitymat_names[67] = b'cudensitymatOperatorSpectrumPrepare'
+_cyb_cudensitymat_slots[68] = &__cudensitymatOperatorSpectrumCompute; _cyb_cudensitymat_names[68] = b'cudensitymatOperatorSpectrumCompute'
+_cyb_cudensitymat_slots[69] = &__cudensitymatCreateTimePropagationScopeSplitTDVPConfig; _cyb_cudensitymat_names[69] = b'cudensitymatCreateTimePropagationScopeSplitTDVPConfig'
+_cyb_cudensitymat_slots[70] = &__cudensitymatDestroyTimePropagationScopeSplitTDVPConfig; _cyb_cudensitymat_names[70] = b'cudensitymatDestroyTimePropagationScopeSplitTDVPConfig'
+_cyb_cudensitymat_slots[71] = &__cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute; _cyb_cudensitymat_names[71] = b'cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute'
+_cyb_cudensitymat_slots[72] = &__cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute; _cyb_cudensitymat_names[72] = b'cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute'
+_cyb_cudensitymat_slots[73] = &__cudensitymatCreateTimePropagationApproachKrylovConfig; _cyb_cudensitymat_names[73] = b'cudensitymatCreateTimePropagationApproachKrylovConfig'
+_cyb_cudensitymat_slots[74] = &__cudensitymatDestroyTimePropagationApproachKrylovConfig; _cyb_cudensitymat_names[74] = b'cudensitymatDestroyTimePropagationApproachKrylovConfig'
+_cyb_cudensitymat_slots[75] = &__cudensitymatTimePropagationApproachKrylovConfigSetAttribute; _cyb_cudensitymat_names[75] = b'cudensitymatTimePropagationApproachKrylovConfigSetAttribute'
+_cyb_cudensitymat_slots[76] = &__cudensitymatTimePropagationApproachKrylovConfigGetAttribute; _cyb_cudensitymat_names[76] = b'cudensitymatTimePropagationApproachKrylovConfigGetAttribute'
+_cyb_cudensitymat_slots[77] = &__cudensitymatCreateTimePropagation; _cyb_cudensitymat_names[77] = b'cudensitymatCreateTimePropagation'
+_cyb_cudensitymat_slots[78] = &__cudensitymatDestroyTimePropagation; _cyb_cudensitymat_names[78] = b'cudensitymatDestroyTimePropagation'
+_cyb_cudensitymat_slots[79] = &__cudensitymatTimePropagationConfigure; _cyb_cudensitymat_names[79] = b'cudensitymatTimePropagationConfigure'
+_cyb_cudensitymat_slots[80] = &__cudensitymatTimePropagationPrepare; _cyb_cudensitymat_names[80] = b'cudensitymatTimePropagationPrepare'
+_cyb_cudensitymat_slots[81] = &__cudensitymatTimePropagationCompute; _cyb_cudensitymat_names[81] = b'cudensitymatTimePropagationCompute'
+_cyb_cudensitymat_slots[82] = &__cudensitymatCreateSVDConfig; _cyb_cudensitymat_names[82] = b'cudensitymatCreateSVDConfig'
+_cyb_cudensitymat_slots[83] = &__cudensitymatDestroySVDConfig; _cyb_cudensitymat_names[83] = b'cudensitymatDestroySVDConfig'
+_cyb_cudensitymat_slots[84] = &__cudensitymatSVDConfigSetAttribute; _cyb_cudensitymat_names[84] = b'cudensitymatSVDConfigSetAttribute'
+_cyb_cudensitymat_slots[85] = &__cudensitymatSVDConfigGetAttribute; _cyb_cudensitymat_names[85] = b'cudensitymatSVDConfigGetAttribute'
+_cyb_cudensitymat_slots[86] = &__cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig; _cyb_cudensitymat_names[86] = b'cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig'
+_cyb_cudensitymat_slots[87] = &__cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig; _cyb_cudensitymat_names[87] = b'cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig'
+_cyb_cudensitymat_slots[88] = &__cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute; _cyb_cudensitymat_names[88] = b'cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute'
+_cyb_cudensitymat_slots[89] = &__cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute; _cyb_cudensitymat_names[89] = b'cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute'
+_cyb_cudensitymat_slots[90] = &__cudensitymatCreateEigenDecompositionApproachKrylovConfig; _cyb_cudensitymat_names[90] = b'cudensitymatCreateEigenDecompositionApproachKrylovConfig'
+_cyb_cudensitymat_slots[91] = &__cudensitymatDestroyEigenDecompositionApproachKrylovConfig; _cyb_cudensitymat_names[91] = b'cudensitymatDestroyEigenDecompositionApproachKrylovConfig'
+_cyb_cudensitymat_slots[92] = &__cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute; _cyb_cudensitymat_names[92] = b'cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute'
+_cyb_cudensitymat_slots[93] = &__cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute; _cyb_cudensitymat_names[93] = b'cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute'
+_cyb_cudensitymat_slots[94] = &__cudensitymatCreateEigenDecompositionApproachLinearConfig; _cyb_cudensitymat_names[94] = b'cudensitymatCreateEigenDecompositionApproachLinearConfig'
+_cyb_cudensitymat_slots[95] = &__cudensitymatDestroyEigenDecompositionApproachLinearConfig; _cyb_cudensitymat_names[95] = b'cudensitymatDestroyEigenDecompositionApproachLinearConfig'
+_cyb_cudensitymat_slots[96] = &__cudensitymatEigenDecompositionApproachLinearConfigSetAttribute; _cyb_cudensitymat_names[96] = b'cudensitymatEigenDecompositionApproachLinearConfigSetAttribute'
+_cyb_cudensitymat_slots[97] = &__cudensitymatEigenDecompositionApproachLinearConfigGetAttribute; _cyb_cudensitymat_names[97] = b'cudensitymatEigenDecompositionApproachLinearConfigGetAttribute'
+_cyb_cudensitymat_slots[98] = &__cudensitymatCreateEigenDecomposition; _cyb_cudensitymat_names[98] = b'cudensitymatCreateEigenDecomposition'
+_cyb_cudensitymat_slots[99] = &__cudensitymatDestroyEigenDecomposition; _cyb_cudensitymat_names[99] = b'cudensitymatDestroyEigenDecomposition'
+_cyb_cudensitymat_slots[100] = &__cudensitymatEigenDecompositionConfigure; _cyb_cudensitymat_names[100] = b'cudensitymatEigenDecompositionConfigure'
+_cyb_cudensitymat_slots[101] = &__cudensitymatEigenDecompositionPrepare; _cyb_cudensitymat_names[101] = b'cudensitymatEigenDecompositionPrepare'
+_cyb_cudensitymat_slots[102] = &__cudensitymatEigenDecompositionCompute; _cyb_cudensitymat_names[102] = b'cudensitymatEigenDecompositionCompute'
+_cyb_cudensitymat_slots[103] = &__cudensitymatCreateWorkspace; _cyb_cudensitymat_names[103] = b'cudensitymatCreateWorkspace'
+_cyb_cudensitymat_slots[104] = &__cudensitymatDestroyWorkspace; _cyb_cudensitymat_names[104] = b'cudensitymatDestroyWorkspace'
+_cyb_cudensitymat_slots[105] = &__cudensitymatWorkspaceGetMemorySize; _cyb_cudensitymat_names[105] = b'cudensitymatWorkspaceGetMemorySize'
+_cyb_cudensitymat_slots[106] = &__cudensitymatWorkspaceSetMemory; _cyb_cudensitymat_names[106] = b'cudensitymatWorkspaceSetMemory'
+_cyb_cudensitymat_slots[107] = &__cudensitymatWorkspaceGetMemory; _cyb_cudensitymat_names[107] = b'cudensitymatWorkspaceGetMemory'
+_cyb_cudensitymat_slots[108] = &__cudensitymatElementaryOperatorAttachBuffer; _cyb_cudensitymat_names[108] = b'cudensitymatElementaryOperatorAttachBuffer'
+_cyb_cudensitymat_slots[109] = &__cudensitymatMatrixOperatorDenseLocalAttachBuffer; _cyb_cudensitymat_names[109] = b'cudensitymatMatrixOperatorDenseLocalAttachBuffer'
+_cyb_cudensitymat_slots[110] = &__cudensitymatCreateStateAccumulation; _cyb_cudensitymat_names[110] = b'cudensitymatCreateStateAccumulation'
+_cyb_cudensitymat_slots[111] = &__cudensitymatDestroyStateAccumulation; _cyb_cudensitymat_names[111] = b'cudensitymatDestroyStateAccumulation'
+_cyb_cudensitymat_slots[112] = &__cudensitymatStateAccumulationConfigure; _cyb_cudensitymat_names[112] = b'cudensitymatStateAccumulationConfigure'
+_cyb_cudensitymat_slots[113] = &__cudensitymatStateAccumulationPrepare; _cyb_cudensitymat_names[113] = b'cudensitymatStateAccumulationPrepare'
+_cyb_cudensitymat_slots[114] = &__cudensitymatStateAccumulationCompute; _cyb_cudensitymat_names[114] = b'cudensitymatStateAccumulationCompute'
+_cyb_cudensitymat_slots[115] = &__cudensitymatCreateStateNorm; _cyb_cudensitymat_names[115] = b'cudensitymatCreateStateNorm'
+_cyb_cudensitymat_slots[116] = &__cudensitymatDestroyStateNorm; _cyb_cudensitymat_names[116] = b'cudensitymatDestroyStateNorm'
+_cyb_cudensitymat_slots[117] = &__cudensitymatStateNormPrepare; _cyb_cudensitymat_names[117] = b'cudensitymatStateNormPrepare'
+_cyb_cudensitymat_slots[118] = &__cudensitymatStateNormCompute; _cyb_cudensitymat_names[118] = b'cudensitymatStateNormCompute'
+_cyb_cudensitymat_slots[119] = &__cudensitymatCreateStateTrace; _cyb_cudensitymat_names[119] = b'cudensitymatCreateStateTrace'
+_cyb_cudensitymat_slots[120] = &__cudensitymatDestroyStateTrace; _cyb_cudensitymat_names[120] = b'cudensitymatDestroyStateTrace'
+_cyb_cudensitymat_slots[121] = &__cudensitymatStateTracePrepare; _cyb_cudensitymat_names[121] = b'cudensitymatStateTracePrepare'
+_cyb_cudensitymat_slots[122] = &__cudensitymatStateTraceCompute; _cyb_cudensitymat_names[122] = b'cudensitymatStateTraceCompute'
+_cyb_cudensitymat_slots[123] = &__cudensitymatCreateStateInnerProduct; _cyb_cudensitymat_names[123] = b'cudensitymatCreateStateInnerProduct'
+_cyb_cudensitymat_slots[124] = &__cudensitymatDestroyStateInnerProduct; _cyb_cudensitymat_names[124] = b'cudensitymatDestroyStateInnerProduct'
+_cyb_cudensitymat_slots[125] = &__cudensitymatStateInnerProductPrepare; _cyb_cudensitymat_names[125] = b'cudensitymatStateInnerProductPrepare'
+_cyb_cudensitymat_slots[126] = &__cudensitymatStateInnerProductCompute; _cyb_cudensitymat_names[126] = b'cudensitymatStateInnerProductCompute'
+_cyb_cudensitymat_slots[127] = &__cudensitymatCreateStateScaling; _cyb_cudensitymat_names[127] = b'cudensitymatCreateStateScaling'
+_cyb_cudensitymat_slots[128] = &__cudensitymatDestroyStateScaling; _cyb_cudensitymat_names[128] = b'cudensitymatDestroyStateScaling'
+_cyb_cudensitymat_slots[129] = &__cudensitymatStateScalingPrepare; _cyb_cudensitymat_names[129] = b'cudensitymatStateScalingPrepare'
+_cyb_cudensitymat_slots[130] = &__cudensitymatStateScalingCompute; _cyb_cudensitymat_names[130] = b'cudensitymatStateScalingCompute'
 
 cdef int _init_cudensitymat() except -1 nogil:
     global _cyb___py_cudensitymat_init
     cdef void* handle = NULL
+    cdef Py_ssize_t i
     with gil, _cyb_symbol_lock:
         if _cyb___py_cudensitymat_init: return 0
 
-        global __cudensitymatGetVersion
-        __cudensitymatGetVersion = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatGetVersion')
-        if __cudensitymatGetVersion == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatGetVersion = _cyb_dlsym(handle, 'cudensitymatGetVersion')
-
-        global __cudensitymatCreate
-        __cudensitymatCreate = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreate')
-        if __cudensitymatCreate == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreate = _cyb_dlsym(handle, 'cudensitymatCreate')
-
-        global __cudensitymatDestroy
-        __cudensitymatDestroy = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroy')
-        if __cudensitymatDestroy == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroy = _cyb_dlsym(handle, 'cudensitymatDestroy')
-
-        global __cudensitymatResetDistributedConfiguration
-        __cudensitymatResetDistributedConfiguration = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatResetDistributedConfiguration')
-        if __cudensitymatResetDistributedConfiguration == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatResetDistributedConfiguration = _cyb_dlsym(handle, 'cudensitymatResetDistributedConfiguration')
-
-        global __cudensitymatGetNumRanks
-        __cudensitymatGetNumRanks = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatGetNumRanks')
-        if __cudensitymatGetNumRanks == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatGetNumRanks = _cyb_dlsym(handle, 'cudensitymatGetNumRanks')
-
-        global __cudensitymatGetProcRank
-        __cudensitymatGetProcRank = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatGetProcRank')
-        if __cudensitymatGetProcRank == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatGetProcRank = _cyb_dlsym(handle, 'cudensitymatGetProcRank')
-
-        global __cudensitymatResetRandomSeed
-        __cudensitymatResetRandomSeed = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatResetRandomSeed')
-        if __cudensitymatResetRandomSeed == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatResetRandomSeed = _cyb_dlsym(handle, 'cudensitymatResetRandomSeed')
-
-        global __cudensitymatCreateState
-        __cudensitymatCreateState = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateState')
-        if __cudensitymatCreateState == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateState = _cyb_dlsym(handle, 'cudensitymatCreateState')
-
-        global __cudensitymatCreateStateMPS
-        __cudensitymatCreateStateMPS = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateStateMPS')
-        if __cudensitymatCreateStateMPS == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateStateMPS = _cyb_dlsym(handle, 'cudensitymatCreateStateMPS')
-
-        global __cudensitymatStateMPSSetCurrentBondExtents
-        __cudensitymatStateMPSSetCurrentBondExtents = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateMPSSetCurrentBondExtents')
-        if __cudensitymatStateMPSSetCurrentBondExtents == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateMPSSetCurrentBondExtents = _cyb_dlsym(handle, 'cudensitymatStateMPSSetCurrentBondExtents')
-
-        global __cudensitymatStateMPSGetCurrentBondExtents
-        __cudensitymatStateMPSGetCurrentBondExtents = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateMPSGetCurrentBondExtents')
-        if __cudensitymatStateMPSGetCurrentBondExtents == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateMPSGetCurrentBondExtents = _cyb_dlsym(handle, 'cudensitymatStateMPSGetCurrentBondExtents')
-
-        global __cudensitymatDestroyState
-        __cudensitymatDestroyState = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyState')
-        if __cudensitymatDestroyState == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyState = _cyb_dlsym(handle, 'cudensitymatDestroyState')
-
-        global __cudensitymatStateGetNumComponents
-        __cudensitymatStateGetNumComponents = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateGetNumComponents')
-        if __cudensitymatStateGetNumComponents == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateGetNumComponents = _cyb_dlsym(handle, 'cudensitymatStateGetNumComponents')
-
-        global __cudensitymatStateGetComponentStorageSize
-        __cudensitymatStateGetComponentStorageSize = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateGetComponentStorageSize')
-        if __cudensitymatStateGetComponentStorageSize == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateGetComponentStorageSize = _cyb_dlsym(handle, 'cudensitymatStateGetComponentStorageSize')
-
-        global __cudensitymatStateAttachComponentStorage
-        __cudensitymatStateAttachComponentStorage = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateAttachComponentStorage')
-        if __cudensitymatStateAttachComponentStorage == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateAttachComponentStorage = _cyb_dlsym(handle, 'cudensitymatStateAttachComponentStorage')
-
-        global __cudensitymatStateGetComponentNumModes
-        __cudensitymatStateGetComponentNumModes = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateGetComponentNumModes')
-        if __cudensitymatStateGetComponentNumModes == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateGetComponentNumModes = _cyb_dlsym(handle, 'cudensitymatStateGetComponentNumModes')
-
-        global __cudensitymatStateGetComponentInfo
-        __cudensitymatStateGetComponentInfo = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateGetComponentInfo')
-        if __cudensitymatStateGetComponentInfo == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateGetComponentInfo = _cyb_dlsym(handle, 'cudensitymatStateGetComponentInfo')
-
-        global __cudensitymatStateInitializeZero
-        __cudensitymatStateInitializeZero = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateInitializeZero')
-        if __cudensitymatStateInitializeZero == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateInitializeZero = _cyb_dlsym(handle, 'cudensitymatStateInitializeZero')
-
-        global __cudensitymatStateComputeScaling
-        __cudensitymatStateComputeScaling = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateComputeScaling')
-        if __cudensitymatStateComputeScaling == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateComputeScaling = _cyb_dlsym(handle, 'cudensitymatStateComputeScaling')
-
-        global __cudensitymatStateComputeNorm
-        __cudensitymatStateComputeNorm = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateComputeNorm')
-        if __cudensitymatStateComputeNorm == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateComputeNorm = _cyb_dlsym(handle, 'cudensitymatStateComputeNorm')
-
-        global __cudensitymatStateComputeTrace
-        __cudensitymatStateComputeTrace = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateComputeTrace')
-        if __cudensitymatStateComputeTrace == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateComputeTrace = _cyb_dlsym(handle, 'cudensitymatStateComputeTrace')
-
-        global __cudensitymatStateComputeAccumulation
-        __cudensitymatStateComputeAccumulation = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateComputeAccumulation')
-        if __cudensitymatStateComputeAccumulation == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateComputeAccumulation = _cyb_dlsym(handle, 'cudensitymatStateComputeAccumulation')
-
-        global __cudensitymatStateComputeInnerProduct
-        __cudensitymatStateComputeInnerProduct = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateComputeInnerProduct')
-        if __cudensitymatStateComputeInnerProduct == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateComputeInnerProduct = _cyb_dlsym(handle, 'cudensitymatStateComputeInnerProduct')
-
-        global __cudensitymatCreateElementaryOperator
-        __cudensitymatCreateElementaryOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateElementaryOperator')
-        if __cudensitymatCreateElementaryOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateElementaryOperator = _cyb_dlsym(handle, 'cudensitymatCreateElementaryOperator')
-
-        global __cudensitymatCreateElementaryOperatorBatch
-        __cudensitymatCreateElementaryOperatorBatch = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateElementaryOperatorBatch')
-        if __cudensitymatCreateElementaryOperatorBatch == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateElementaryOperatorBatch = _cyb_dlsym(handle, 'cudensitymatCreateElementaryOperatorBatch')
-
-        global __cudensitymatDestroyElementaryOperator
-        __cudensitymatDestroyElementaryOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyElementaryOperator')
-        if __cudensitymatDestroyElementaryOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyElementaryOperator = _cyb_dlsym(handle, 'cudensitymatDestroyElementaryOperator')
-
-        global __cudensitymatCreateMatrixOperatorDenseLocal
-        __cudensitymatCreateMatrixOperatorDenseLocal = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateMatrixOperatorDenseLocal')
-        if __cudensitymatCreateMatrixOperatorDenseLocal == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateMatrixOperatorDenseLocal = _cyb_dlsym(handle, 'cudensitymatCreateMatrixOperatorDenseLocal')
-
-        global __cudensitymatCreateMatrixOperatorDenseLocalBatch
-        __cudensitymatCreateMatrixOperatorDenseLocalBatch = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateMatrixOperatorDenseLocalBatch')
-        if __cudensitymatCreateMatrixOperatorDenseLocalBatch == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateMatrixOperatorDenseLocalBatch = _cyb_dlsym(handle, 'cudensitymatCreateMatrixOperatorDenseLocalBatch')
-
-        global __cudensitymatDestroyMatrixOperator
-        __cudensitymatDestroyMatrixOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyMatrixOperator')
-        if __cudensitymatDestroyMatrixOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyMatrixOperator = _cyb_dlsym(handle, 'cudensitymatDestroyMatrixOperator')
-
-        global __cudensitymatCreateMatrixProductOperator
-        __cudensitymatCreateMatrixProductOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateMatrixProductOperator')
-        if __cudensitymatCreateMatrixProductOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateMatrixProductOperator = _cyb_dlsym(handle, 'cudensitymatCreateMatrixProductOperator')
-
-        global __cudensitymatDestroyMatrixProductOperator
-        __cudensitymatDestroyMatrixProductOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyMatrixProductOperator')
-        if __cudensitymatDestroyMatrixProductOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyMatrixProductOperator = _cyb_dlsym(handle, 'cudensitymatDestroyMatrixProductOperator')
-
-        global __cudensitymatCreateOperatorTerm
-        __cudensitymatCreateOperatorTerm = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateOperatorTerm')
-        if __cudensitymatCreateOperatorTerm == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateOperatorTerm = _cyb_dlsym(handle, 'cudensitymatCreateOperatorTerm')
-
-        global __cudensitymatDestroyOperatorTerm
-        __cudensitymatDestroyOperatorTerm = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyOperatorTerm')
-        if __cudensitymatDestroyOperatorTerm == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyOperatorTerm = _cyb_dlsym(handle, 'cudensitymatDestroyOperatorTerm')
-
-        global __cudensitymatOperatorTermAppendElementaryProduct
-        __cudensitymatOperatorTermAppendElementaryProduct = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorTermAppendElementaryProduct')
-        if __cudensitymatOperatorTermAppendElementaryProduct == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorTermAppendElementaryProduct = _cyb_dlsym(handle, 'cudensitymatOperatorTermAppendElementaryProduct')
-
-        global __cudensitymatOperatorTermAppendElementaryProductBatch
-        __cudensitymatOperatorTermAppendElementaryProductBatch = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorTermAppendElementaryProductBatch')
-        if __cudensitymatOperatorTermAppendElementaryProductBatch == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorTermAppendElementaryProductBatch = _cyb_dlsym(handle, 'cudensitymatOperatorTermAppendElementaryProductBatch')
-
-        global __cudensitymatOperatorTermAppendMatrixProduct
-        __cudensitymatOperatorTermAppendMatrixProduct = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorTermAppendMatrixProduct')
-        if __cudensitymatOperatorTermAppendMatrixProduct == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorTermAppendMatrixProduct = _cyb_dlsym(handle, 'cudensitymatOperatorTermAppendMatrixProduct')
-
-        global __cudensitymatOperatorTermAppendMatrixProductBatch
-        __cudensitymatOperatorTermAppendMatrixProductBatch = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorTermAppendMatrixProductBatch')
-        if __cudensitymatOperatorTermAppendMatrixProductBatch == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorTermAppendMatrixProductBatch = _cyb_dlsym(handle, 'cudensitymatOperatorTermAppendMatrixProductBatch')
-
-        global __cudensitymatOperatorTermAppendMPOProduct
-        __cudensitymatOperatorTermAppendMPOProduct = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorTermAppendMPOProduct')
-        if __cudensitymatOperatorTermAppendMPOProduct == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorTermAppendMPOProduct = _cyb_dlsym(handle, 'cudensitymatOperatorTermAppendMPOProduct')
-
-        global __cudensitymatCreateOperator
-        __cudensitymatCreateOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateOperator')
-        if __cudensitymatCreateOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateOperator = _cyb_dlsym(handle, 'cudensitymatCreateOperator')
-
-        global __cudensitymatDestroyOperator
-        __cudensitymatDestroyOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyOperator')
-        if __cudensitymatDestroyOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyOperator = _cyb_dlsym(handle, 'cudensitymatDestroyOperator')
-
-        global __cudensitymatOperatorAppendTerm
-        __cudensitymatOperatorAppendTerm = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorAppendTerm')
-        if __cudensitymatOperatorAppendTerm == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorAppendTerm = _cyb_dlsym(handle, 'cudensitymatOperatorAppendTerm')
-
-        global __cudensitymatOperatorAppendTermBatch
-        __cudensitymatOperatorAppendTermBatch = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorAppendTermBatch')
-        if __cudensitymatOperatorAppendTermBatch == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorAppendTermBatch = _cyb_dlsym(handle, 'cudensitymatOperatorAppendTermBatch')
-
-        global __cudensitymatAttachBatchedCoefficients
-        __cudensitymatAttachBatchedCoefficients = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatAttachBatchedCoefficients')
-        if __cudensitymatAttachBatchedCoefficients == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatAttachBatchedCoefficients = _cyb_dlsym(handle, 'cudensitymatAttachBatchedCoefficients')
-
-        global __cudensitymatCreateStateFittingScopeSplitALSConfig
-        __cudensitymatCreateStateFittingScopeSplitALSConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateStateFittingScopeSplitALSConfig')
-        if __cudensitymatCreateStateFittingScopeSplitALSConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateStateFittingScopeSplitALSConfig = _cyb_dlsym(handle, 'cudensitymatCreateStateFittingScopeSplitALSConfig')
-
-        global __cudensitymatDestroyStateFittingScopeSplitALSConfig
-        __cudensitymatDestroyStateFittingScopeSplitALSConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyStateFittingScopeSplitALSConfig')
-        if __cudensitymatDestroyStateFittingScopeSplitALSConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyStateFittingScopeSplitALSConfig = _cyb_dlsym(handle, 'cudensitymatDestroyStateFittingScopeSplitALSConfig')
-
-        global __cudensitymatStateFittingScopeSplitALSConfigSetAttribute
-        __cudensitymatStateFittingScopeSplitALSConfigSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateFittingScopeSplitALSConfigSetAttribute')
-        if __cudensitymatStateFittingScopeSplitALSConfigSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateFittingScopeSplitALSConfigSetAttribute = _cyb_dlsym(handle, 'cudensitymatStateFittingScopeSplitALSConfigSetAttribute')
-
-        global __cudensitymatStateFittingScopeSplitALSConfigGetAttribute
-        __cudensitymatStateFittingScopeSplitALSConfigGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateFittingScopeSplitALSConfigGetAttribute')
-        if __cudensitymatStateFittingScopeSplitALSConfigGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateFittingScopeSplitALSConfigGetAttribute = _cyb_dlsym(handle, 'cudensitymatStateFittingScopeSplitALSConfigGetAttribute')
-
-        global __cudensitymatCreateStateFittingApproachLinSolveConfig
-        __cudensitymatCreateStateFittingApproachLinSolveConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateStateFittingApproachLinSolveConfig')
-        if __cudensitymatCreateStateFittingApproachLinSolveConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateStateFittingApproachLinSolveConfig = _cyb_dlsym(handle, 'cudensitymatCreateStateFittingApproachLinSolveConfig')
-
-        global __cudensitymatDestroyStateFittingApproachLinSolveConfig
-        __cudensitymatDestroyStateFittingApproachLinSolveConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyStateFittingApproachLinSolveConfig')
-        if __cudensitymatDestroyStateFittingApproachLinSolveConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyStateFittingApproachLinSolveConfig = _cyb_dlsym(handle, 'cudensitymatDestroyStateFittingApproachLinSolveConfig')
-
-        global __cudensitymatStateFittingApproachLinSolveConfigSetAttribute
-        __cudensitymatStateFittingApproachLinSolveConfigSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateFittingApproachLinSolveConfigSetAttribute')
-        if __cudensitymatStateFittingApproachLinSolveConfigSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateFittingApproachLinSolveConfigSetAttribute = _cyb_dlsym(handle, 'cudensitymatStateFittingApproachLinSolveConfigSetAttribute')
-
-        global __cudensitymatStateFittingApproachLinSolveConfigGetAttribute
-        __cudensitymatStateFittingApproachLinSolveConfigGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatStateFittingApproachLinSolveConfigGetAttribute')
-        if __cudensitymatStateFittingApproachLinSolveConfigGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatStateFittingApproachLinSolveConfigGetAttribute = _cyb_dlsym(handle, 'cudensitymatStateFittingApproachLinSolveConfigGetAttribute')
-
-        global __cudensitymatOperatorPrepareAction
-        __cudensitymatOperatorPrepareAction = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorPrepareAction')
-        if __cudensitymatOperatorPrepareAction == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorPrepareAction = _cyb_dlsym(handle, 'cudensitymatOperatorPrepareAction')
-
-        global __cudensitymatOperatorComputeAction
-        __cudensitymatOperatorComputeAction = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorComputeAction')
-        if __cudensitymatOperatorComputeAction == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorComputeAction = _cyb_dlsym(handle, 'cudensitymatOperatorComputeAction')
-
-        global __cudensitymatOperatorPrepareActionBackwardDiff
-        __cudensitymatOperatorPrepareActionBackwardDiff = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorPrepareActionBackwardDiff')
-        if __cudensitymatOperatorPrepareActionBackwardDiff == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorPrepareActionBackwardDiff = _cyb_dlsym(handle, 'cudensitymatOperatorPrepareActionBackwardDiff')
-
-        global __cudensitymatOperatorComputeActionBackwardDiff
-        __cudensitymatOperatorComputeActionBackwardDiff = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorComputeActionBackwardDiff')
-        if __cudensitymatOperatorComputeActionBackwardDiff == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorComputeActionBackwardDiff = _cyb_dlsym(handle, 'cudensitymatOperatorComputeActionBackwardDiff')
-
-        global __cudensitymatCreateOperatorAction
-        __cudensitymatCreateOperatorAction = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateOperatorAction')
-        if __cudensitymatCreateOperatorAction == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateOperatorAction = _cyb_dlsym(handle, 'cudensitymatCreateOperatorAction')
-
-        global __cudensitymatDestroyOperatorAction
-        __cudensitymatDestroyOperatorAction = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyOperatorAction')
-        if __cudensitymatDestroyOperatorAction == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyOperatorAction = _cyb_dlsym(handle, 'cudensitymatDestroyOperatorAction')
-
-        global __cudensitymatOperatorActionConfigure
-        __cudensitymatOperatorActionConfigure = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorActionConfigure')
-        if __cudensitymatOperatorActionConfigure == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorActionConfigure = _cyb_dlsym(handle, 'cudensitymatOperatorActionConfigure')
-
-        global __cudensitymatOperatorActionPrepare
-        __cudensitymatOperatorActionPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorActionPrepare')
-        if __cudensitymatOperatorActionPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorActionPrepare = _cyb_dlsym(handle, 'cudensitymatOperatorActionPrepare')
-
-        global __cudensitymatOperatorActionCompute
-        __cudensitymatOperatorActionCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorActionCompute')
-        if __cudensitymatOperatorActionCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorActionCompute = _cyb_dlsym(handle, 'cudensitymatOperatorActionCompute')
-
-        global __cudensitymatCreateExpectation
-        __cudensitymatCreateExpectation = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateExpectation')
-        if __cudensitymatCreateExpectation == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateExpectation = _cyb_dlsym(handle, 'cudensitymatCreateExpectation')
-
-        global __cudensitymatDestroyExpectation
-        __cudensitymatDestroyExpectation = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyExpectation')
-        if __cudensitymatDestroyExpectation == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyExpectation = _cyb_dlsym(handle, 'cudensitymatDestroyExpectation')
-
-        global __cudensitymatExpectationPrepare
-        __cudensitymatExpectationPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatExpectationPrepare')
-        if __cudensitymatExpectationPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatExpectationPrepare = _cyb_dlsym(handle, 'cudensitymatExpectationPrepare')
-
-        global __cudensitymatExpectationCompute
-        __cudensitymatExpectationCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatExpectationCompute')
-        if __cudensitymatExpectationCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatExpectationCompute = _cyb_dlsym(handle, 'cudensitymatExpectationCompute')
-
-        global __cudensitymatCreateOperatorSpectrum
-        __cudensitymatCreateOperatorSpectrum = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateOperatorSpectrum')
-        if __cudensitymatCreateOperatorSpectrum == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateOperatorSpectrum = _cyb_dlsym(handle, 'cudensitymatCreateOperatorSpectrum')
-
-        global __cudensitymatDestroyOperatorSpectrum
-        __cudensitymatDestroyOperatorSpectrum = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyOperatorSpectrum')
-        if __cudensitymatDestroyOperatorSpectrum == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyOperatorSpectrum = _cyb_dlsym(handle, 'cudensitymatDestroyOperatorSpectrum')
-
-        global __cudensitymatOperatorSpectrumConfigure
-        __cudensitymatOperatorSpectrumConfigure = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorSpectrumConfigure')
-        if __cudensitymatOperatorSpectrumConfigure == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorSpectrumConfigure = _cyb_dlsym(handle, 'cudensitymatOperatorSpectrumConfigure')
-
-        global __cudensitymatOperatorSpectrumPrepare
-        __cudensitymatOperatorSpectrumPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorSpectrumPrepare')
-        if __cudensitymatOperatorSpectrumPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorSpectrumPrepare = _cyb_dlsym(handle, 'cudensitymatOperatorSpectrumPrepare')
-
-        global __cudensitymatOperatorSpectrumCompute
-        __cudensitymatOperatorSpectrumCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatOperatorSpectrumCompute')
-        if __cudensitymatOperatorSpectrumCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatOperatorSpectrumCompute = _cyb_dlsym(handle, 'cudensitymatOperatorSpectrumCompute')
-
-        global __cudensitymatCreateTimePropagationScopeSplitTDVPConfig
-        __cudensitymatCreateTimePropagationScopeSplitTDVPConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateTimePropagationScopeSplitTDVPConfig')
-        if __cudensitymatCreateTimePropagationScopeSplitTDVPConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateTimePropagationScopeSplitTDVPConfig = _cyb_dlsym(handle, 'cudensitymatCreateTimePropagationScopeSplitTDVPConfig')
-
-        global __cudensitymatDestroyTimePropagationScopeSplitTDVPConfig
-        __cudensitymatDestroyTimePropagationScopeSplitTDVPConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyTimePropagationScopeSplitTDVPConfig')
-        if __cudensitymatDestroyTimePropagationScopeSplitTDVPConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyTimePropagationScopeSplitTDVPConfig = _cyb_dlsym(handle, 'cudensitymatDestroyTimePropagationScopeSplitTDVPConfig')
-
-        global __cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute
-        __cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute')
-        if __cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute = _cyb_dlsym(handle, 'cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute')
-
-        global __cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute
-        __cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute')
-        if __cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute = _cyb_dlsym(handle, 'cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute')
-
-        global __cudensitymatCreateTimePropagationApproachKrylovConfig
-        __cudensitymatCreateTimePropagationApproachKrylovConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateTimePropagationApproachKrylovConfig')
-        if __cudensitymatCreateTimePropagationApproachKrylovConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateTimePropagationApproachKrylovConfig = _cyb_dlsym(handle, 'cudensitymatCreateTimePropagationApproachKrylovConfig')
-
-        global __cudensitymatDestroyTimePropagationApproachKrylovConfig
-        __cudensitymatDestroyTimePropagationApproachKrylovConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyTimePropagationApproachKrylovConfig')
-        if __cudensitymatDestroyTimePropagationApproachKrylovConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyTimePropagationApproachKrylovConfig = _cyb_dlsym(handle, 'cudensitymatDestroyTimePropagationApproachKrylovConfig')
-
-        global __cudensitymatTimePropagationApproachKrylovConfigSetAttribute
-        __cudensitymatTimePropagationApproachKrylovConfigSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatTimePropagationApproachKrylovConfigSetAttribute')
-        if __cudensitymatTimePropagationApproachKrylovConfigSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatTimePropagationApproachKrylovConfigSetAttribute = _cyb_dlsym(handle, 'cudensitymatTimePropagationApproachKrylovConfigSetAttribute')
-
-        global __cudensitymatTimePropagationApproachKrylovConfigGetAttribute
-        __cudensitymatTimePropagationApproachKrylovConfigGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatTimePropagationApproachKrylovConfigGetAttribute')
-        if __cudensitymatTimePropagationApproachKrylovConfigGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatTimePropagationApproachKrylovConfigGetAttribute = _cyb_dlsym(handle, 'cudensitymatTimePropagationApproachKrylovConfigGetAttribute')
-
-        global __cudensitymatCreateTimePropagation
-        __cudensitymatCreateTimePropagation = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateTimePropagation')
-        if __cudensitymatCreateTimePropagation == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateTimePropagation = _cyb_dlsym(handle, 'cudensitymatCreateTimePropagation')
-
-        global __cudensitymatDestroyTimePropagation
-        __cudensitymatDestroyTimePropagation = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyTimePropagation')
-        if __cudensitymatDestroyTimePropagation == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyTimePropagation = _cyb_dlsym(handle, 'cudensitymatDestroyTimePropagation')
-
-        global __cudensitymatTimePropagationConfigure
-        __cudensitymatTimePropagationConfigure = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatTimePropagationConfigure')
-        if __cudensitymatTimePropagationConfigure == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatTimePropagationConfigure = _cyb_dlsym(handle, 'cudensitymatTimePropagationConfigure')
-
-        global __cudensitymatTimePropagationPrepare
-        __cudensitymatTimePropagationPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatTimePropagationPrepare')
-        if __cudensitymatTimePropagationPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatTimePropagationPrepare = _cyb_dlsym(handle, 'cudensitymatTimePropagationPrepare')
-
-        global __cudensitymatTimePropagationCompute
-        __cudensitymatTimePropagationCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatTimePropagationCompute')
-        if __cudensitymatTimePropagationCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatTimePropagationCompute = _cyb_dlsym(handle, 'cudensitymatTimePropagationCompute')
-
-        global __cudensitymatCreateSVDConfig
-        __cudensitymatCreateSVDConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateSVDConfig')
-        if __cudensitymatCreateSVDConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateSVDConfig = _cyb_dlsym(handle, 'cudensitymatCreateSVDConfig')
-
-        global __cudensitymatDestroySVDConfig
-        __cudensitymatDestroySVDConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroySVDConfig')
-        if __cudensitymatDestroySVDConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroySVDConfig = _cyb_dlsym(handle, 'cudensitymatDestroySVDConfig')
-
-        global __cudensitymatSVDConfigSetAttribute
-        __cudensitymatSVDConfigSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatSVDConfigSetAttribute')
-        if __cudensitymatSVDConfigSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatSVDConfigSetAttribute = _cyb_dlsym(handle, 'cudensitymatSVDConfigSetAttribute')
-
-        global __cudensitymatSVDConfigGetAttribute
-        __cudensitymatSVDConfigGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatSVDConfigGetAttribute')
-        if __cudensitymatSVDConfigGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatSVDConfigGetAttribute = _cyb_dlsym(handle, 'cudensitymatSVDConfigGetAttribute')
-
-        global __cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig
-        __cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig')
-        if __cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig = _cyb_dlsym(handle, 'cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig')
-
-        global __cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig
-        __cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig')
-        if __cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig = _cyb_dlsym(handle, 'cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig')
-
-        global __cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute
-        __cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute')
-        if __cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute = _cyb_dlsym(handle, 'cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute')
-
-        global __cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute
-        __cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute')
-        if __cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute = _cyb_dlsym(handle, 'cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute')
-
-        global __cudensitymatCreateEigenDecompositionApproachKrylovConfig
-        __cudensitymatCreateEigenDecompositionApproachKrylovConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateEigenDecompositionApproachKrylovConfig')
-        if __cudensitymatCreateEigenDecompositionApproachKrylovConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateEigenDecompositionApproachKrylovConfig = _cyb_dlsym(handle, 'cudensitymatCreateEigenDecompositionApproachKrylovConfig')
-
-        global __cudensitymatDestroyEigenDecompositionApproachKrylovConfig
-        __cudensitymatDestroyEigenDecompositionApproachKrylovConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyEigenDecompositionApproachKrylovConfig')
-        if __cudensitymatDestroyEigenDecompositionApproachKrylovConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyEigenDecompositionApproachKrylovConfig = _cyb_dlsym(handle, 'cudensitymatDestroyEigenDecompositionApproachKrylovConfig')
-
-        global __cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute
-        __cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute')
-        if __cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute = _cyb_dlsym(handle, 'cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute')
-
-        global __cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute
-        __cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute')
-        if __cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute = _cyb_dlsym(handle, 'cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute')
-
-        global __cudensitymatCreateEigenDecompositionApproachLinearConfig
-        __cudensitymatCreateEigenDecompositionApproachLinearConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateEigenDecompositionApproachLinearConfig')
-        if __cudensitymatCreateEigenDecompositionApproachLinearConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateEigenDecompositionApproachLinearConfig = _cyb_dlsym(handle, 'cudensitymatCreateEigenDecompositionApproachLinearConfig')
-
-        global __cudensitymatDestroyEigenDecompositionApproachLinearConfig
-        __cudensitymatDestroyEigenDecompositionApproachLinearConfig = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyEigenDecompositionApproachLinearConfig')
-        if __cudensitymatDestroyEigenDecompositionApproachLinearConfig == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyEigenDecompositionApproachLinearConfig = _cyb_dlsym(handle, 'cudensitymatDestroyEigenDecompositionApproachLinearConfig')
-
-        global __cudensitymatEigenDecompositionApproachLinearConfigSetAttribute
-        __cudensitymatEigenDecompositionApproachLinearConfigSetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatEigenDecompositionApproachLinearConfigSetAttribute')
-        if __cudensitymatEigenDecompositionApproachLinearConfigSetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatEigenDecompositionApproachLinearConfigSetAttribute = _cyb_dlsym(handle, 'cudensitymatEigenDecompositionApproachLinearConfigSetAttribute')
-
-        global __cudensitymatEigenDecompositionApproachLinearConfigGetAttribute
-        __cudensitymatEigenDecompositionApproachLinearConfigGetAttribute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatEigenDecompositionApproachLinearConfigGetAttribute')
-        if __cudensitymatEigenDecompositionApproachLinearConfigGetAttribute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatEigenDecompositionApproachLinearConfigGetAttribute = _cyb_dlsym(handle, 'cudensitymatEigenDecompositionApproachLinearConfigGetAttribute')
-
-        global __cudensitymatCreateEigenDecomposition
-        __cudensitymatCreateEigenDecomposition = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateEigenDecomposition')
-        if __cudensitymatCreateEigenDecomposition == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateEigenDecomposition = _cyb_dlsym(handle, 'cudensitymatCreateEigenDecomposition')
-
-        global __cudensitymatDestroyEigenDecomposition
-        __cudensitymatDestroyEigenDecomposition = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyEigenDecomposition')
-        if __cudensitymatDestroyEigenDecomposition == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyEigenDecomposition = _cyb_dlsym(handle, 'cudensitymatDestroyEigenDecomposition')
-
-        global __cudensitymatEigenDecompositionConfigure
-        __cudensitymatEigenDecompositionConfigure = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatEigenDecompositionConfigure')
-        if __cudensitymatEigenDecompositionConfigure == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatEigenDecompositionConfigure = _cyb_dlsym(handle, 'cudensitymatEigenDecompositionConfigure')
-
-        global __cudensitymatEigenDecompositionPrepare
-        __cudensitymatEigenDecompositionPrepare = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatEigenDecompositionPrepare')
-        if __cudensitymatEigenDecompositionPrepare == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatEigenDecompositionPrepare = _cyb_dlsym(handle, 'cudensitymatEigenDecompositionPrepare')
-
-        global __cudensitymatEigenDecompositionCompute
-        __cudensitymatEigenDecompositionCompute = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatEigenDecompositionCompute')
-        if __cudensitymatEigenDecompositionCompute == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatEigenDecompositionCompute = _cyb_dlsym(handle, 'cudensitymatEigenDecompositionCompute')
-
-        global __cudensitymatCreateWorkspace
-        __cudensitymatCreateWorkspace = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatCreateWorkspace')
-        if __cudensitymatCreateWorkspace == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatCreateWorkspace = _cyb_dlsym(handle, 'cudensitymatCreateWorkspace')
-
-        global __cudensitymatDestroyWorkspace
-        __cudensitymatDestroyWorkspace = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatDestroyWorkspace')
-        if __cudensitymatDestroyWorkspace == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatDestroyWorkspace = _cyb_dlsym(handle, 'cudensitymatDestroyWorkspace')
-
-        global __cudensitymatWorkspaceGetMemorySize
-        __cudensitymatWorkspaceGetMemorySize = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatWorkspaceGetMemorySize')
-        if __cudensitymatWorkspaceGetMemorySize == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatWorkspaceGetMemorySize = _cyb_dlsym(handle, 'cudensitymatWorkspaceGetMemorySize')
-
-        global __cudensitymatWorkspaceSetMemory
-        __cudensitymatWorkspaceSetMemory = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatWorkspaceSetMemory')
-        if __cudensitymatWorkspaceSetMemory == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatWorkspaceSetMemory = _cyb_dlsym(handle, 'cudensitymatWorkspaceSetMemory')
-
-        global __cudensitymatWorkspaceGetMemory
-        __cudensitymatWorkspaceGetMemory = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatWorkspaceGetMemory')
-        if __cudensitymatWorkspaceGetMemory == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatWorkspaceGetMemory = _cyb_dlsym(handle, 'cudensitymatWorkspaceGetMemory')
-
-        global __cudensitymatElementaryOperatorAttachBuffer
-        __cudensitymatElementaryOperatorAttachBuffer = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatElementaryOperatorAttachBuffer')
-        if __cudensitymatElementaryOperatorAttachBuffer == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatElementaryOperatorAttachBuffer = _cyb_dlsym(handle, 'cudensitymatElementaryOperatorAttachBuffer')
-
-        global __cudensitymatMatrixOperatorDenseLocalAttachBuffer
-        __cudensitymatMatrixOperatorDenseLocalAttachBuffer = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cudensitymatMatrixOperatorDenseLocalAttachBuffer')
-        if __cudensitymatMatrixOperatorDenseLocalAttachBuffer == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cudensitymatMatrixOperatorDenseLocalAttachBuffer = _cyb_dlsym(handle, 'cudensitymatMatrixOperatorDenseLocalAttachBuffer')
+        for i in range(_cyb_cudensitymat_n_functions):
+            _cyb_cudensitymat_slots[i][0] = _cyb_dlsym(_cyb_RTLD_DEFAULT, _cyb_cudensitymat_names[i])
+            if _cyb_cudensitymat_slots[i][0] == NULL:
+                if handle == NULL:
+                    handle = load_library()
+                _cyb_cudensitymat_slots[i][0] = _cyb_dlsym(handle, _cyb_cudensitymat_names[i])
 
         _cyb_atomic_int_store(<int *>&_cyb___py_cudensitymat_init, 1)
         return 0
@@ -973,335 +367,9 @@ cpdef dict _inspect_function_pointers():
 
     _check_or_init_cudensitymat()
     cdef dict data = {}
-    global __cudensitymatGetVersion
-    data["__cudensitymatGetVersion"] = <intptr_t>__cudensitymatGetVersion
-
-    global __cudensitymatCreate
-    data["__cudensitymatCreate"] = <intptr_t>__cudensitymatCreate
-
-    global __cudensitymatDestroy
-    data["__cudensitymatDestroy"] = <intptr_t>__cudensitymatDestroy
-
-    global __cudensitymatResetDistributedConfiguration
-    data["__cudensitymatResetDistributedConfiguration"] = <intptr_t>__cudensitymatResetDistributedConfiguration
-
-    global __cudensitymatGetNumRanks
-    data["__cudensitymatGetNumRanks"] = <intptr_t>__cudensitymatGetNumRanks
-
-    global __cudensitymatGetProcRank
-    data["__cudensitymatGetProcRank"] = <intptr_t>__cudensitymatGetProcRank
-
-    global __cudensitymatResetRandomSeed
-    data["__cudensitymatResetRandomSeed"] = <intptr_t>__cudensitymatResetRandomSeed
-
-    global __cudensitymatCreateState
-    data["__cudensitymatCreateState"] = <intptr_t>__cudensitymatCreateState
-
-    global __cudensitymatCreateStateMPS
-    data["__cudensitymatCreateStateMPS"] = <intptr_t>__cudensitymatCreateStateMPS
-
-    global __cudensitymatStateMPSSetCurrentBondExtents
-    data["__cudensitymatStateMPSSetCurrentBondExtents"] = <intptr_t>__cudensitymatStateMPSSetCurrentBondExtents
-
-    global __cudensitymatStateMPSGetCurrentBondExtents
-    data["__cudensitymatStateMPSGetCurrentBondExtents"] = <intptr_t>__cudensitymatStateMPSGetCurrentBondExtents
-
-    global __cudensitymatDestroyState
-    data["__cudensitymatDestroyState"] = <intptr_t>__cudensitymatDestroyState
-
-    global __cudensitymatStateGetNumComponents
-    data["__cudensitymatStateGetNumComponents"] = <intptr_t>__cudensitymatStateGetNumComponents
-
-    global __cudensitymatStateGetComponentStorageSize
-    data["__cudensitymatStateGetComponentStorageSize"] = <intptr_t>__cudensitymatStateGetComponentStorageSize
-
-    global __cudensitymatStateAttachComponentStorage
-    data["__cudensitymatStateAttachComponentStorage"] = <intptr_t>__cudensitymatStateAttachComponentStorage
-
-    global __cudensitymatStateGetComponentNumModes
-    data["__cudensitymatStateGetComponentNumModes"] = <intptr_t>__cudensitymatStateGetComponentNumModes
-
-    global __cudensitymatStateGetComponentInfo
-    data["__cudensitymatStateGetComponentInfo"] = <intptr_t>__cudensitymatStateGetComponentInfo
-
-    global __cudensitymatStateInitializeZero
-    data["__cudensitymatStateInitializeZero"] = <intptr_t>__cudensitymatStateInitializeZero
-
-    global __cudensitymatStateComputeScaling
-    data["__cudensitymatStateComputeScaling"] = <intptr_t>__cudensitymatStateComputeScaling
-
-    global __cudensitymatStateComputeNorm
-    data["__cudensitymatStateComputeNorm"] = <intptr_t>__cudensitymatStateComputeNorm
-
-    global __cudensitymatStateComputeTrace
-    data["__cudensitymatStateComputeTrace"] = <intptr_t>__cudensitymatStateComputeTrace
-
-    global __cudensitymatStateComputeAccumulation
-    data["__cudensitymatStateComputeAccumulation"] = <intptr_t>__cudensitymatStateComputeAccumulation
-
-    global __cudensitymatStateComputeInnerProduct
-    data["__cudensitymatStateComputeInnerProduct"] = <intptr_t>__cudensitymatStateComputeInnerProduct
-
-    global __cudensitymatCreateElementaryOperator
-    data["__cudensitymatCreateElementaryOperator"] = <intptr_t>__cudensitymatCreateElementaryOperator
-
-    global __cudensitymatCreateElementaryOperatorBatch
-    data["__cudensitymatCreateElementaryOperatorBatch"] = <intptr_t>__cudensitymatCreateElementaryOperatorBatch
-
-    global __cudensitymatDestroyElementaryOperator
-    data["__cudensitymatDestroyElementaryOperator"] = <intptr_t>__cudensitymatDestroyElementaryOperator
-
-    global __cudensitymatCreateMatrixOperatorDenseLocal
-    data["__cudensitymatCreateMatrixOperatorDenseLocal"] = <intptr_t>__cudensitymatCreateMatrixOperatorDenseLocal
-
-    global __cudensitymatCreateMatrixOperatorDenseLocalBatch
-    data["__cudensitymatCreateMatrixOperatorDenseLocalBatch"] = <intptr_t>__cudensitymatCreateMatrixOperatorDenseLocalBatch
-
-    global __cudensitymatDestroyMatrixOperator
-    data["__cudensitymatDestroyMatrixOperator"] = <intptr_t>__cudensitymatDestroyMatrixOperator
-
-    global __cudensitymatCreateMatrixProductOperator
-    data["__cudensitymatCreateMatrixProductOperator"] = <intptr_t>__cudensitymatCreateMatrixProductOperator
-
-    global __cudensitymatDestroyMatrixProductOperator
-    data["__cudensitymatDestroyMatrixProductOperator"] = <intptr_t>__cudensitymatDestroyMatrixProductOperator
-
-    global __cudensitymatCreateOperatorTerm
-    data["__cudensitymatCreateOperatorTerm"] = <intptr_t>__cudensitymatCreateOperatorTerm
-
-    global __cudensitymatDestroyOperatorTerm
-    data["__cudensitymatDestroyOperatorTerm"] = <intptr_t>__cudensitymatDestroyOperatorTerm
-
-    global __cudensitymatOperatorTermAppendElementaryProduct
-    data["__cudensitymatOperatorTermAppendElementaryProduct"] = <intptr_t>__cudensitymatOperatorTermAppendElementaryProduct
-
-    global __cudensitymatOperatorTermAppendElementaryProductBatch
-    data["__cudensitymatOperatorTermAppendElementaryProductBatch"] = <intptr_t>__cudensitymatOperatorTermAppendElementaryProductBatch
-
-    global __cudensitymatOperatorTermAppendMatrixProduct
-    data["__cudensitymatOperatorTermAppendMatrixProduct"] = <intptr_t>__cudensitymatOperatorTermAppendMatrixProduct
-
-    global __cudensitymatOperatorTermAppendMatrixProductBatch
-    data["__cudensitymatOperatorTermAppendMatrixProductBatch"] = <intptr_t>__cudensitymatOperatorTermAppendMatrixProductBatch
-
-    global __cudensitymatOperatorTermAppendMPOProduct
-    data["__cudensitymatOperatorTermAppendMPOProduct"] = <intptr_t>__cudensitymatOperatorTermAppendMPOProduct
-
-    global __cudensitymatCreateOperator
-    data["__cudensitymatCreateOperator"] = <intptr_t>__cudensitymatCreateOperator
-
-    global __cudensitymatDestroyOperator
-    data["__cudensitymatDestroyOperator"] = <intptr_t>__cudensitymatDestroyOperator
-
-    global __cudensitymatOperatorAppendTerm
-    data["__cudensitymatOperatorAppendTerm"] = <intptr_t>__cudensitymatOperatorAppendTerm
-
-    global __cudensitymatOperatorAppendTermBatch
-    data["__cudensitymatOperatorAppendTermBatch"] = <intptr_t>__cudensitymatOperatorAppendTermBatch
-
-    global __cudensitymatAttachBatchedCoefficients
-    data["__cudensitymatAttachBatchedCoefficients"] = <intptr_t>__cudensitymatAttachBatchedCoefficients
-
-    global __cudensitymatCreateStateFittingScopeSplitALSConfig
-    data["__cudensitymatCreateStateFittingScopeSplitALSConfig"] = <intptr_t>__cudensitymatCreateStateFittingScopeSplitALSConfig
-
-    global __cudensitymatDestroyStateFittingScopeSplitALSConfig
-    data["__cudensitymatDestroyStateFittingScopeSplitALSConfig"] = <intptr_t>__cudensitymatDestroyStateFittingScopeSplitALSConfig
-
-    global __cudensitymatStateFittingScopeSplitALSConfigSetAttribute
-    data["__cudensitymatStateFittingScopeSplitALSConfigSetAttribute"] = <intptr_t>__cudensitymatStateFittingScopeSplitALSConfigSetAttribute
-
-    global __cudensitymatStateFittingScopeSplitALSConfigGetAttribute
-    data["__cudensitymatStateFittingScopeSplitALSConfigGetAttribute"] = <intptr_t>__cudensitymatStateFittingScopeSplitALSConfigGetAttribute
-
-    global __cudensitymatCreateStateFittingApproachLinSolveConfig
-    data["__cudensitymatCreateStateFittingApproachLinSolveConfig"] = <intptr_t>__cudensitymatCreateStateFittingApproachLinSolveConfig
-
-    global __cudensitymatDestroyStateFittingApproachLinSolveConfig
-    data["__cudensitymatDestroyStateFittingApproachLinSolveConfig"] = <intptr_t>__cudensitymatDestroyStateFittingApproachLinSolveConfig
-
-    global __cudensitymatStateFittingApproachLinSolveConfigSetAttribute
-    data["__cudensitymatStateFittingApproachLinSolveConfigSetAttribute"] = <intptr_t>__cudensitymatStateFittingApproachLinSolveConfigSetAttribute
-
-    global __cudensitymatStateFittingApproachLinSolveConfigGetAttribute
-    data["__cudensitymatStateFittingApproachLinSolveConfigGetAttribute"] = <intptr_t>__cudensitymatStateFittingApproachLinSolveConfigGetAttribute
-
-    global __cudensitymatOperatorPrepareAction
-    data["__cudensitymatOperatorPrepareAction"] = <intptr_t>__cudensitymatOperatorPrepareAction
-
-    global __cudensitymatOperatorComputeAction
-    data["__cudensitymatOperatorComputeAction"] = <intptr_t>__cudensitymatOperatorComputeAction
-
-    global __cudensitymatOperatorPrepareActionBackwardDiff
-    data["__cudensitymatOperatorPrepareActionBackwardDiff"] = <intptr_t>__cudensitymatOperatorPrepareActionBackwardDiff
-
-    global __cudensitymatOperatorComputeActionBackwardDiff
-    data["__cudensitymatOperatorComputeActionBackwardDiff"] = <intptr_t>__cudensitymatOperatorComputeActionBackwardDiff
-
-    global __cudensitymatCreateOperatorAction
-    data["__cudensitymatCreateOperatorAction"] = <intptr_t>__cudensitymatCreateOperatorAction
-
-    global __cudensitymatDestroyOperatorAction
-    data["__cudensitymatDestroyOperatorAction"] = <intptr_t>__cudensitymatDestroyOperatorAction
-
-    global __cudensitymatOperatorActionConfigure
-    data["__cudensitymatOperatorActionConfigure"] = <intptr_t>__cudensitymatOperatorActionConfigure
-
-    global __cudensitymatOperatorActionPrepare
-    data["__cudensitymatOperatorActionPrepare"] = <intptr_t>__cudensitymatOperatorActionPrepare
-
-    global __cudensitymatOperatorActionCompute
-    data["__cudensitymatOperatorActionCompute"] = <intptr_t>__cudensitymatOperatorActionCompute
-
-    global __cudensitymatCreateExpectation
-    data["__cudensitymatCreateExpectation"] = <intptr_t>__cudensitymatCreateExpectation
-
-    global __cudensitymatDestroyExpectation
-    data["__cudensitymatDestroyExpectation"] = <intptr_t>__cudensitymatDestroyExpectation
-
-    global __cudensitymatExpectationPrepare
-    data["__cudensitymatExpectationPrepare"] = <intptr_t>__cudensitymatExpectationPrepare
-
-    global __cudensitymatExpectationCompute
-    data["__cudensitymatExpectationCompute"] = <intptr_t>__cudensitymatExpectationCompute
-
-    global __cudensitymatCreateOperatorSpectrum
-    data["__cudensitymatCreateOperatorSpectrum"] = <intptr_t>__cudensitymatCreateOperatorSpectrum
-
-    global __cudensitymatDestroyOperatorSpectrum
-    data["__cudensitymatDestroyOperatorSpectrum"] = <intptr_t>__cudensitymatDestroyOperatorSpectrum
-
-    global __cudensitymatOperatorSpectrumConfigure
-    data["__cudensitymatOperatorSpectrumConfigure"] = <intptr_t>__cudensitymatOperatorSpectrumConfigure
-
-    global __cudensitymatOperatorSpectrumPrepare
-    data["__cudensitymatOperatorSpectrumPrepare"] = <intptr_t>__cudensitymatOperatorSpectrumPrepare
-
-    global __cudensitymatOperatorSpectrumCompute
-    data["__cudensitymatOperatorSpectrumCompute"] = <intptr_t>__cudensitymatOperatorSpectrumCompute
-
-    global __cudensitymatCreateTimePropagationScopeSplitTDVPConfig
-    data["__cudensitymatCreateTimePropagationScopeSplitTDVPConfig"] = <intptr_t>__cudensitymatCreateTimePropagationScopeSplitTDVPConfig
-
-    global __cudensitymatDestroyTimePropagationScopeSplitTDVPConfig
-    data["__cudensitymatDestroyTimePropagationScopeSplitTDVPConfig"] = <intptr_t>__cudensitymatDestroyTimePropagationScopeSplitTDVPConfig
-
-    global __cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute
-    data["__cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute"] = <intptr_t>__cudensitymatTimePropagationScopeSplitTDVPConfigSetAttribute
-
-    global __cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute
-    data["__cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute"] = <intptr_t>__cudensitymatTimePropagationScopeSplitTDVPConfigGetAttribute
-
-    global __cudensitymatCreateTimePropagationApproachKrylovConfig
-    data["__cudensitymatCreateTimePropagationApproachKrylovConfig"] = <intptr_t>__cudensitymatCreateTimePropagationApproachKrylovConfig
-
-    global __cudensitymatDestroyTimePropagationApproachKrylovConfig
-    data["__cudensitymatDestroyTimePropagationApproachKrylovConfig"] = <intptr_t>__cudensitymatDestroyTimePropagationApproachKrylovConfig
-
-    global __cudensitymatTimePropagationApproachKrylovConfigSetAttribute
-    data["__cudensitymatTimePropagationApproachKrylovConfigSetAttribute"] = <intptr_t>__cudensitymatTimePropagationApproachKrylovConfigSetAttribute
-
-    global __cudensitymatTimePropagationApproachKrylovConfigGetAttribute
-    data["__cudensitymatTimePropagationApproachKrylovConfigGetAttribute"] = <intptr_t>__cudensitymatTimePropagationApproachKrylovConfigGetAttribute
-
-    global __cudensitymatCreateTimePropagation
-    data["__cudensitymatCreateTimePropagation"] = <intptr_t>__cudensitymatCreateTimePropagation
-
-    global __cudensitymatDestroyTimePropagation
-    data["__cudensitymatDestroyTimePropagation"] = <intptr_t>__cudensitymatDestroyTimePropagation
-
-    global __cudensitymatTimePropagationConfigure
-    data["__cudensitymatTimePropagationConfigure"] = <intptr_t>__cudensitymatTimePropagationConfigure
-
-    global __cudensitymatTimePropagationPrepare
-    data["__cudensitymatTimePropagationPrepare"] = <intptr_t>__cudensitymatTimePropagationPrepare
-
-    global __cudensitymatTimePropagationCompute
-    data["__cudensitymatTimePropagationCompute"] = <intptr_t>__cudensitymatTimePropagationCompute
-
-    global __cudensitymatCreateSVDConfig
-    data["__cudensitymatCreateSVDConfig"] = <intptr_t>__cudensitymatCreateSVDConfig
-
-    global __cudensitymatDestroySVDConfig
-    data["__cudensitymatDestroySVDConfig"] = <intptr_t>__cudensitymatDestroySVDConfig
-
-    global __cudensitymatSVDConfigSetAttribute
-    data["__cudensitymatSVDConfigSetAttribute"] = <intptr_t>__cudensitymatSVDConfigSetAttribute
-
-    global __cudensitymatSVDConfigGetAttribute
-    data["__cudensitymatSVDConfigGetAttribute"] = <intptr_t>__cudensitymatSVDConfigGetAttribute
-
-    global __cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig
-    data["__cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig"] = <intptr_t>__cudensitymatCreateEigenDecompositionScopeSplitDMRGConfig
-
-    global __cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig
-    data["__cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig"] = <intptr_t>__cudensitymatDestroyEigenDecompositionScopeSplitDMRGConfig
-
-    global __cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute
-    data["__cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute"] = <intptr_t>__cudensitymatEigenDecompositionScopeSplitDMRGConfigSetAttribute
-
-    global __cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute
-    data["__cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute"] = <intptr_t>__cudensitymatEigenDecompositionScopeSplitDMRGConfigGetAttribute
-
-    global __cudensitymatCreateEigenDecompositionApproachKrylovConfig
-    data["__cudensitymatCreateEigenDecompositionApproachKrylovConfig"] = <intptr_t>__cudensitymatCreateEigenDecompositionApproachKrylovConfig
-
-    global __cudensitymatDestroyEigenDecompositionApproachKrylovConfig
-    data["__cudensitymatDestroyEigenDecompositionApproachKrylovConfig"] = <intptr_t>__cudensitymatDestroyEigenDecompositionApproachKrylovConfig
-
-    global __cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute
-    data["__cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute"] = <intptr_t>__cudensitymatEigenDecompositionApproachKrylovConfigSetAttribute
-
-    global __cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute
-    data["__cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute"] = <intptr_t>__cudensitymatEigenDecompositionApproachKrylovConfigGetAttribute
-
-    global __cudensitymatCreateEigenDecompositionApproachLinearConfig
-    data["__cudensitymatCreateEigenDecompositionApproachLinearConfig"] = <intptr_t>__cudensitymatCreateEigenDecompositionApproachLinearConfig
-
-    global __cudensitymatDestroyEigenDecompositionApproachLinearConfig
-    data["__cudensitymatDestroyEigenDecompositionApproachLinearConfig"] = <intptr_t>__cudensitymatDestroyEigenDecompositionApproachLinearConfig
-
-    global __cudensitymatEigenDecompositionApproachLinearConfigSetAttribute
-    data["__cudensitymatEigenDecompositionApproachLinearConfigSetAttribute"] = <intptr_t>__cudensitymatEigenDecompositionApproachLinearConfigSetAttribute
-
-    global __cudensitymatEigenDecompositionApproachLinearConfigGetAttribute
-    data["__cudensitymatEigenDecompositionApproachLinearConfigGetAttribute"] = <intptr_t>__cudensitymatEigenDecompositionApproachLinearConfigGetAttribute
-
-    global __cudensitymatCreateEigenDecomposition
-    data["__cudensitymatCreateEigenDecomposition"] = <intptr_t>__cudensitymatCreateEigenDecomposition
-
-    global __cudensitymatDestroyEigenDecomposition
-    data["__cudensitymatDestroyEigenDecomposition"] = <intptr_t>__cudensitymatDestroyEigenDecomposition
-
-    global __cudensitymatEigenDecompositionConfigure
-    data["__cudensitymatEigenDecompositionConfigure"] = <intptr_t>__cudensitymatEigenDecompositionConfigure
-
-    global __cudensitymatEigenDecompositionPrepare
-    data["__cudensitymatEigenDecompositionPrepare"] = <intptr_t>__cudensitymatEigenDecompositionPrepare
-
-    global __cudensitymatEigenDecompositionCompute
-    data["__cudensitymatEigenDecompositionCompute"] = <intptr_t>__cudensitymatEigenDecompositionCompute
-
-    global __cudensitymatCreateWorkspace
-    data["__cudensitymatCreateWorkspace"] = <intptr_t>__cudensitymatCreateWorkspace
-
-    global __cudensitymatDestroyWorkspace
-    data["__cudensitymatDestroyWorkspace"] = <intptr_t>__cudensitymatDestroyWorkspace
-
-    global __cudensitymatWorkspaceGetMemorySize
-    data["__cudensitymatWorkspaceGetMemorySize"] = <intptr_t>__cudensitymatWorkspaceGetMemorySize
-
-    global __cudensitymatWorkspaceSetMemory
-    data["__cudensitymatWorkspaceSetMemory"] = <intptr_t>__cudensitymatWorkspaceSetMemory
-
-    global __cudensitymatWorkspaceGetMemory
-    data["__cudensitymatWorkspaceGetMemory"] = <intptr_t>__cudensitymatWorkspaceGetMemory
-
-    global __cudensitymatElementaryOperatorAttachBuffer
-    data["__cudensitymatElementaryOperatorAttachBuffer"] = <intptr_t>__cudensitymatElementaryOperatorAttachBuffer
-
-    global __cudensitymatMatrixOperatorDenseLocalAttachBuffer
-    data["__cudensitymatMatrixOperatorDenseLocalAttachBuffer"] = <intptr_t>__cudensitymatMatrixOperatorDenseLocalAttachBuffer
+    cdef Py_ssize_t i
+    for i in range(_cyb_cudensitymat_n_functions):
+        data['__' + _cyb_cudensitymat_names[i].decode()] = <intptr_t>_cyb_cudensitymat_slots[i][0]
     _cyb_func_ptrs = data
     return data
 
@@ -1504,14 +572,14 @@ cdef cudensitymatStatus_t _cudensitymatStateInitializeZero(const cudensitymatHan
         handle, state, stream)
 
 
-cdef cudensitymatStatus_t _cudensitymatStateComputeScaling(const cudensitymatHandle_t handle, cudensitymatState_t state, const void* scalingFactors, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+cdef cudensitymatStatus_t _cudensitymatStateComputeScaling(const cudensitymatHandle_t handle, cudensitymatState_t state, const void* scalingCoefficients, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
     global __cudensitymatStateComputeScaling
     _check_or_init_cudensitymat()
     if __cudensitymatStateComputeScaling == NULL:
         with gil:
             raise FunctionNotFoundError("function cudensitymatStateComputeScaling is not found")
     return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatState_t, const void*, cudaStream_t) noexcept nogil>__cudensitymatStateComputeScaling)(
-        handle, state, scalingFactors, stream)
+        handle, state, scalingCoefficients, stream)
 
 
 cdef cudensitymatStatus_t _cudensitymatStateComputeNorm(const cudensitymatHandle_t handle, const cudensitymatState_t state, void* norm, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
@@ -1534,14 +602,14 @@ cdef cudensitymatStatus_t _cudensitymatStateComputeTrace(const cudensitymatHandl
         handle, state, trace, stream)
 
 
-cdef cudensitymatStatus_t _cudensitymatStateComputeAccumulation(const cudensitymatHandle_t handle, const cudensitymatState_t stateIn, cudensitymatState_t stateOut, const void* scalingFactors, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+cdef cudensitymatStatus_t _cudensitymatStateComputeAccumulation(const cudensitymatHandle_t handle, const cudensitymatState_t stateIn, cudensitymatState_t stateOut, const void* scalingCoefficients, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
     global __cudensitymatStateComputeAccumulation
     _check_or_init_cudensitymat()
     if __cudensitymatStateComputeAccumulation == NULL:
         with gil:
             raise FunctionNotFoundError("function cudensitymatStateComputeAccumulation is not found")
     return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, const cudensitymatState_t, cudensitymatState_t, const void*, cudaStream_t) noexcept nogil>__cudensitymatStateComputeAccumulation)(
-        handle, stateIn, stateOut, scalingFactors, stream)
+        handle, stateIn, stateOut, scalingCoefficients, stream)
 
 
 cdef cudensitymatStatus_t _cudensitymatStateComputeInnerProduct(const cudensitymatHandle_t handle, const cudensitymatState_t stateLeft, const cudensitymatState_t stateRight, void* innerProduct, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
@@ -2422,3 +1490,213 @@ cdef cudensitymatStatus_t _cudensitymatMatrixOperatorDenseLocalAttachBuffer(cons
             raise FunctionNotFoundError("function cudensitymatMatrixOperatorDenseLocalAttachBuffer is not found")
     return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatMatrixOperator_t, void*, size_t) noexcept nogil>__cudensitymatMatrixOperatorDenseLocalAttachBuffer)(
         handle, matrixOperator, buffer, bufferSize)
+
+
+cdef cudensitymatStatus_t _cudensitymatCreateStateAccumulation(const cudensitymatHandle_t handle, cudensitymatStateAccumulation_t* accumulation) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatCreateStateAccumulation
+    _check_or_init_cudensitymat()
+    if __cudensitymatCreateStateAccumulation == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatCreateStateAccumulation is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateAccumulation_t*) noexcept nogil>__cudensitymatCreateStateAccumulation)(
+        handle, accumulation)
+
+
+cdef cudensitymatStatus_t _cudensitymatDestroyStateAccumulation(cudensitymatStateAccumulation_t accumulation) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatDestroyStateAccumulation
+    _check_or_init_cudensitymat()
+    if __cudensitymatDestroyStateAccumulation == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatDestroyStateAccumulation is not found")
+    return (<cudensitymatStatus_t (*)(cudensitymatStateAccumulation_t) noexcept nogil>__cudensitymatDestroyStateAccumulation)(
+        accumulation)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateAccumulationConfigure(const cudensitymatHandle_t handle, cudensitymatStateAccumulation_t accumulation, cudensitymatStateFittingAttribute_t attribute, const void* attributeValue, size_t attributeSize) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateAccumulationConfigure
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateAccumulationConfigure == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateAccumulationConfigure is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateAccumulation_t, cudensitymatStateFittingAttribute_t, const void*, size_t) noexcept nogil>__cudensitymatStateAccumulationConfigure)(
+        handle, accumulation, attribute, attributeValue, attributeSize)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateAccumulationPrepare(const cudensitymatHandle_t handle, cudensitymatStateAccumulation_t accumulation, const cudensitymatState_t stateIn, const cudensitymatState_t stateOut, cudensitymatComputeType_t computeType, size_t workspaceSizeLimit, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateAccumulationPrepare
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateAccumulationPrepare == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateAccumulationPrepare is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateAccumulation_t, const cudensitymatState_t, const cudensitymatState_t, cudensitymatComputeType_t, size_t, cudensitymatWorkspaceDescriptor_t, cudaStream_t) noexcept nogil>__cudensitymatStateAccumulationPrepare)(
+        handle, accumulation, stateIn, stateOut, computeType, workspaceSizeLimit, workspace, stream)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateAccumulationCompute(const cudensitymatHandle_t handle, cudensitymatStateAccumulation_t accumulation, const cudensitymatState_t stateIn, cudensitymatState_t stateOut, const void* scalingCoefficients, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateAccumulationCompute
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateAccumulationCompute == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateAccumulationCompute is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateAccumulation_t, const cudensitymatState_t, cudensitymatState_t, const void*, cudensitymatWorkspaceDescriptor_t, cudaStream_t) noexcept nogil>__cudensitymatStateAccumulationCompute)(
+        handle, accumulation, stateIn, stateOut, scalingCoefficients, workspace, stream)
+
+
+cdef cudensitymatStatus_t _cudensitymatCreateStateNorm(const cudensitymatHandle_t handle, cudensitymatStateNorm_t* norm) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatCreateStateNorm
+    _check_or_init_cudensitymat()
+    if __cudensitymatCreateStateNorm == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatCreateStateNorm is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateNorm_t*) noexcept nogil>__cudensitymatCreateStateNorm)(
+        handle, norm)
+
+
+cdef cudensitymatStatus_t _cudensitymatDestroyStateNorm(cudensitymatStateNorm_t norm) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatDestroyStateNorm
+    _check_or_init_cudensitymat()
+    if __cudensitymatDestroyStateNorm == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatDestroyStateNorm is not found")
+    return (<cudensitymatStatus_t (*)(cudensitymatStateNorm_t) noexcept nogil>__cudensitymatDestroyStateNorm)(
+        norm)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateNormPrepare(const cudensitymatHandle_t handle, cudensitymatStateNorm_t norm, const cudensitymatState_t state, cudensitymatComputeType_t computeType, size_t workspaceSizeLimit, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateNormPrepare
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateNormPrepare == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateNormPrepare is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateNorm_t, const cudensitymatState_t, cudensitymatComputeType_t, size_t, cudensitymatWorkspaceDescriptor_t, cudaStream_t) noexcept nogil>__cudensitymatStateNormPrepare)(
+        handle, norm, state, computeType, workspaceSizeLimit, workspace, stream)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateNormCompute(const cudensitymatHandle_t handle, cudensitymatStateNorm_t norm, const cudensitymatState_t state, void* normValue, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateNormCompute
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateNormCompute == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateNormCompute is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateNorm_t, const cudensitymatState_t, void*, cudensitymatWorkspaceDescriptor_t, cudaStream_t) noexcept nogil>__cudensitymatStateNormCompute)(
+        handle, norm, state, normValue, workspace, stream)
+
+
+cdef cudensitymatStatus_t _cudensitymatCreateStateTrace(const cudensitymatHandle_t handle, cudensitymatStateTrace_t* trace) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatCreateStateTrace
+    _check_or_init_cudensitymat()
+    if __cudensitymatCreateStateTrace == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatCreateStateTrace is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateTrace_t*) noexcept nogil>__cudensitymatCreateStateTrace)(
+        handle, trace)
+
+
+cdef cudensitymatStatus_t _cudensitymatDestroyStateTrace(cudensitymatStateTrace_t trace) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatDestroyStateTrace
+    _check_or_init_cudensitymat()
+    if __cudensitymatDestroyStateTrace == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatDestroyStateTrace is not found")
+    return (<cudensitymatStatus_t (*)(cudensitymatStateTrace_t) noexcept nogil>__cudensitymatDestroyStateTrace)(
+        trace)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateTracePrepare(const cudensitymatHandle_t handle, cudensitymatStateTrace_t trace, const cudensitymatState_t state, cudensitymatComputeType_t computeType, size_t workspaceSizeLimit, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateTracePrepare
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateTracePrepare == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateTracePrepare is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateTrace_t, const cudensitymatState_t, cudensitymatComputeType_t, size_t, cudensitymatWorkspaceDescriptor_t, cudaStream_t) noexcept nogil>__cudensitymatStateTracePrepare)(
+        handle, trace, state, computeType, workspaceSizeLimit, workspace, stream)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateTraceCompute(const cudensitymatHandle_t handle, cudensitymatStateTrace_t trace, const cudensitymatState_t state, void* traceValue, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateTraceCompute
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateTraceCompute == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateTraceCompute is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateTrace_t, const cudensitymatState_t, void*, cudensitymatWorkspaceDescriptor_t, cudaStream_t) noexcept nogil>__cudensitymatStateTraceCompute)(
+        handle, trace, state, traceValue, workspace, stream)
+
+
+cdef cudensitymatStatus_t _cudensitymatCreateStateInnerProduct(const cudensitymatHandle_t handle, cudensitymatStateInnerProduct_t* innerProduct) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatCreateStateInnerProduct
+    _check_or_init_cudensitymat()
+    if __cudensitymatCreateStateInnerProduct == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatCreateStateInnerProduct is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateInnerProduct_t*) noexcept nogil>__cudensitymatCreateStateInnerProduct)(
+        handle, innerProduct)
+
+
+cdef cudensitymatStatus_t _cudensitymatDestroyStateInnerProduct(cudensitymatStateInnerProduct_t innerProduct) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatDestroyStateInnerProduct
+    _check_or_init_cudensitymat()
+    if __cudensitymatDestroyStateInnerProduct == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatDestroyStateInnerProduct is not found")
+    return (<cudensitymatStatus_t (*)(cudensitymatStateInnerProduct_t) noexcept nogil>__cudensitymatDestroyStateInnerProduct)(
+        innerProduct)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateInnerProductPrepare(const cudensitymatHandle_t handle, cudensitymatStateInnerProduct_t innerProduct, const cudensitymatState_t stateLeft, const cudensitymatState_t stateRight, cudensitymatComputeType_t computeType, size_t workspaceSizeLimit, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateInnerProductPrepare
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateInnerProductPrepare == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateInnerProductPrepare is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateInnerProduct_t, const cudensitymatState_t, const cudensitymatState_t, cudensitymatComputeType_t, size_t, cudensitymatWorkspaceDescriptor_t, cudaStream_t) noexcept nogil>__cudensitymatStateInnerProductPrepare)(
+        handle, innerProduct, stateLeft, stateRight, computeType, workspaceSizeLimit, workspace, stream)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateInnerProductCompute(const cudensitymatHandle_t handle, cudensitymatStateInnerProduct_t innerProduct, const cudensitymatState_t stateLeft, const cudensitymatState_t stateRight, void* innerProductValue, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateInnerProductCompute
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateInnerProductCompute == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateInnerProductCompute is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateInnerProduct_t, const cudensitymatState_t, const cudensitymatState_t, void*, cudensitymatWorkspaceDescriptor_t, cudaStream_t) noexcept nogil>__cudensitymatStateInnerProductCompute)(
+        handle, innerProduct, stateLeft, stateRight, innerProductValue, workspace, stream)
+
+
+cdef cudensitymatStatus_t _cudensitymatCreateStateScaling(const cudensitymatHandle_t handle, cudensitymatStateScaling_t* scaling) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatCreateStateScaling
+    _check_or_init_cudensitymat()
+    if __cudensitymatCreateStateScaling == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatCreateStateScaling is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateScaling_t*) noexcept nogil>__cudensitymatCreateStateScaling)(
+        handle, scaling)
+
+
+cdef cudensitymatStatus_t _cudensitymatDestroyStateScaling(cudensitymatStateScaling_t scaling) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatDestroyStateScaling
+    _check_or_init_cudensitymat()
+    if __cudensitymatDestroyStateScaling == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatDestroyStateScaling is not found")
+    return (<cudensitymatStatus_t (*)(cudensitymatStateScaling_t) noexcept nogil>__cudensitymatDestroyStateScaling)(
+        scaling)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateScalingPrepare(const cudensitymatHandle_t handle, cudensitymatStateScaling_t scaling, const cudensitymatState_t state, cudensitymatComputeType_t computeType, size_t workspaceSizeLimit, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateScalingPrepare
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateScalingPrepare == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateScalingPrepare is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateScaling_t, const cudensitymatState_t, cudensitymatComputeType_t, size_t, cudensitymatWorkspaceDescriptor_t, cudaStream_t) noexcept nogil>__cudensitymatStateScalingPrepare)(
+        handle, scaling, state, computeType, workspaceSizeLimit, workspace, stream)
+
+
+cdef cudensitymatStatus_t _cudensitymatStateScalingCompute(const cudensitymatHandle_t handle, cudensitymatStateScaling_t scaling, cudensitymatState_t state, const void* scalingCoefficients, cudensitymatWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUDENSITYMATSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cudensitymatStateScalingCompute
+    _check_or_init_cudensitymat()
+    if __cudensitymatStateScalingCompute == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cudensitymatStateScalingCompute is not found")
+    return (<cudensitymatStatus_t (*)(const cudensitymatHandle_t, cudensitymatStateScaling_t, cudensitymatState_t, const void*, cudensitymatWorkspaceDescriptor_t, cudaStream_t) noexcept nogil>__cudensitymatStateScalingCompute)(
+        handle, scaling, state, scalingCoefficients, workspace, stream)

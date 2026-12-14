@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -325,11 +324,17 @@ class OperatorTerm:
         Append an elementary or matrix product to an operator term.
 
         Args:
-            op_prod: Product of elementary or matrix operators to be appended.
-            modes: Modes acted on by the operator product.
-            conjs: Conjugations in the operator product. Only applies to MatrixOperators.
-            duals: Dualities of the operator product.
-            coeff: Non-batched coefficient or batched coefficients of the operator product.
+            op_prod: Product of elementary or matrix operators to be appended. All operators of
+                the product must be of the same class. An empty product denotes the identity.
+            modes: Modes acted on by the operator product, one per mode of each elementary
+                operator. Required for elementary operator products and not accepted for matrix
+                operator products, which act on all modes.
+            conjs: Conjugations in the operator product, one per matrix operator. Only accepted
+                for matrix operator products. Defaults to no conjugation.
+            duals: Dualities of the operator product, one per mode for elementary operator products
+                and one per matrix operator for matrix operator products. Defaults to all ``False``.
+            coeff: Non-batched coefficient or batched coefficients (a 1-D ``complex128`` array with
+                one entry per batch element) of the operator product.
         """
         if self._ptr is not None or self._consumed:
             raise RuntimeError("Cannot modify operator term after it has been used in an operator action.")
@@ -983,7 +988,7 @@ class OperatorTerm:
     def _reset_handles(self) -> None:
         """
         Clear the cuDensityMat handle state (own and cascading to base ops) so _create rebuilds
-        it for a new batch size. The coefficient-pointer lists are reassigned to fresh placeholder
+        it. The coefficient-pointer lists are reassigned to fresh placeholder
         lists (not mutated in place): pytree copies share these list objects, so in-place mutation
         by a later _create would corrupt another copy's handles.
         """

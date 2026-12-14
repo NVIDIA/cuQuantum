@@ -1,13 +1,14 @@
-# Copyright (c) 2021-2023, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import logging
 
 import pytest
+from nvmath import BaseCUDAMemoryManager, MemoryPointer
 
-from cuquantum import ComputeType, BaseCUDAMemoryManager, MemoryPointer
+from cuquantum import ComputeType
 from cuquantum.bindings import cutensornet as cutn
+from cuquantum.tensornet import ExecutionCUDA
 from cuquantum.tensornet import NetworkOptions
 from cuquantum.tensornet import OptimizerInfo
 from cuquantum.tensornet import OptimizerOptions
@@ -24,6 +25,14 @@ class _OptionsBase:
         return self.options_type(**options)
 
 
+class TestExecutionCUDA(_OptionsBase):
+
+    options_type = ExecutionCUDA
+
+    def test_device_id(self):
+        self.create_options({'device_id': 0})
+
+
 class TestNetworkOptions(_OptionsBase):
 
     options_type = NetworkOptions
@@ -35,7 +44,8 @@ class TestNetworkOptions(_OptionsBase):
         self.create_options({'compute_type': compute_type})
 
     def test_device_id(self):
-        self.create_options({'device_id': 0})
+        with pytest.warns(FutureWarning, match="device_id is deprecated"):
+            self.create_options({'device_id': 0})
 
     def test_handle(self):
         handle = 10000
@@ -79,10 +89,23 @@ class TestOptimizerOptions(_OptionsBase):
     def test_threads(self):
         self.create_options({'threads': 8})
 
+    def test_threads_below_one_deprecated(self):
+        with pytest.warns(FutureWarning, match="explicit value below 1 will raise"):
+            self.create_options({'threads': 0})
+
     def test_path(self):
         self.create_options({'path': {"num_partitions": 100}})
         self.create_options({
             'path': PathFinderOptions(**{"num_partitions": 100}),
+        })
+
+    @pytest.mark.parametrize(
+        'partitioner', [p for p in cutn.GraphPartitioner]
+    )
+    def test_path_partitioner(self, partitioner):
+        self.create_options({'path': {"partitioner": partitioner}})
+        self.create_options({
+            'path': PathFinderOptions(partitioner=partitioner),
         })
 
     def test_slicing(self):
@@ -145,6 +168,12 @@ class TestPathFinderOptions(_OptionsBase):
     )
     def test_algorithm(self, algorithm):
         self.create_options({"algorithm": algorithm})
+
+    @pytest.mark.parametrize(
+        "partitioner", [p for p in cutn.GraphPartitioner]
+    )
+    def test_partitioner(self, partitioner):
+        self.create_options({"partitioner": partitioner})
 
     def test_imbalance_factor(self):
         self.create_options({"imbalance_factor": 1000})

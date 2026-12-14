@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -175,9 +174,21 @@ def get_ibm_heavy_hex_ising_circuit(handle, x_rotation_angle, num_trotter_steps)
 # Observable preparation
 # ========================================================================
 
-def get_pauli_string_as_packed_integers(paulis, qubits):
+# This demo back-propagates the measurement observable through the adjoint
+# circuit, so we encode that observable into our initial Pauli expansion.
+# Pauli strings are represented with "packed integers". In the CRUMB_I_X_Y_Z encoding,
+# each qubit occupies two adjacent bits holding its Pauli kind: 00=I, 01=X,
+# 10=Y, and 11=Z. One packed integer therefore holds 32 qubits. The leading
+# ceil(num_qubits/32) packed integers are data words; when their count is odd,
+# a final all-zero padding word follows. Bits beyond the last qubit must be
+# zero.
+
+PAULI_ENCODING = cupauliprop.PauliEncoding.CRUMB_I_X_Y_Z
+
+
+def get_pauli_string_as_crumb_packed_integers(paulis, qubits):
     """
-    Convert a Pauli string to packed integer representation for cuPauliProp.
+    Convert a Pauli string to crumb-packed integer representation for cuPauliProp.
     
     Args:
         paulis: List of Pauli operators (I, X, Y, Z)
@@ -189,26 +200,16 @@ def get_pauli_string_as_packed_integers(paulis, qubits):
     assert len(paulis) == len(qubits)
     assert max(qubits) < NUM_CIRCUIT_QUBITS
     
-    num_packed_ints = cupauliprop.get_num_packed_integers(NUM_CIRCUIT_QUBITS)
+    num_packed_ints = cupauliprop.get_num_packed_integers_per_pauli_string(NUM_CIRCUIT_QUBITS)
     
-    # A single Pauli string is composed of separate X and Z masks
-    out = np.zeros(num_packed_ints * 2, dtype=np.uint64)
-    x_ptr = out[:num_packed_ints]
-    z_ptr = out[num_packed_ints:]
+    out = np.zeros(num_packed_ints, dtype=np.uint64)
     
-    # Process one input (pauli, qubit) pair at a time
-    num_bits_per_packed_int = 64  # sizeof(uint64_t) * 8
-    
-    for i in range(len(qubits)):
-        int_ind = qubits[i] // num_bits_per_packed_int
-        bit_ind = qubits[i] % num_bits_per_packed_int
-        bit_mask = np.uint64(1 << bit_ind)
-        
-        # Overwrite a bit of either the X or Z masks (or both when pauli==Y)
-        if paulis[i] in [cupauliprop.PauliKind.PAULI_X, cupauliprop.PauliKind.PAULI_Y]:
-            x_ptr[int_ind] = x_ptr[int_ind] | bit_mask
-        if paulis[i] in [cupauliprop.PauliKind.PAULI_Z, cupauliprop.PauliKind.PAULI_Y]:
-            z_ptr[int_ind] = z_ptr[int_ind] | bit_mask
+    # Qubit q stores its Pauli kind in bits 2*(q%32) and 2*(q%32)+1 of
+    # packed integer q/32
+    for pauli, qubit in zip(paulis, qubits):
+        int_ind = qubit // 32
+        bit_ind = 2 * (qubit % 32)
+        out[int_ind] |= np.uint64(int(pauli)) << np.uint64(bit_ind)
     
     return out
 
@@ -258,8 +259,8 @@ def main():
         instance_mem = total_usable_mem // 3
         
         # Determine the ideal ratio between an expansion's Pauli and coef buffers
-        num_packed_ints = cupauliprop.get_num_packed_integers(NUM_CIRCUIT_QUBITS)
-        pauli_mem_per_term = 2 * num_packed_ints * 8  # 8 bytes per uint64
+        num_packed_ints = cupauliprop.get_num_packed_integers_per_pauli_string(NUM_CIRCUIT_QUBITS)
+        pauli_mem_per_term = num_packed_ints * 8  # 8 bytes per uint64
         coef_mem_per_term = 8  # sizeof(double)
         total_mem_per_term = pauli_mem_per_term + coef_mem_per_term
         
@@ -302,7 +303,7 @@ def main():
     d_out_expansion_pauli_buffer = cp.cuda.alloc(expansion_pauli_mem)
     d_out_expansion_coef_buffer = cp.cuda.alloc(expansion_coef_mem)
     
-    # Prepare the X and Z masks which encode the experimental observable Z_62,
+    # Prepare the packed Pauli string that encodes the experimental observable Z_62,
     # which has a coefficient of unity, as seen in Figure 4. b) of the IBM work.
     print("Observable: Z_62")
     num_observable_terms = 1
@@ -311,39 +312,40 @@ def main():
     observable_qubits = [62]
     
     # Create observable in host memory using numpy arrays
-    num_packed_ints = cupauliprop.get_num_packed_integers(NUM_CIRCUIT_QUBITS)
-    h_observable_pauli_buffer = np.zeros((1, num_packed_ints * 2), dtype=np.uint64, order="C")
+    num_packed_ints = cupauliprop.get_num_packed_integers_per_pauli_string(NUM_CIRCUIT_QUBITS)
+    h_observable_pauli_buffer = np.zeros((1, num_packed_ints), dtype=np.uint64, order="C")
     h_observable_coef_buffer = np.array([[observable_coef]], dtype=np.float64, order="C")
     
     # Encode the observable Pauli string into the host buffer
-    observable_packed_ints = get_pauli_string_as_packed_integers(observable_paulis, observable_qubits)
+    observable_packed_ints = get_pauli_string_as_crumb_packed_integers(
+        observable_paulis, observable_qubits)
     h_observable_pauli_buffer[0, :] = observable_packed_ints
     
     # Create a host Pauli expansion containing the observable
     h_expansion = cupauliprop.create_pauli_expansion(
-        handle, NUM_CIRCUIT_QUBITS,
+        handle, NUM_CIRCUIT_QUBITS, PAULI_ENCODING,
         h_observable_pauli_buffer.ctypes.data, h_observable_pauli_buffer.nbytes,
         h_observable_coef_buffer.ctypes.data, h_observable_coef_buffer.nbytes,
         NAME_TO_DATA_TYPE['float64'], num_observable_terms, 1, 1)
-    
-    h_observable_view = cupauliprop.pauli_expansion_get_contiguous_range(
+
+    h_observable_view = cupauliprop.pauli_expansion_create_contiguous_view(
         handle, h_expansion, 0, num_observable_terms)
-    
-    # Create two Pauli expansions on device. Because we begin from a real observable 
-    # coefficient, and our circuit is completely positive and trace preserving, it is 
-    # sufficient to use strictly real coefficients in our expansions, informing dataType 
-    # below. We indicate that the single prepared term in the input expansion is technically 
-    # unique, and the terms sorted, which permits cuPauliProp to use automatic optimisations 
+
+    # Create two Pauli expansions on device. Because we begin from a real observable
+    # coefficient, and our circuit is completely positive and trace preserving, it is
+    # sufficient to use strictly real coefficients in our expansions, informing dataType
+    # below. We indicate that the single prepared term in the input expansion is technically
+    # unique, and the terms sorted, which permits cuPauliProp to use automatic optimisations
     # during simulation.
-    
+
     in_expansion = cupauliprop.create_pauli_expansion(
-        handle, NUM_CIRCUIT_QUBITS,
+        handle, NUM_CIRCUIT_QUBITS, PAULI_ENCODING,
         d_in_expansion_pauli_buffer.ptr, expansion_pauli_mem,
         d_in_expansion_coef_buffer.ptr, expansion_coef_mem,
         NAME_TO_DATA_TYPE['float64'], 0, 0, 0)
-    
+
     out_expansion = cupauliprop.create_pauli_expansion(
-        handle, NUM_CIRCUIT_QUBITS,
+        handle, NUM_CIRCUIT_QUBITS, PAULI_ENCODING,
         d_out_expansion_pauli_buffer.ptr, expansion_pauli_mem,
         d_out_expansion_coef_buffer.ptr, expansion_coef_mem,
         NAME_TO_DATA_TYPE['float64'], 0, 0, 0)
@@ -435,7 +437,7 @@ def main():
     # ========================================================================
     
     # We now simulate the observable operator being back-propagated through the
-    # adjoint circuit, mapping the input expansion (initialised to Z_62) to a
+    # adjoint circuit, mapping the input expansion (initialized to Z_62) to a
     # final output expansion containing many weighted Pauli strings. We use the
     # heavy-hex fixed-angle Ising circuit with 20 total repetitions, fixing the
     # angle of the X rotation gates to PI/4. Our simulation therefore corresponds
@@ -471,7 +473,7 @@ def main():
         # contained terms. For very large systems, we may have alternatively
         # chosen a smaller view of the partial state to work around memory limits.
         num_expansion_terms = cupauliprop.pauli_expansion_get_num_terms(handle, in_expansion)
-        in_view = cupauliprop.pauli_expansion_get_contiguous_range(
+        in_view = cupauliprop.pauli_expansion_create_contiguous_view(
             handle, in_expansion, 0, num_expansion_terms)
         
         # Track the intermediate expansion size, for our curiousity
@@ -484,7 +486,7 @@ def main():
         # Check the expansion and workspace memories needed to apply the current gate
         req_expansion_pauli_mem, req_expansion_coef_mem = \
             cupauliprop.pauli_expansion_view_prepare_operator_application(
-                handle, in_view, gate, make_sorted, keep_duplicates,
+                handle, in_view, gate, adjoint, make_sorted, keep_duplicates,
                 num_passed_trunc_strats, truncation_strategies if num_passed_trunc_strats > 0 else None,
                 workspace_mem, workspace)
         
@@ -539,7 +541,7 @@ def main():
     
     # Obtain a view of the full output expansion (we'll free it in 'Clean up')
     num_out_terms = cupauliprop.pauli_expansion_get_num_terms(handle, out_expansion)
-    out_view = cupauliprop.pauli_expansion_get_contiguous_range(
+    out_view = cupauliprop.pauli_expansion_create_contiguous_view(
         handle, out_expansion, 0, num_out_terms)
     
     # Check that the existing workspace memory is sufficient to compute the trace

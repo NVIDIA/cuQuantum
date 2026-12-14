@@ -1,5 +1,4 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -13,7 +12,9 @@ from dataclasses import dataclass, field
 @dataclass
 class SimplifierConfig:
     """
-    Configuration for the operator-product simplification passes run at compile time.
+    Configuration for the operator-product simplification passes of an :class:`Operator` (see its
+    ``simplify`` argument), which run when ``operator_action`` is first called on the operator
+    (at tracing time under ``jax.jit``).
 
     Each field holds one condition callable per simplification layer. An empty tuple
     disables the pass; ``None`` at position ``i`` skips the pass for layer ``i``. The
@@ -29,22 +30,28 @@ class SimplifierConfig:
             (``len(modes_duals_dst) > 1``): the merge folds the source only into
             ``modes_duals_dst``'s first base operator, so approving a multi-base-op
             destination would discard the rest of it. ``default_sum_cond`` enforces this by
-            construction; a custom condition must too, or ``_sum_simplify`` raises
+            construction; a custom condition must too, or the simplification may raise
             ``ValueError``.
 
     Examples:
-        Enable both passes with their defaults::
+        Enable both passes with their defaults:
+
+        .. code-block:: python
 
             Operator(dims, simplify=True)
 
-        Disable the sum pass but keep the default kron pass::
+        Disable the sum pass but keep the default kron pass:
+
+        .. code-block:: python
 
             Operator(dims, simplify=SimplifierConfig(sum_cond=()))
 
         Loosen the kron pass to merge base operators spanning up to 3 modes instead of
         the default cap of 2 (``default_kron_cond``'s cap is not itself parametrized, so
         widening it means writing the condition, mirroring ``default_kron_cond`` but with
-        the cap raised)::
+        the cap raised):
+
+        .. code-block:: python
 
             def kron_cond_up_to_3_modes(modes_duals):
                 combined = set(modes_duals[0]) | set(modes_duals[-1])
@@ -57,7 +64,9 @@ class SimplifierConfig:
         A custom sum_cond stricter than the default: only absorb a source product whose
         combined mode-dual footprint exactly matches the destination's, rather than merely
         being contained in it (still respects the single-base-op-destination invariant
-        above)::
+        above):
+
+        .. code-block:: python
 
             def sum_cond_exact_match(modes_duals_src, modes_duals_dst):
                 if len(modes_duals_dst) > 1:  # required: see the invariant above

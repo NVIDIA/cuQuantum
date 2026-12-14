@@ -60,6 +60,7 @@ void prepareSingleOperatorApplication(
   cupaulipropHandle_t handle,
   cupaulipropPauliExpansionView_t inView,
   cupaulipropQuantumOperator_t gate,
+  int32_t adjoint,
   cupaulipropWorkspaceDescriptor_t workspace,
   void* d_workspaceBuffer,
   size_t pauliBufferSize,
@@ -74,7 +75,7 @@ void prepareSingleOperatorApplication(
   int64_t requiredPauliSize;
   int64_t requiredCoefSize;
   HANDLE_CUPP_ERROR( cupaulipropPauliExpansionViewPrepareOperatorApplication(
-    handle, inView, gate,
+    handle, inView, gate, adjoint,
     sortOrder, keepDuplicates, numTruncationStrategies, truncationStrategies,
     workspaceBufferSize, &requiredPauliSize, &requiredCoefSize, workspace) );
 
@@ -272,13 +273,13 @@ void growExpansionViaRandomRotations(
   while (numTerms < targetNumTerms) {
 
     cupaulipropPauliExpansionView_t inView;
-    HANDLE_CUPP_ERROR( cupaulipropPauliExpansionGetContiguousRange(
+    HANDLE_CUPP_ERROR( cupaulipropPauliExpansionCreateContiguousView(
       handle, inOutExpansion, 0, numTerms, &inView) );
 
     cupaulipropQuantumOperator_t gate = createRandomPauliRotationGate(handle, rng, numQubits);
 
     prepareSingleOperatorApplication(
-      handle, inView, gate,
+      handle, inView, gate, takeAdjoint,
       workspace, d_workspaceBuffer,
       pauliBufferSize, coefBufferSize, workspaceBufferSize,
       sortOrder, keepDuplicates, numTruncationStrategies, truncationStrategies);

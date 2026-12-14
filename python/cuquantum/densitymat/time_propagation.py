@@ -1,5 +1,4 @@
-# Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Time propagation of quantum states."""
@@ -18,7 +17,7 @@ from nvmath.internal.tensor_wrapper import wrap_operand
 from cuquantum.bindings import cudensitymat as cudm
 from .operators import Operator, _handle_callback_params
 from .state import State
-from .svd import SVDConfig, _build_svd_config_handle
+from .svd import SVDConfig, _as_svd_config, _build_svd_config_handle
 from .work_stream import WorkStream
 from ._internal import utils
 from ._internal.utils import (
@@ -27,7 +26,7 @@ from ._internal.utils import (
     resolve_enum as _resolve_enum,
     set_config_attribute as _set_config_attribute,
 )
-from ._internal.typemaps import CUDENSITYMAT_COMPUTE_TYPE_MAP
+from ._internal.typemaps import ComputeTypeLike, effective_compute_type, resolve_compute_type
 
 
 __all__ = [
@@ -56,11 +55,12 @@ class TimePropagationApproachKrylovConfig:
 
     Args:
         tolerance: Convergence tolerance. Defaults to ``0`` when ``None``,
-            resolved to machine epsilon of the compute precision.
+            resolved to machine epsilon of the quantum state data type.
         max_dim: Maximum Krylov subspace dimension. Defaults to ``30`` when ``None``.
-        min_beta: Minimum beta to proceed with expansion. Defaults to ``0``
-            when ``None``, resolved to machine epsilon of the compute
-            precision.
+        min_beta: Minimum beta before Krylov residual normalization. The
+            effective threshold is the largest of the configured value, the
+            machine epsilon of the state data type, and ``1e-10``. Defaults to
+            ``0`` when ``None``.
         adaptive_step_size: Enable adaptive step size control (``0`` =
             disabled, ``1`` = enabled). Defaults to ``1`` (enabled) when
             ``None``.
@@ -76,16 +76,21 @@ class TDVPConfig:
     """Configuration for TDVP (Time-Dependent Variational Principle) split propagation.
 
     Args:
-        order: Order of TDVP sweeps (``2`` or ``4``). Defaults to ``2`` when
-            ``None``.
+        order: Order of TDVP sweeps. Only ``2`` is currently supported; other
+            values are rejected when the time propagation is prepared. Defaults
+            to ``2`` when ``None``.
         num_sites: Number of sites swept per local update. ``1`` for 1-site
-            TDVP, ``2`` for 2-site TDVP. Defaults to ``1`` when ``None``.
+            TDVP, ``2`` for 2-site TDVP. Defaults to ``1`` when ``None``. The
+            2-site update currently supports ``complex128`` only.
         svd_config: SVD truncation policy for the 2-site sweep
-            (:class:`SVDConfig`).
+            (:class:`SVDConfig`, or a ``dict`` of its fields).
     """
     order: Optional[int] = None
     num_sites: Optional[int] = None
     svd_config: Optional[SVDConfig] = None
+
+    def __post_init__(self) -> None:
+        self.svd_config = _as_svd_config(self.svd_config, "TDVPConfig")
 
 
 # ---------------------------------------------------------------------------
@@ -98,12 +103,25 @@ class TimePropagation:
 
     Time propagation of a quantum state under the action of an operator.
 
-    The propagation advances pure states according to the Schrodinger equation and
-    mixed states according to the Liouvillian equation.
+    The propagation advances a pure state according to the Schrodinger equation
+    ``d psi / dt = -i H psi``, where ``H`` is the operator.
+
+    .. note::
+        Currently, time propagation supports only non-batched :class:`MPSPureState` states with at least two sites
+        and data type ``complex64`` or ``complex128`` (``complex128`` for 2-site TDVP), propagated by TDVP
+        (``scope="split"``, ``approach="krylov"``) on a single process. The input and output states must have the
+        same maximum bond dimensions. The operator must consist of products of one to four
+        :class:`MatrixProductOperator` instances (see :func:`mpo_product`) appended to the :class:`Operator` with
+        duality ``False``, and it must be Hermitian. Dense states are rejected when the time propagation is prepared.
+
+    .. note::
+        Use one :class:`TimePropagation` object per operator, state shape, and compute type.
 
     Args:
         operator: The :class:`Operator` governing the time evolution.
-        is_hermitian: Whether the operator is Hermitian.
+        is_hermitian: Whether the operator is Hermitian. Only Hermitian operators are supported: ``False`` is
+            rejected when the time propagation is first prepared, and ``True`` is trusted (the Hermiticity of the
+            operator is not verified).
         scope: Propagation scope. Accepts ``"split"`` or
             a ``cudm.TimePropagationScopeKind`` enum value.
         approach: Propagation approach. Accepts ``"krylov"`` or
@@ -181,7 +199,13 @@ class TimePropagation:
         """
         Update the propagation configuration.
 
-        :meth:`prepare` must be invoked before the next :meth:`compute` call.
+        Applying configuration to an instantiated native object invalidates its
+        native preparation. Before the first WorkStream association, call
+        :meth:`prepare` explicitly. After a WorkStream is associated, the
+        high-level :meth:`compute` method automatically calls :meth:`prepare`
+        before native Compute; calling :meth:`prepare` explicitly remains
+        supported. A raw native Compute still requires a successful native
+        Prepare after Configure.
 
         Args:
             scope_config: Scope-specific configuration (:class:`TDVPConfig`).
@@ -238,13 +262,9 @@ class TimePropagation:
                             handle, tdvp_ptr, enum_val, value,
                         )
                 # SVDConfig nested attach 
-                if self._scope_config.svd_config is not None:
-                    if not isinstance(self._scope_config.svd_config, SVDConfig):
-                        raise TypeError(
-                            f"TDVPConfig.svd_config must be an SVDConfig instance, got "
-                            f"{type(self._scope_config.svd_config).__name__}."
-                        )
-                    svd_ptr = _build_svd_config_handle(handle, self._scope_config.svd_config)
+                svd_config = _as_svd_config(self._scope_config.svd_config, "TDVPConfig")
+                if svd_config is not None:
+                    svd_ptr = _build_svd_config_handle(handle, svd_config)
                     try:
                         _set_config_attribute(
                             cudm.time_propagation_scope_split_tdvp_config_set_attribute,
@@ -339,7 +359,7 @@ class TimePropagation:
         ctx: WorkStream,
         state_in: State,
         state_out: State,
-        compute_type: Optional[str] = None,
+        compute_type: Optional[ComputeTypeLike] = None,
     ) -> None:
         """
         Prepare the time propagation for computation.
@@ -347,10 +367,13 @@ class TimePropagation:
         Args:
             ctx: Library context containing workspace, stream and other configuration.
             state_in: Representative input quantum state.
-            state_out: Representative output quantum state.
-            compute_type: CUDA compute type string (e.g. ``"complex128"``).
-                Defaults to ``ctx.compute_type`` when set, otherwise to the
-                operator's dtype.
+            state_out: Representative output quantum state, with the same Hilbert space dimensions, data type, and
+                maximum bond dimensions (``bond_dims``) as ``state_in``.
+            compute_type: The compute type (see :meth:`Operator.prepare_action`). ``None`` or ``COMPUTE_DEFAULT``
+                (default) select the default compute type of the data type of the operator. The time propagation
+                of matrix product states honors ``COMPUTE_32F`` and ``COMPUTE_9X16BF`` for single precision,
+                ``COMPUTE_64F`` and ``COMPUTE_64F_FIXEDPOINT_EMULATED`` for double precision (the emulated compute types from Hopper
+                on), and uses the default compute type of the data type otherwise (see :class:`WorkStream`).
         """
         if not self._valid_state:
             self._maybe_instantiate(ctx)
@@ -375,21 +398,20 @@ class TimePropagation:
                 f"and output State, {state_out.hilbert_space_dims}, do not match."
             )
 
-        default_compute_type = (
-            self._ctx.compute_type if self._ctx.compute_type is not None else self.operator.dtype
-        )
-        self._current_compute_type = compute_type if compute_type else default_compute_type
+        compute_type = effective_compute_type(compute_type, self.operator.dtype)
+        resolved_compute_type = resolve_compute_type(compute_type, self.operator.dtype)  # validated before the preparation
 
         cudm.time_propagation_prepare(
             self._ctx._handle._validated_ptr,
             self._ptr,
             state_in._validated_ptr,
             state_out._validated_ptr,
-            CUDENSITYMAT_COMPUTE_TYPE_MAP[self._current_compute_type],
+            resolved_compute_type,
             self._ctx._memory_limit,
             self._ctx._validated_ptr,
             0,
         )
+        self._current_compute_type = compute_type  # recorded after a successful preparation
         self._work_size, _ = self._ctx._update_required_size_upper_bound()
 
     # ------------------------------------------------------------------
@@ -407,14 +429,28 @@ class TimePropagation:
         """
         Compute the time propagation of a quantum state.
 
+        The output state is ``exp(-i H dt)`` applied to the input state, approximated by TDVP. A real ``dt``
+        propagates in real time; ``dt = -1j * tau`` propagates in imaginary time, applying ``exp(-tau H)``,
+        which does not preserve the norm of the state.
+
+        This high-level method automatically calls :meth:`prepare` with the
+        existing WorkStream before dispatching native Compute, including after
+        :meth:`configure` invalidates native preparation. Explicit
+        :meth:`prepare` calls remain supported. This automation does not apply
+        to raw native Compute, which requires a successful native Prepare after
+        Configure.
+
         Args:
             dt: Time step. Accepts a real ``float``, a ``complex`` number, or a
                 ``(real, imag)`` tuple. The real and imaginary parts are passed
                 separately to the C API.
             t: Current time value passed to all callback functions.
-            params: Additional callback parameters. Element type must be ``float64``.
+            params: Additional callback parameters: ``None``, a sequence of floats, or a
+                2-dimensional ``float64`` array of shape ``(num_params, batch_size)``.
             state_in: Input quantum state.
-            state_out: Output quantum state (will be overwritten with propagated result).
+            state_out: Output quantum state (will be overwritten with propagated result), with the same Hilbert space
+                dimensions, data type, and maximum bond dimensions (``bond_dims``) as ``state_in``. It may be
+                ``state_in`` (in-place propagation).
         """
         if self._ctx is None:
             raise RuntimeError(

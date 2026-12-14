@@ -1,8 +1,7 @@
-# Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 25.11.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 25.11.0 to 26.12.0. Do not modify it directly.
 
 
 # <<<< PREAMBLE CONTENT >>>>
@@ -50,6 +49,7 @@ ctypedef enum custabilizerCircuitAttributes_t "custabilizerCircuitAttributes_t":
     CUSTABILIZER_CIRCUIT_NUM_LEAKAGE_INSTRUCTIONS "CUSTABILIZER_CIRCUIT_NUM_LEAKAGE_INSTRUCTIONS" = 8
     CUSTABILIZER_CIRCUIT_NUM_LEAKAGE_READOUTS "CUSTABILIZER_CIRCUIT_NUM_LEAKAGE_READOUTS" = 9
     CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS "CUSTABILIZER_CIRCUIT_NUM_MEASUREMENT_BITS" = 10
+    CUSTABILIZER_CIRCUIT_NUM_LOSS_INSTRUCTIONS "CUSTABILIZER_CIRCUIT_NUM_LOSS_INSTRUCTIONS" = 11
 
 cdef extern from *:
     """
@@ -77,7 +77,9 @@ ctypedef void* custabilizerFrameSimulator_t 'custabilizerFrameSimulator_t'
 
 ctypedef void* custabilizerHandle_t 'custabilizerHandle_t'
 
-ctypedef void* custabilizerLeakageFrameSimulator_t 'custabilizerLeakageFrameSimulator_t'    
+ctypedef void* custabilizerLeakageFrameSimulator_t 'custabilizerLeakageFrameSimulator_t'
+
+ctypedef void* custabilizerTableauEnsemble_t 'custabilizerTableauEnsemble_t'    
 
 
 ###############################################################################
@@ -103,3 +105,9 @@ cdef custabilizerStatus_t custabilizerCircuitGetAttribute(const custabilizerHand
 cdef custabilizerStatus_t custabilizerCreateLeakageFrameSimulator(const custabilizerHandle_t handle, int64_t numQubits, int64_t numShots, int64_t numMeasurements, int64_t tableStrideMajor, custabilizerLeakageFrameSimulator_t* leakageFrameSimulator) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef custabilizerStatus_t custabilizerDestroyLeakageFrameSimulator(custabilizerLeakageFrameSimulator_t leakageFrameSimulator) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil
 cdef custabilizerStatus_t custabilizerLeakageFrameSimulatorApplyCircuit(const custabilizerHandle_t handle, custabilizerLeakageFrameSimulator_t leakageFrameSimulator, const custabilizerCircuit_t circuit, int randomizeFrameAfterMeasurement, uint64_t seed, custabilizerBitInt_t* xTableDevice, custabilizerBitInt_t* zTableDevice, custabilizerBitInt_t* lTableDevice, custabilizerBitInt_t* mTableDevice, cudaStream_t stream) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef custabilizerStatus_t custabilizerCreateTableauEnsemble(const custabilizerHandle_t handle, int64_t numQubits, int64_t numTableaus, int64_t tableauStrideBytes, int64_t signStrideBytes, custabilizerTableauEnsemble_t* tableauEnsemble) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef custabilizerStatus_t custabilizerDestroyTableauEnsemble(custabilizerTableauEnsemble_t tableauEnsemble) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef custabilizerStatus_t custabilizerTableauEnsembleGetWorkspaceSize(const custabilizerHandle_t handle, const custabilizerTableauEnsemble_t tableauEnsemble, const custabilizerCircuit_t circuit, size_t* workspaceSizeBytes) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef custabilizerStatus_t custabilizerTableauEnsembleInitialize(const custabilizerHandle_t handle, custabilizerTableauEnsemble_t tableauEnsemble, const custabilizerBitInt_t* maskDevice, custabilizerBitInt_t* xTableDevice, custabilizerBitInt_t* zTableDevice, custabilizerBitInt_t* sTableDevice, custabilizerBitInt_t* lTableDevice, cudaStream_t stream) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef custabilizerStatus_t custabilizerTableauEnsembleApplyMeasurementFreeCircuit(const custabilizerHandle_t handle, custabilizerTableauEnsemble_t tableauEnsemble, const custabilizerCircuit_t circuit, uint64_t seed, custabilizerBitInt_t* maskDevice, custabilizerBitInt_t* xTableDevice, custabilizerBitInt_t* zTableDevice, custabilizerBitInt_t* sTableDevice, custabilizerBitInt_t* lTableDevice, void* workspaceDevice, size_t workspaceSizeBytes, cudaStream_t stream) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil
+cdef custabilizerStatus_t custabilizerTableauEnsembleApplyCircuit(const custabilizerHandle_t handle, custabilizerTableauEnsemble_t tableauEnsemble, const custabilizerCircuit_t circuit, uint64_t seed, custabilizerBitInt_t* maskDevice, custabilizerBitInt_t* xTableDevice, custabilizerBitInt_t* zTableDevice, custabilizerBitInt_t* sTableDevice, custabilizerBitInt_t* lTableDevice, custabilizerBitInt_t* mTableDevice, void* workspaceDevice, size_t workspaceSizeBytes, cudaStream_t stream) except?_CUSTABILIZERSTATUS_T_INTERNAL_LOADING_ERROR nogil

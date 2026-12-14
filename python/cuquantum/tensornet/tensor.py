@@ -1,5 +1,4 @@
-# Copyright (c) 2023-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -19,8 +18,10 @@ from nvmath import memory
 from nvmath.internal import utils as nvmath_utils
 
 from ..bindings import cutensornet as cutn
+from ..bindings._utils import ComputeType
 from .configuration import NetworkOptions
 from ._internal import decomposition_utils
+from ._internal.deprecation import _WarnsFutureFrozen
 
 
 @dataclass
@@ -38,6 +39,7 @@ def decompose(
     *,
     method=None,
     options=None,
+    execution=None,
     stream=None,
     return_info=False
 ):
@@ -64,6 +66,10 @@ def decompose(
         options : Specify the computational options for the decomposition as a :class:`cuquantum.cutensornet.tensor.DecompositionOptions` object.
             Alternatively, a `dict` containing the parameters for the ``DecompositionOptions`` constructor can also be provided.
             If not specified, the value will be set to the default-constructed ``DecompositionOptions``.
+        execution : CUDA execution options, provided as a :class:`cuquantum.tensornet.ExecutionCUDA` object, ``"cuda"``,
+            or a `dict` containing the parameters for the ``ExecutionCUDA`` constructor. When the operand is on the CPU,
+            ``device_id`` selects the device used for the decomposition; a GPU operand selects its own device.
+            If not specified, CUDA device 0 is used for CPU operands.
         stream: Provide the CUDA stream to use for the decomposition. Acceptable inputs include ``cudaStream_t``
             (as Python :class:`int`), :class:`cuda.core.Stream` for NumPy operands, :class:`cupy.cuda.Stream` for CuPy operands, 
             and :class:`torch.cuda.Stream` for PyTorch operands. If a stream is not provided, the current stream will be used.
@@ -251,12 +257,12 @@ def decompose(
         # wrap operands to be consistent with options.
         # options is a new instance of DecompositionOptions with all entries initialized
         wrapped_operands, options, own_handle, operands_location, stream_holder = decomposition_utils.parse_decompose_operands_options(
-                options, wrapped_operands, stream, allowed_dtype_names=decomposition_utils.DECOMPOSITION_DTYPE_NAMES)
+                options, execution, wrapped_operands, stream, allowed_dtype_names=decomposition_utils.DECOMPOSITION_DTYPE_NAMES)
         
         if options.allocator is None:
             # options is now a new instance of DecompositionOptions and we can modify it
             package = wrapped_operands[0].name
-            options.allocator = memory._MEMORY_MANAGER[package](options.device_id, logger)
+            object.__setattr__(options, 'allocator', memory._MEMORY_MANAGER[package](options.device_id, logger))
 
         handle = options.handle
         stream_ptr = stream_holder.ptr  # this exists as we always use the ExternalStream from CuPy internally...
@@ -266,6 +272,7 @@ def decompose(
             if return_info:
                 raise ValueError("``return_info`` is only supported for SVDMethod")
         elif isinstance(method, SVDMethod):
+            decomposition_utils.check_svd_compute_type(method, nvmath_utils.get_operands_dtype(wrapped_operands))
             mid_extent = max_mid_extent if method.max_extent is None else min(max_mid_extent, method.max_extent)
         else:
             raise ValueError("method must be either SVDMethod or QRMethod")
@@ -376,13 +383,13 @@ def decompose(
 
 
 @dataclass
-class QRMethod:
+class QRMethod(_WarnsFutureFrozen):
     """A data class for providing QR options to the :func:`cuquantum.cutensornet.tensor.decompose` function."""
     pass
 
 
 @dataclass
-class SVDInfo:
+class SVDInfo(_WarnsFutureFrozen):
 
     """A data class for holding information regarding SVD truncation at runtime.
 
@@ -427,7 +434,7 @@ class SVDInfo:
     
 
 @dataclass
-class SVDMethod:
+class SVDMethod(_WarnsFutureFrozen):
     """A data class for providing SVD options to the :func:`cuquantum.cutensornet.tensor.decompose` function.
 
     Attributes:
@@ -447,6 +454,12 @@ class SVDMethod:
         gesvdj_max_sweeps: The maximal number of sweeps when ``algorithm`` is set to ``"gesvdj"``. Default 0 denotes 100.
         gesvdr_oversampling: The size of oversampling when ``algorithm`` is set to ``"gesvdr"``. Default 0 denotes the lower of 4 times ``max_extent`` and the difference between full rank and ``max_extent``.
         gesvdr_niters: The number of iteration of power method when ``algorithm`` is set to ``"gesvdr"`` and the default (0) is 10.
+        compute_type (cuquantum.ComputeType): The compute type of the SVD solver: ``COMPUTE_32F`` or ``COMPUTE_9X16BF``
+            for single-precision operands, ``COMPUTE_64F`` or ``COMPUTE_64F_FIXEDPOINT_EMULATED`` for double-precision operands. If not
+            specified (or ``COMPUTE_DEFAULT``), the library default is used, currently the native compute type. Other
+            values raise ``ValueError`` when the ``SVDMethod`` is created; a compute type not supported for the data type
+            of the operands raises ``ValueError`` when the decomposition is performed. See
+            :ref:`python compute types` for the behavior of emulated compute types.
     
     .. note::
 
@@ -474,6 +487,7 @@ class SVDMethod:
     gesvdj_max_sweeps: Optional[int] = 0
     gesvdr_oversampling: Optional[int] = 0
     gesvdr_niters: Optional[int] = 0
+    compute_type: Optional[ComputeType] = None
 
     @property
     def _has_value_based_truncation(self) -> bool:
@@ -504,10 +518,19 @@ class SVDMethod:
     Discarded weight cutoff = {self.discarded_weight_cutoff}
     Singular values partition = {self.partition}
     Singular values normalization = {self.normalization}"""
+        if self.compute_type is not None:
+            s += f"""
+    Compute type = {self.compute_type.name}"""
 
         return s
     
     def __post_init__(self):
+        if self.compute_type is not None:
+            object.__setattr__(self, 'compute_type', ComputeType(self.compute_type))
+            if self.compute_type not in decomposition_utils.SVD_COMPUTE_TYPES:
+                accepted = ', '.join(t.name for t in decomposition_utils.SVD_COMPUTE_TYPES)
+                raise ValueError(f"SVD compute_type {self.compute_type.name} not supported; currently supports {accepted}")
+
         if self.algorithm not in ('gesvd', 'gesvdj', 'gesvdr', 'gesvdp'):
             raise ValueError(f"SVD algorithm {self.algorithm} not supported; currently supports gesvd, gesvdj, gesvdr, gesvdp")
         

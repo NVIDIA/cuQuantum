@@ -1,14 +1,13 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Expression parsing, validation, and collective-agreement helpers for
-distributed binary contraction."""
+"""Expression parsing helpers for the deprecated distributed binary
+contraction wrappers."""
 
 from __future__ import annotations
 
 
-from ...._internal import decomposition_utils, einsum_parser
+from ...._internal import einsum_parser
 
 
 def parse_binary_expr(expr):
@@ -32,7 +31,7 @@ def parse_binary_expr(expr):
 
     # Normalize user mode labels (which may be arbitrary hashables, e.g.
     # single characters) to ordinal int labels, the same way
-    # distributed_decompose does: fold inputs and output into one list so
+    # the decomposition parser does: fold inputs and output into one list so
     # they all get mapped through a single ordinal assignment.
     morpher = einsum_parser.select_morpher(False)
     all_modes, _, _, _, _ = einsum_parser.map_modes(
@@ -60,19 +59,3 @@ def output_global_shape(input_modes, output_modes, a_shape, b_shape) -> tuple[in
                 )
 
     return tuple(size_dict[mode] for mode in output_modes)
-
-
-def scalar_dtype_for(dtype_name: str) -> str:
-    """C/D scalar dtype for alpha/beta, following cuTENSOR scalar rules.
-
-    Restricted to the dtypes distributed_decompose/contraction support
-    (float32, float64, complex64, complex128), for which the scalar type
-    always equals the data type (unlike float16/bfloat16, whose scalar type
-    is float32 -- not reachable here).
-    """
-    if dtype_name not in decomposition_utils.DECOMPOSITION_DTYPE_NAMES:
-        raise TypeError(
-            f"DistributedBinaryContraction does not support dtype {dtype_name!r}; "
-            f"expected one of {decomposition_utils.DECOMPOSITION_DTYPE_NAMES}"
-        )
-    return dtype_name

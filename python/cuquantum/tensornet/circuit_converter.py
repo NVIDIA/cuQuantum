@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """
@@ -16,12 +15,13 @@ import numpy as np
 from nvmath.internal import utils
 
 from ._internal import circuit_converter_utils as circ_utils
+from ._internal.deprecation import _WarnsFutureFrozen
 from ._internal.helpers import get_auto_backend, get_dtype_name, _get_backend_asarray_func
 
 EMPTY_DICT = circ_utils.EMPTY_DICT
 
 @dataclass
-class CirqParserOptions:
+class CirqParserOptions(_WarnsFutureFrozen):
     """
     A data class for providing Cirq parser options to the :class:`CircuitToEinsum` class.
 
@@ -37,7 +37,7 @@ class CirqParserOptions:
 
 
 @dataclass
-class QiskitParserOptions:
+class QiskitParserOptions(_WarnsFutureFrozen):
     """
     A data class for providing Qiskit parser options to the :class:`CircuitToEinsum` class.
 
@@ -369,7 +369,7 @@ class CircuitToEinsum:
             For example, if where = (:math:`a, b`), the mode labels for the reduced density matrix would be (:math:`a, b, a^{\prime}, b^{\prime}`).
             With ``diagonal=True`` the output carries only the ket modes (e.g. (:math:`a, b`)), holding the diagonal entries.
         
-        .. seealso:: `unitary reverse lightcone cancellation <https://quimb.readthedocs.io/en/latest/tensor-circuit.html#Unitary-Reverse-Lightcone-Cancellation>`_
+        .. seealso:: `unitary reverse lightcone cancellation <https://quimb.readthedocs.io/en/latest/circuit/circuit.html#unitary-reverse-lightcone-cancellation>`_
         """
         if self.is_mixed:
             expression, operands = self._build_mixed_tn(where, fixed=fixed, lightcone=lightcone)
@@ -460,7 +460,7 @@ class CircuitToEinsum:
 
             This is functionally equivalent to :meth:`reduced_density_matrix` with ``diagonal=True``.
          
-        .. seealso:: `unitary reverse lightcone cancellation <https://quimb.readthedocs.io/en/latest/tensor-circuit.html#Unitary-Reverse-Lightcone-Cancellation>`_
+        .. seealso:: `unitary reverse lightcone cancellation <https://quimb.readthedocs.io/en/latest/circuit/circuit.html#unitary-reverse-lightcone-cancellation>`_
         """
         return self.reduced_density_matrix(where, fixed=fixed, lightcone=lightcone, diagonal=True)
 
@@ -499,7 +499,7 @@ class CircuitToEinsum:
 
             When the underlying dtype is real, Pauli Y operator is not supported.
 
-        .. seealso:: `unitary reverse lightcone cancellation <https://quimb.readthedocs.io/en/latest/tensor-circuit.html#Unitary-Reverse-Lightcone-Cancellation>`_
+        .. seealso:: `unitary reverse lightcone cancellation <https://quimb.readthedocs.io/en/latest/circuit/circuit.html#unitary-reverse-lightcone-cancellation>`_
         """
         if isinstance(pauli_string, collections.abc.Sequence):
             if len(pauli_string) != self.n_qubits:

@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2025, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """ Interface for pluggable memory handlers.
@@ -7,7 +6,22 @@
 
 __all__ = ['BaseCUDAMemoryManager', 'MemoryPointer', 'MemoryLimitExceeded']
 
-from nvmath.memory import BaseCUDAMemoryManager, MemoryPointer
+import warnings
+
+import nvmath.memory
+
+_DEPRECATED_NVMATH_ATTRS = frozenset({'BaseCUDAMemoryManager', 'MemoryPointer'})
+
+
+def __getattr__(name):
+    if name in _DEPRECATED_NVMATH_ATTRS:
+        warnings.warn(
+            f"cuquantum.memory.{name} is deprecated and will be removed in a future release; use nvmath.{name} instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return getattr(nvmath.memory, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class MemoryLimitExceeded(MemoryError):

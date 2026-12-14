@@ -1,5 +1,4 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """SVD truncation configuration shared by 2-site TDVP and 2-site DMRG."""
@@ -24,7 +23,9 @@ class SVDConfig:
         rel_cutoff: Relative cutoff. Defaults to ``1e-14``.
         discarded_weight_cutoff: Discarded-weight cutoff. Defaults to ``0.0``.
         max_extent: Maximum number of singular values retained; ``0`` means no limit
-            (truncation governed by the cutoffs). Defaults to ``0``.
+            (truncation governed by the cutoffs). Defaults to ``0``. For 2-site TDVP and
+            2-site ground-state DMRG, a nonzero value below a current bond extent of the
+            state is rejected when the computation is prepared.
     """
     abs_cutoff: Optional[float] = None
     rel_cutoff: Optional[float] = None
@@ -38,6 +39,18 @@ _SVD_FIELDS = (
     ("discarded_weight_cutoff", cudm.SVDConfigAttribute.DISCARDED_WEIGHT_CUTOFF),
     ("max_extent", cudm.SVDConfigAttribute.MAX_EXTENT),
 )
+
+
+def _as_svd_config(value, owner: str) -> Optional[SVDConfig]:
+    """Return ``value`` as an :class:`SVDConfig`: ``None`` and instances pass through, a ``dict`` of its fields
+    is converted, and any other type raises ``TypeError`` naming the ``svd_config`` field of ``owner``."""
+    if value is None or isinstance(value, SVDConfig):
+        return value
+    if isinstance(value, dict):
+        return SVDConfig(**value)
+    raise TypeError(
+        f"{owner}.svd_config must be an SVDConfig instance or a dict of its fields, got {type(value).__name__}."
+    )
 
 
 def _build_svd_config_handle(handle: int, svd_config: "SVDConfig") -> int:

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 26.09.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated with version 26.12.0. Do not modify it directly.
 
 
 
@@ -71,7 +71,7 @@ from cuda.pathfinder import load_nvidia_dynamic_lib
 
 cdef void* __cupaulipropGetVersion = NULL
 cdef void* __cupaulipropGetErrorString = NULL
-cdef void* __cupaulipropGetNumPackedIntegers = NULL
+cdef void* __cupaulipropGetNumPackedIntegersPerPauliString = NULL
 cdef void* __cupaulipropCreate = NULL
 cdef void* __cupaulipropDestroy = NULL
 cdef void* __cupaulipropResetDistributedConfiguration = NULL
@@ -83,15 +83,17 @@ cdef void* __cupaulipropWorkspaceGetMemorySize = NULL
 cdef void* __cupaulipropWorkspaceSetMemory = NULL
 cdef void* __cupaulipropWorkspaceGetMemory = NULL
 cdef void* __cupaulipropCreatePauliExpansion = NULL
+cdef void* __cupaulipropPauliExpansionPopulateFromLists = NULL
 cdef void* __cupaulipropDestroyPauliExpansion = NULL
 cdef void* __cupaulipropPauliExpansionGetStorageBuffer = NULL
 cdef void* __cupaulipropPauliExpansionGetNumQubits = NULL
+cdef void* __cupaulipropPauliExpansionGetPauliEncoding = NULL
 cdef void* __cupaulipropPauliExpansionGetNumTerms = NULL
 cdef void* __cupaulipropPauliExpansionGetDataType = NULL
 cdef void* __cupaulipropPauliExpansionGetSortOrder = NULL
 cdef void* __cupaulipropPauliExpansionIsDeduplicated = NULL
 cdef void* __cupaulipropPauliExpansionGetTerm = NULL
-cdef void* __cupaulipropPauliExpansionGetContiguousRange = NULL
+cdef void* __cupaulipropPauliExpansionCreateContiguousView = NULL
 cdef void* __cupaulipropDestroyPauliExpansionView = NULL
 cdef void* __cupaulipropPauliExpansionViewGetNumTerms = NULL
 cdef void* __cupaulipropPauliExpansionViewGetLocation = NULL
@@ -125,396 +127,80 @@ cdef void* __cupaulipropQuantumOperatorAttachCotangentBuffer = NULL
 cdef void* __cupaulipropQuantumOperatorGetCotangentBuffer = NULL
 cdef void* __cupaulipropDestroyOperator = NULL
 
+cdef enum: _cyb_cupauliprop_n_functions = 57
+cdef void** _cyb_cupauliprop_slots[_cyb_cupauliprop_n_functions]
+cdef const char* _cyb_cupauliprop_names[_cyb_cupauliprop_n_functions]
+_cyb_cupauliprop_slots[0] = &__cupaulipropGetVersion; _cyb_cupauliprop_names[0] = b'cupaulipropGetVersion'
+_cyb_cupauliprop_slots[1] = &__cupaulipropGetErrorString; _cyb_cupauliprop_names[1] = b'cupaulipropGetErrorString'
+_cyb_cupauliprop_slots[2] = &__cupaulipropGetNumPackedIntegersPerPauliString; _cyb_cupauliprop_names[2] = b'cupaulipropGetNumPackedIntegersPerPauliString'
+_cyb_cupauliprop_slots[3] = &__cupaulipropCreate; _cyb_cupauliprop_names[3] = b'cupaulipropCreate'
+_cyb_cupauliprop_slots[4] = &__cupaulipropDestroy; _cyb_cupauliprop_names[4] = b'cupaulipropDestroy'
+_cyb_cupauliprop_slots[5] = &__cupaulipropResetDistributedConfiguration; _cyb_cupauliprop_names[5] = b'cupaulipropResetDistributedConfiguration'
+_cyb_cupauliprop_slots[6] = &__cupaulipropGetNumRanks; _cyb_cupauliprop_names[6] = b'cupaulipropGetNumRanks'
+_cyb_cupauliprop_slots[7] = &__cupaulipropGetProcRank; _cyb_cupauliprop_names[7] = b'cupaulipropGetProcRank'
+_cyb_cupauliprop_slots[8] = &__cupaulipropCreateWorkspaceDescriptor; _cyb_cupauliprop_names[8] = b'cupaulipropCreateWorkspaceDescriptor'
+_cyb_cupauliprop_slots[9] = &__cupaulipropDestroyWorkspaceDescriptor; _cyb_cupauliprop_names[9] = b'cupaulipropDestroyWorkspaceDescriptor'
+_cyb_cupauliprop_slots[10] = &__cupaulipropWorkspaceGetMemorySize; _cyb_cupauliprop_names[10] = b'cupaulipropWorkspaceGetMemorySize'
+_cyb_cupauliprop_slots[11] = &__cupaulipropWorkspaceSetMemory; _cyb_cupauliprop_names[11] = b'cupaulipropWorkspaceSetMemory'
+_cyb_cupauliprop_slots[12] = &__cupaulipropWorkspaceGetMemory; _cyb_cupauliprop_names[12] = b'cupaulipropWorkspaceGetMemory'
+_cyb_cupauliprop_slots[13] = &__cupaulipropCreatePauliExpansion; _cyb_cupauliprop_names[13] = b'cupaulipropCreatePauliExpansion'
+_cyb_cupauliprop_slots[14] = &__cupaulipropPauliExpansionPopulateFromLists; _cyb_cupauliprop_names[14] = b'cupaulipropPauliExpansionPopulateFromLists'
+_cyb_cupauliprop_slots[15] = &__cupaulipropDestroyPauliExpansion; _cyb_cupauliprop_names[15] = b'cupaulipropDestroyPauliExpansion'
+_cyb_cupauliprop_slots[16] = &__cupaulipropPauliExpansionGetStorageBuffer; _cyb_cupauliprop_names[16] = b'cupaulipropPauliExpansionGetStorageBuffer'
+_cyb_cupauliprop_slots[17] = &__cupaulipropPauliExpansionGetNumQubits; _cyb_cupauliprop_names[17] = b'cupaulipropPauliExpansionGetNumQubits'
+_cyb_cupauliprop_slots[18] = &__cupaulipropPauliExpansionGetPauliEncoding; _cyb_cupauliprop_names[18] = b'cupaulipropPauliExpansionGetPauliEncoding'
+_cyb_cupauliprop_slots[19] = &__cupaulipropPauliExpansionGetNumTerms; _cyb_cupauliprop_names[19] = b'cupaulipropPauliExpansionGetNumTerms'
+_cyb_cupauliprop_slots[20] = &__cupaulipropPauliExpansionGetDataType; _cyb_cupauliprop_names[20] = b'cupaulipropPauliExpansionGetDataType'
+_cyb_cupauliprop_slots[21] = &__cupaulipropPauliExpansionGetSortOrder; _cyb_cupauliprop_names[21] = b'cupaulipropPauliExpansionGetSortOrder'
+_cyb_cupauliprop_slots[22] = &__cupaulipropPauliExpansionIsDeduplicated; _cyb_cupauliprop_names[22] = b'cupaulipropPauliExpansionIsDeduplicated'
+_cyb_cupauliprop_slots[23] = &__cupaulipropPauliExpansionGetTerm; _cyb_cupauliprop_names[23] = b'cupaulipropPauliExpansionGetTerm'
+_cyb_cupauliprop_slots[24] = &__cupaulipropPauliExpansionCreateContiguousView; _cyb_cupauliprop_names[24] = b'cupaulipropPauliExpansionCreateContiguousView'
+_cyb_cupauliprop_slots[25] = &__cupaulipropDestroyPauliExpansionView; _cyb_cupauliprop_names[25] = b'cupaulipropDestroyPauliExpansionView'
+_cyb_cupauliprop_slots[26] = &__cupaulipropPauliExpansionViewGetNumTerms; _cyb_cupauliprop_names[26] = b'cupaulipropPauliExpansionViewGetNumTerms'
+_cyb_cupauliprop_slots[27] = &__cupaulipropPauliExpansionViewGetLocation; _cyb_cupauliprop_names[27] = b'cupaulipropPauliExpansionViewGetLocation'
+_cyb_cupauliprop_slots[28] = &__cupaulipropPauliExpansionViewGetTerm; _cyb_cupauliprop_names[28] = b'cupaulipropPauliExpansionViewGetTerm'
+_cyb_cupauliprop_slots[29] = &__cupaulipropPauliExpansionViewPrepareDeduplication; _cyb_cupauliprop_names[29] = b'cupaulipropPauliExpansionViewPrepareDeduplication'
+_cyb_cupauliprop_slots[30] = &__cupaulipropPauliExpansionViewExecuteDeduplication; _cyb_cupauliprop_names[30] = b'cupaulipropPauliExpansionViewExecuteDeduplication'
+_cyb_cupauliprop_slots[31] = &__cupaulipropPauliExpansionViewPrepareSort; _cyb_cupauliprop_names[31] = b'cupaulipropPauliExpansionViewPrepareSort'
+_cyb_cupauliprop_slots[32] = &__cupaulipropPauliExpansionViewExecuteSort; _cyb_cupauliprop_names[32] = b'cupaulipropPauliExpansionViewExecuteSort'
+_cyb_cupauliprop_slots[33] = &__cupaulipropPauliExpansionPopulateFromView; _cyb_cupauliprop_names[33] = b'cupaulipropPauliExpansionPopulateFromView'
+_cyb_cupauliprop_slots[34] = &__cupaulipropPauliExpansionViewPrepareTraceWithExpansionView; _cyb_cupauliprop_names[34] = b'cupaulipropPauliExpansionViewPrepareTraceWithExpansionView'
+_cyb_cupauliprop_slots[35] = &__cupaulipropPauliExpansionViewComputeTraceWithExpansionView; _cyb_cupauliprop_names[35] = b'cupaulipropPauliExpansionViewComputeTraceWithExpansionView'
+_cyb_cupauliprop_slots[36] = &__cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff; _cyb_cupauliprop_names[36] = b'cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff'
+_cyb_cupauliprop_slots[37] = &__cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff; _cyb_cupauliprop_names[37] = b'cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff'
+_cyb_cupauliprop_slots[38] = &__cupaulipropPauliExpansionViewPrepareTraceWithZeroState; _cyb_cupauliprop_names[38] = b'cupaulipropPauliExpansionViewPrepareTraceWithZeroState'
+_cyb_cupauliprop_slots[39] = &__cupaulipropPauliExpansionViewComputeTraceWithZeroState; _cyb_cupauliprop_names[39] = b'cupaulipropPauliExpansionViewComputeTraceWithZeroState'
+_cyb_cupauliprop_slots[40] = &__cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff; _cyb_cupauliprop_names[40] = b'cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff'
+_cyb_cupauliprop_slots[41] = &__cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff; _cyb_cupauliprop_names[41] = b'cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff'
+_cyb_cupauliprop_slots[42] = &__cupaulipropPauliExpansionViewPrepareOperatorApplication; _cyb_cupauliprop_names[42] = b'cupaulipropPauliExpansionViewPrepareOperatorApplication'
+_cyb_cupauliprop_slots[43] = &__cupaulipropPauliExpansionViewComputeOperatorApplication; _cyb_cupauliprop_names[43] = b'cupaulipropPauliExpansionViewComputeOperatorApplication'
+_cyb_cupauliprop_slots[44] = &__cupaulipropPauliExpansionViewPrepareOperatorFusedApplication; _cyb_cupauliprop_names[44] = b'cupaulipropPauliExpansionViewPrepareOperatorFusedApplication'
+_cyb_cupauliprop_slots[45] = &__cupaulipropPauliExpansionViewComputeOperatorFusedApplication; _cyb_cupauliprop_names[45] = b'cupaulipropPauliExpansionViewComputeOperatorFusedApplication'
+_cyb_cupauliprop_slots[46] = &__cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff; _cyb_cupauliprop_names[46] = b'cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff'
+_cyb_cupauliprop_slots[47] = &__cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff; _cyb_cupauliprop_names[47] = b'cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff'
+_cyb_cupauliprop_slots[48] = &__cupaulipropPauliExpansionViewPrepareTruncation; _cyb_cupauliprop_names[48] = b'cupaulipropPauliExpansionViewPrepareTruncation'
+_cyb_cupauliprop_slots[49] = &__cupaulipropPauliExpansionViewExecuteTruncation; _cyb_cupauliprop_names[49] = b'cupaulipropPauliExpansionViewExecuteTruncation'
+_cyb_cupauliprop_slots[50] = &__cupaulipropCreateCliffordGateOperator; _cyb_cupauliprop_names[50] = b'cupaulipropCreateCliffordGateOperator'
+_cyb_cupauliprop_slots[51] = &__cupaulipropCreatePauliRotationGateOperator; _cyb_cupauliprop_names[51] = b'cupaulipropCreatePauliRotationGateOperator'
+_cyb_cupauliprop_slots[52] = &__cupaulipropCreatePauliNoiseChannelOperator; _cyb_cupauliprop_names[52] = b'cupaulipropCreatePauliNoiseChannelOperator'
+_cyb_cupauliprop_slots[53] = &__cupaulipropCreateAmplitudeDampingChannelOperator; _cyb_cupauliprop_names[53] = b'cupaulipropCreateAmplitudeDampingChannelOperator'
+_cyb_cupauliprop_slots[54] = &__cupaulipropQuantumOperatorAttachCotangentBuffer; _cyb_cupauliprop_names[54] = b'cupaulipropQuantumOperatorAttachCotangentBuffer'
+_cyb_cupauliprop_slots[55] = &__cupaulipropQuantumOperatorGetCotangentBuffer; _cyb_cupauliprop_names[55] = b'cupaulipropQuantumOperatorGetCotangentBuffer'
+_cyb_cupauliprop_slots[56] = &__cupaulipropDestroyOperator; _cyb_cupauliprop_names[56] = b'cupaulipropDestroyOperator'
+
 cdef int _init_cupauliprop() except -1 nogil:
     global _cyb___py_cupauliprop_init
     cdef void* handle = NULL
+    cdef Py_ssize_t i
     with gil, _cyb_symbol_lock:
         if _cyb___py_cupauliprop_init: return 0
 
-        global __cupaulipropGetVersion
-        __cupaulipropGetVersion = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropGetVersion')
-        if __cupaulipropGetVersion == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropGetVersion = _cyb_dlsym(handle, 'cupaulipropGetVersion')
-
-        global __cupaulipropGetErrorString
-        __cupaulipropGetErrorString = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropGetErrorString')
-        if __cupaulipropGetErrorString == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropGetErrorString = _cyb_dlsym(handle, 'cupaulipropGetErrorString')
-
-        global __cupaulipropGetNumPackedIntegers
-        __cupaulipropGetNumPackedIntegers = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropGetNumPackedIntegers')
-        if __cupaulipropGetNumPackedIntegers == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropGetNumPackedIntegers = _cyb_dlsym(handle, 'cupaulipropGetNumPackedIntegers')
-
-        global __cupaulipropCreate
-        __cupaulipropCreate = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropCreate')
-        if __cupaulipropCreate == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropCreate = _cyb_dlsym(handle, 'cupaulipropCreate')
-
-        global __cupaulipropDestroy
-        __cupaulipropDestroy = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropDestroy')
-        if __cupaulipropDestroy == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropDestroy = _cyb_dlsym(handle, 'cupaulipropDestroy')
-
-        global __cupaulipropResetDistributedConfiguration
-        __cupaulipropResetDistributedConfiguration = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropResetDistributedConfiguration')
-        if __cupaulipropResetDistributedConfiguration == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropResetDistributedConfiguration = _cyb_dlsym(handle, 'cupaulipropResetDistributedConfiguration')
-
-        global __cupaulipropGetNumRanks
-        __cupaulipropGetNumRanks = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropGetNumRanks')
-        if __cupaulipropGetNumRanks == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropGetNumRanks = _cyb_dlsym(handle, 'cupaulipropGetNumRanks')
-
-        global __cupaulipropGetProcRank
-        __cupaulipropGetProcRank = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropGetProcRank')
-        if __cupaulipropGetProcRank == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropGetProcRank = _cyb_dlsym(handle, 'cupaulipropGetProcRank')
-
-        global __cupaulipropCreateWorkspaceDescriptor
-        __cupaulipropCreateWorkspaceDescriptor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropCreateWorkspaceDescriptor')
-        if __cupaulipropCreateWorkspaceDescriptor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropCreateWorkspaceDescriptor = _cyb_dlsym(handle, 'cupaulipropCreateWorkspaceDescriptor')
-
-        global __cupaulipropDestroyWorkspaceDescriptor
-        __cupaulipropDestroyWorkspaceDescriptor = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropDestroyWorkspaceDescriptor')
-        if __cupaulipropDestroyWorkspaceDescriptor == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropDestroyWorkspaceDescriptor = _cyb_dlsym(handle, 'cupaulipropDestroyWorkspaceDescriptor')
-
-        global __cupaulipropWorkspaceGetMemorySize
-        __cupaulipropWorkspaceGetMemorySize = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropWorkspaceGetMemorySize')
-        if __cupaulipropWorkspaceGetMemorySize == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropWorkspaceGetMemorySize = _cyb_dlsym(handle, 'cupaulipropWorkspaceGetMemorySize')
-
-        global __cupaulipropWorkspaceSetMemory
-        __cupaulipropWorkspaceSetMemory = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropWorkspaceSetMemory')
-        if __cupaulipropWorkspaceSetMemory == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropWorkspaceSetMemory = _cyb_dlsym(handle, 'cupaulipropWorkspaceSetMemory')
-
-        global __cupaulipropWorkspaceGetMemory
-        __cupaulipropWorkspaceGetMemory = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropWorkspaceGetMemory')
-        if __cupaulipropWorkspaceGetMemory == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropWorkspaceGetMemory = _cyb_dlsym(handle, 'cupaulipropWorkspaceGetMemory')
-
-        global __cupaulipropCreatePauliExpansion
-        __cupaulipropCreatePauliExpansion = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropCreatePauliExpansion')
-        if __cupaulipropCreatePauliExpansion == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropCreatePauliExpansion = _cyb_dlsym(handle, 'cupaulipropCreatePauliExpansion')
-
-        global __cupaulipropDestroyPauliExpansion
-        __cupaulipropDestroyPauliExpansion = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropDestroyPauliExpansion')
-        if __cupaulipropDestroyPauliExpansion == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropDestroyPauliExpansion = _cyb_dlsym(handle, 'cupaulipropDestroyPauliExpansion')
-
-        global __cupaulipropPauliExpansionGetStorageBuffer
-        __cupaulipropPauliExpansionGetStorageBuffer = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionGetStorageBuffer')
-        if __cupaulipropPauliExpansionGetStorageBuffer == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionGetStorageBuffer = _cyb_dlsym(handle, 'cupaulipropPauliExpansionGetStorageBuffer')
-
-        global __cupaulipropPauliExpansionGetNumQubits
-        __cupaulipropPauliExpansionGetNumQubits = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionGetNumQubits')
-        if __cupaulipropPauliExpansionGetNumQubits == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionGetNumQubits = _cyb_dlsym(handle, 'cupaulipropPauliExpansionGetNumQubits')
-
-        global __cupaulipropPauliExpansionGetNumTerms
-        __cupaulipropPauliExpansionGetNumTerms = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionGetNumTerms')
-        if __cupaulipropPauliExpansionGetNumTerms == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionGetNumTerms = _cyb_dlsym(handle, 'cupaulipropPauliExpansionGetNumTerms')
-
-        global __cupaulipropPauliExpansionGetDataType
-        __cupaulipropPauliExpansionGetDataType = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionGetDataType')
-        if __cupaulipropPauliExpansionGetDataType == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionGetDataType = _cyb_dlsym(handle, 'cupaulipropPauliExpansionGetDataType')
-
-        global __cupaulipropPauliExpansionGetSortOrder
-        __cupaulipropPauliExpansionGetSortOrder = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionGetSortOrder')
-        if __cupaulipropPauliExpansionGetSortOrder == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionGetSortOrder = _cyb_dlsym(handle, 'cupaulipropPauliExpansionGetSortOrder')
-
-        global __cupaulipropPauliExpansionIsDeduplicated
-        __cupaulipropPauliExpansionIsDeduplicated = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionIsDeduplicated')
-        if __cupaulipropPauliExpansionIsDeduplicated == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionIsDeduplicated = _cyb_dlsym(handle, 'cupaulipropPauliExpansionIsDeduplicated')
-
-        global __cupaulipropPauliExpansionGetTerm
-        __cupaulipropPauliExpansionGetTerm = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionGetTerm')
-        if __cupaulipropPauliExpansionGetTerm == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionGetTerm = _cyb_dlsym(handle, 'cupaulipropPauliExpansionGetTerm')
-
-        global __cupaulipropPauliExpansionGetContiguousRange
-        __cupaulipropPauliExpansionGetContiguousRange = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionGetContiguousRange')
-        if __cupaulipropPauliExpansionGetContiguousRange == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionGetContiguousRange = _cyb_dlsym(handle, 'cupaulipropPauliExpansionGetContiguousRange')
-
-        global __cupaulipropDestroyPauliExpansionView
-        __cupaulipropDestroyPauliExpansionView = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropDestroyPauliExpansionView')
-        if __cupaulipropDestroyPauliExpansionView == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropDestroyPauliExpansionView = _cyb_dlsym(handle, 'cupaulipropDestroyPauliExpansionView')
-
-        global __cupaulipropPauliExpansionViewGetNumTerms
-        __cupaulipropPauliExpansionViewGetNumTerms = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewGetNumTerms')
-        if __cupaulipropPauliExpansionViewGetNumTerms == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewGetNumTerms = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewGetNumTerms')
-
-        global __cupaulipropPauliExpansionViewGetLocation
-        __cupaulipropPauliExpansionViewGetLocation = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewGetLocation')
-        if __cupaulipropPauliExpansionViewGetLocation == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewGetLocation = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewGetLocation')
-
-        global __cupaulipropPauliExpansionViewGetTerm
-        __cupaulipropPauliExpansionViewGetTerm = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewGetTerm')
-        if __cupaulipropPauliExpansionViewGetTerm == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewGetTerm = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewGetTerm')
-
-        global __cupaulipropPauliExpansionViewPrepareDeduplication
-        __cupaulipropPauliExpansionViewPrepareDeduplication = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewPrepareDeduplication')
-        if __cupaulipropPauliExpansionViewPrepareDeduplication == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewPrepareDeduplication = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewPrepareDeduplication')
-
-        global __cupaulipropPauliExpansionViewExecuteDeduplication
-        __cupaulipropPauliExpansionViewExecuteDeduplication = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewExecuteDeduplication')
-        if __cupaulipropPauliExpansionViewExecuteDeduplication == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewExecuteDeduplication = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewExecuteDeduplication')
-
-        global __cupaulipropPauliExpansionViewPrepareSort
-        __cupaulipropPauliExpansionViewPrepareSort = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewPrepareSort')
-        if __cupaulipropPauliExpansionViewPrepareSort == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewPrepareSort = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewPrepareSort')
-
-        global __cupaulipropPauliExpansionViewExecuteSort
-        __cupaulipropPauliExpansionViewExecuteSort = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewExecuteSort')
-        if __cupaulipropPauliExpansionViewExecuteSort == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewExecuteSort = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewExecuteSort')
-
-        global __cupaulipropPauliExpansionPopulateFromView
-        __cupaulipropPauliExpansionPopulateFromView = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionPopulateFromView')
-        if __cupaulipropPauliExpansionPopulateFromView == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionPopulateFromView = _cyb_dlsym(handle, 'cupaulipropPauliExpansionPopulateFromView')
-
-        global __cupaulipropPauliExpansionViewPrepareTraceWithExpansionView
-        __cupaulipropPauliExpansionViewPrepareTraceWithExpansionView = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewPrepareTraceWithExpansionView')
-        if __cupaulipropPauliExpansionViewPrepareTraceWithExpansionView == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewPrepareTraceWithExpansionView = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewPrepareTraceWithExpansionView')
-
-        global __cupaulipropPauliExpansionViewComputeTraceWithExpansionView
-        __cupaulipropPauliExpansionViewComputeTraceWithExpansionView = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewComputeTraceWithExpansionView')
-        if __cupaulipropPauliExpansionViewComputeTraceWithExpansionView == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewComputeTraceWithExpansionView = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewComputeTraceWithExpansionView')
-
-        global __cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff
-        __cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff')
-        if __cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff')
-
-        global __cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff
-        __cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff')
-        if __cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff')
-
-        global __cupaulipropPauliExpansionViewPrepareTraceWithZeroState
-        __cupaulipropPauliExpansionViewPrepareTraceWithZeroState = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewPrepareTraceWithZeroState')
-        if __cupaulipropPauliExpansionViewPrepareTraceWithZeroState == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewPrepareTraceWithZeroState = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewPrepareTraceWithZeroState')
-
-        global __cupaulipropPauliExpansionViewComputeTraceWithZeroState
-        __cupaulipropPauliExpansionViewComputeTraceWithZeroState = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewComputeTraceWithZeroState')
-        if __cupaulipropPauliExpansionViewComputeTraceWithZeroState == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewComputeTraceWithZeroState = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewComputeTraceWithZeroState')
-
-        global __cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff
-        __cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff')
-        if __cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff')
-
-        global __cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff
-        __cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff')
-        if __cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff')
-
-        global __cupaulipropPauliExpansionViewPrepareOperatorApplication
-        __cupaulipropPauliExpansionViewPrepareOperatorApplication = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewPrepareOperatorApplication')
-        if __cupaulipropPauliExpansionViewPrepareOperatorApplication == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewPrepareOperatorApplication = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewPrepareOperatorApplication')
-
-        global __cupaulipropPauliExpansionViewComputeOperatorApplication
-        __cupaulipropPauliExpansionViewComputeOperatorApplication = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewComputeOperatorApplication')
-        if __cupaulipropPauliExpansionViewComputeOperatorApplication == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewComputeOperatorApplication = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewComputeOperatorApplication')
-
-        global __cupaulipropPauliExpansionViewPrepareOperatorFusedApplication
-        __cupaulipropPauliExpansionViewPrepareOperatorFusedApplication = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewPrepareOperatorFusedApplication')
-        if __cupaulipropPauliExpansionViewPrepareOperatorFusedApplication == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewPrepareOperatorFusedApplication = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewPrepareOperatorFusedApplication')
-
-        global __cupaulipropPauliExpansionViewComputeOperatorFusedApplication
-        __cupaulipropPauliExpansionViewComputeOperatorFusedApplication = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewComputeOperatorFusedApplication')
-        if __cupaulipropPauliExpansionViewComputeOperatorFusedApplication == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewComputeOperatorFusedApplication = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewComputeOperatorFusedApplication')
-
-        global __cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff
-        __cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff')
-        if __cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff')
-
-        global __cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff
-        __cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff')
-        if __cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff')
-
-        global __cupaulipropPauliExpansionViewPrepareTruncation
-        __cupaulipropPauliExpansionViewPrepareTruncation = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewPrepareTruncation')
-        if __cupaulipropPauliExpansionViewPrepareTruncation == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewPrepareTruncation = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewPrepareTruncation')
-
-        global __cupaulipropPauliExpansionViewExecuteTruncation
-        __cupaulipropPauliExpansionViewExecuteTruncation = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropPauliExpansionViewExecuteTruncation')
-        if __cupaulipropPauliExpansionViewExecuteTruncation == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropPauliExpansionViewExecuteTruncation = _cyb_dlsym(handle, 'cupaulipropPauliExpansionViewExecuteTruncation')
-
-        global __cupaulipropCreateCliffordGateOperator
-        __cupaulipropCreateCliffordGateOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropCreateCliffordGateOperator')
-        if __cupaulipropCreateCliffordGateOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropCreateCliffordGateOperator = _cyb_dlsym(handle, 'cupaulipropCreateCliffordGateOperator')
-
-        global __cupaulipropCreatePauliRotationGateOperator
-        __cupaulipropCreatePauliRotationGateOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropCreatePauliRotationGateOperator')
-        if __cupaulipropCreatePauliRotationGateOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropCreatePauliRotationGateOperator = _cyb_dlsym(handle, 'cupaulipropCreatePauliRotationGateOperator')
-
-        global __cupaulipropCreatePauliNoiseChannelOperator
-        __cupaulipropCreatePauliNoiseChannelOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropCreatePauliNoiseChannelOperator')
-        if __cupaulipropCreatePauliNoiseChannelOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropCreatePauliNoiseChannelOperator = _cyb_dlsym(handle, 'cupaulipropCreatePauliNoiseChannelOperator')
-
-        global __cupaulipropCreateAmplitudeDampingChannelOperator
-        __cupaulipropCreateAmplitudeDampingChannelOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropCreateAmplitudeDampingChannelOperator')
-        if __cupaulipropCreateAmplitudeDampingChannelOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropCreateAmplitudeDampingChannelOperator = _cyb_dlsym(handle, 'cupaulipropCreateAmplitudeDampingChannelOperator')
-
-        global __cupaulipropQuantumOperatorAttachCotangentBuffer
-        __cupaulipropQuantumOperatorAttachCotangentBuffer = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropQuantumOperatorAttachCotangentBuffer')
-        if __cupaulipropQuantumOperatorAttachCotangentBuffer == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropQuantumOperatorAttachCotangentBuffer = _cyb_dlsym(handle, 'cupaulipropQuantumOperatorAttachCotangentBuffer')
-
-        global __cupaulipropQuantumOperatorGetCotangentBuffer
-        __cupaulipropQuantumOperatorGetCotangentBuffer = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropQuantumOperatorGetCotangentBuffer')
-        if __cupaulipropQuantumOperatorGetCotangentBuffer == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropQuantumOperatorGetCotangentBuffer = _cyb_dlsym(handle, 'cupaulipropQuantumOperatorGetCotangentBuffer')
-
-        global __cupaulipropDestroyOperator
-        __cupaulipropDestroyOperator = _cyb_dlsym(_cyb_RTLD_DEFAULT, 'cupaulipropDestroyOperator')
-        if __cupaulipropDestroyOperator == NULL:
-            if handle == NULL:
-                handle = load_library()
-            __cupaulipropDestroyOperator = _cyb_dlsym(handle, 'cupaulipropDestroyOperator')
+        for i in range(_cyb_cupauliprop_n_functions):
+            _cyb_cupauliprop_slots[i][0] = _cyb_dlsym(_cyb_RTLD_DEFAULT, _cyb_cupauliprop_names[i])
+            if _cyb_cupauliprop_slots[i][0] == NULL:
+                if handle == NULL:
+                    handle = load_library()
+                _cyb_cupauliprop_slots[i][0] = _cyb_dlsym(handle, _cyb_cupauliprop_names[i])
 
         _cyb_atomic_int_store(<int *>&_cyb___py_cupauliprop_init, 1)
         return 0
@@ -533,170 +219,9 @@ cpdef dict _inspect_function_pointers():
 
     _check_or_init_cupauliprop()
     cdef dict data = {}
-    global __cupaulipropGetVersion
-    data["__cupaulipropGetVersion"] = <intptr_t>__cupaulipropGetVersion
-
-    global __cupaulipropGetErrorString
-    data["__cupaulipropGetErrorString"] = <intptr_t>__cupaulipropGetErrorString
-
-    global __cupaulipropGetNumPackedIntegers
-    data["__cupaulipropGetNumPackedIntegers"] = <intptr_t>__cupaulipropGetNumPackedIntegers
-
-    global __cupaulipropCreate
-    data["__cupaulipropCreate"] = <intptr_t>__cupaulipropCreate
-
-    global __cupaulipropDestroy
-    data["__cupaulipropDestroy"] = <intptr_t>__cupaulipropDestroy
-
-    global __cupaulipropResetDistributedConfiguration
-    data["__cupaulipropResetDistributedConfiguration"] = <intptr_t>__cupaulipropResetDistributedConfiguration
-
-    global __cupaulipropGetNumRanks
-    data["__cupaulipropGetNumRanks"] = <intptr_t>__cupaulipropGetNumRanks
-
-    global __cupaulipropGetProcRank
-    data["__cupaulipropGetProcRank"] = <intptr_t>__cupaulipropGetProcRank
-
-    global __cupaulipropCreateWorkspaceDescriptor
-    data["__cupaulipropCreateWorkspaceDescriptor"] = <intptr_t>__cupaulipropCreateWorkspaceDescriptor
-
-    global __cupaulipropDestroyWorkspaceDescriptor
-    data["__cupaulipropDestroyWorkspaceDescriptor"] = <intptr_t>__cupaulipropDestroyWorkspaceDescriptor
-
-    global __cupaulipropWorkspaceGetMemorySize
-    data["__cupaulipropWorkspaceGetMemorySize"] = <intptr_t>__cupaulipropWorkspaceGetMemorySize
-
-    global __cupaulipropWorkspaceSetMemory
-    data["__cupaulipropWorkspaceSetMemory"] = <intptr_t>__cupaulipropWorkspaceSetMemory
-
-    global __cupaulipropWorkspaceGetMemory
-    data["__cupaulipropWorkspaceGetMemory"] = <intptr_t>__cupaulipropWorkspaceGetMemory
-
-    global __cupaulipropCreatePauliExpansion
-    data["__cupaulipropCreatePauliExpansion"] = <intptr_t>__cupaulipropCreatePauliExpansion
-
-    global __cupaulipropDestroyPauliExpansion
-    data["__cupaulipropDestroyPauliExpansion"] = <intptr_t>__cupaulipropDestroyPauliExpansion
-
-    global __cupaulipropPauliExpansionGetStorageBuffer
-    data["__cupaulipropPauliExpansionGetStorageBuffer"] = <intptr_t>__cupaulipropPauliExpansionGetStorageBuffer
-
-    global __cupaulipropPauliExpansionGetNumQubits
-    data["__cupaulipropPauliExpansionGetNumQubits"] = <intptr_t>__cupaulipropPauliExpansionGetNumQubits
-
-    global __cupaulipropPauliExpansionGetNumTerms
-    data["__cupaulipropPauliExpansionGetNumTerms"] = <intptr_t>__cupaulipropPauliExpansionGetNumTerms
-
-    global __cupaulipropPauliExpansionGetDataType
-    data["__cupaulipropPauliExpansionGetDataType"] = <intptr_t>__cupaulipropPauliExpansionGetDataType
-
-    global __cupaulipropPauliExpansionGetSortOrder
-    data["__cupaulipropPauliExpansionGetSortOrder"] = <intptr_t>__cupaulipropPauliExpansionGetSortOrder
-
-    global __cupaulipropPauliExpansionIsDeduplicated
-    data["__cupaulipropPauliExpansionIsDeduplicated"] = <intptr_t>__cupaulipropPauliExpansionIsDeduplicated
-
-    global __cupaulipropPauliExpansionGetTerm
-    data["__cupaulipropPauliExpansionGetTerm"] = <intptr_t>__cupaulipropPauliExpansionGetTerm
-
-    global __cupaulipropPauliExpansionGetContiguousRange
-    data["__cupaulipropPauliExpansionGetContiguousRange"] = <intptr_t>__cupaulipropPauliExpansionGetContiguousRange
-
-    global __cupaulipropDestroyPauliExpansionView
-    data["__cupaulipropDestroyPauliExpansionView"] = <intptr_t>__cupaulipropDestroyPauliExpansionView
-
-    global __cupaulipropPauliExpansionViewGetNumTerms
-    data["__cupaulipropPauliExpansionViewGetNumTerms"] = <intptr_t>__cupaulipropPauliExpansionViewGetNumTerms
-
-    global __cupaulipropPauliExpansionViewGetLocation
-    data["__cupaulipropPauliExpansionViewGetLocation"] = <intptr_t>__cupaulipropPauliExpansionViewGetLocation
-
-    global __cupaulipropPauliExpansionViewGetTerm
-    data["__cupaulipropPauliExpansionViewGetTerm"] = <intptr_t>__cupaulipropPauliExpansionViewGetTerm
-
-    global __cupaulipropPauliExpansionViewPrepareDeduplication
-    data["__cupaulipropPauliExpansionViewPrepareDeduplication"] = <intptr_t>__cupaulipropPauliExpansionViewPrepareDeduplication
-
-    global __cupaulipropPauliExpansionViewExecuteDeduplication
-    data["__cupaulipropPauliExpansionViewExecuteDeduplication"] = <intptr_t>__cupaulipropPauliExpansionViewExecuteDeduplication
-
-    global __cupaulipropPauliExpansionViewPrepareSort
-    data["__cupaulipropPauliExpansionViewPrepareSort"] = <intptr_t>__cupaulipropPauliExpansionViewPrepareSort
-
-    global __cupaulipropPauliExpansionViewExecuteSort
-    data["__cupaulipropPauliExpansionViewExecuteSort"] = <intptr_t>__cupaulipropPauliExpansionViewExecuteSort
-
-    global __cupaulipropPauliExpansionPopulateFromView
-    data["__cupaulipropPauliExpansionPopulateFromView"] = <intptr_t>__cupaulipropPauliExpansionPopulateFromView
-
-    global __cupaulipropPauliExpansionViewPrepareTraceWithExpansionView
-    data["__cupaulipropPauliExpansionViewPrepareTraceWithExpansionView"] = <intptr_t>__cupaulipropPauliExpansionViewPrepareTraceWithExpansionView
-
-    global __cupaulipropPauliExpansionViewComputeTraceWithExpansionView
-    data["__cupaulipropPauliExpansionViewComputeTraceWithExpansionView"] = <intptr_t>__cupaulipropPauliExpansionViewComputeTraceWithExpansionView
-
-    global __cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff
-    data["__cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff"] = <intptr_t>__cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff
-
-    global __cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff
-    data["__cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff"] = <intptr_t>__cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff
-
-    global __cupaulipropPauliExpansionViewPrepareTraceWithZeroState
-    data["__cupaulipropPauliExpansionViewPrepareTraceWithZeroState"] = <intptr_t>__cupaulipropPauliExpansionViewPrepareTraceWithZeroState
-
-    global __cupaulipropPauliExpansionViewComputeTraceWithZeroState
-    data["__cupaulipropPauliExpansionViewComputeTraceWithZeroState"] = <intptr_t>__cupaulipropPauliExpansionViewComputeTraceWithZeroState
-
-    global __cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff
-    data["__cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff"] = <intptr_t>__cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff
-
-    global __cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff
-    data["__cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff"] = <intptr_t>__cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff
-
-    global __cupaulipropPauliExpansionViewPrepareOperatorApplication
-    data["__cupaulipropPauliExpansionViewPrepareOperatorApplication"] = <intptr_t>__cupaulipropPauliExpansionViewPrepareOperatorApplication
-
-    global __cupaulipropPauliExpansionViewComputeOperatorApplication
-    data["__cupaulipropPauliExpansionViewComputeOperatorApplication"] = <intptr_t>__cupaulipropPauliExpansionViewComputeOperatorApplication
-
-    global __cupaulipropPauliExpansionViewPrepareOperatorFusedApplication
-    data["__cupaulipropPauliExpansionViewPrepareOperatorFusedApplication"] = <intptr_t>__cupaulipropPauliExpansionViewPrepareOperatorFusedApplication
-
-    global __cupaulipropPauliExpansionViewComputeOperatorFusedApplication
-    data["__cupaulipropPauliExpansionViewComputeOperatorFusedApplication"] = <intptr_t>__cupaulipropPauliExpansionViewComputeOperatorFusedApplication
-
-    global __cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff
-    data["__cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff"] = <intptr_t>__cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff
-
-    global __cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff
-    data["__cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff"] = <intptr_t>__cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff
-
-    global __cupaulipropPauliExpansionViewPrepareTruncation
-    data["__cupaulipropPauliExpansionViewPrepareTruncation"] = <intptr_t>__cupaulipropPauliExpansionViewPrepareTruncation
-
-    global __cupaulipropPauliExpansionViewExecuteTruncation
-    data["__cupaulipropPauliExpansionViewExecuteTruncation"] = <intptr_t>__cupaulipropPauliExpansionViewExecuteTruncation
-
-    global __cupaulipropCreateCliffordGateOperator
-    data["__cupaulipropCreateCliffordGateOperator"] = <intptr_t>__cupaulipropCreateCliffordGateOperator
-
-    global __cupaulipropCreatePauliRotationGateOperator
-    data["__cupaulipropCreatePauliRotationGateOperator"] = <intptr_t>__cupaulipropCreatePauliRotationGateOperator
-
-    global __cupaulipropCreatePauliNoiseChannelOperator
-    data["__cupaulipropCreatePauliNoiseChannelOperator"] = <intptr_t>__cupaulipropCreatePauliNoiseChannelOperator
-
-    global __cupaulipropCreateAmplitudeDampingChannelOperator
-    data["__cupaulipropCreateAmplitudeDampingChannelOperator"] = <intptr_t>__cupaulipropCreateAmplitudeDampingChannelOperator
-
-    global __cupaulipropQuantumOperatorAttachCotangentBuffer
-    data["__cupaulipropQuantumOperatorAttachCotangentBuffer"] = <intptr_t>__cupaulipropQuantumOperatorAttachCotangentBuffer
-
-    global __cupaulipropQuantumOperatorGetCotangentBuffer
-    data["__cupaulipropQuantumOperatorGetCotangentBuffer"] = <intptr_t>__cupaulipropQuantumOperatorGetCotangentBuffer
-
-    global __cupaulipropDestroyOperator
-    data["__cupaulipropDestroyOperator"] = <intptr_t>__cupaulipropDestroyOperator
+    cdef Py_ssize_t i
+    for i in range(_cyb_cupauliprop_n_functions):
+        data['__' + _cyb_cupauliprop_names[i].decode()] = <intptr_t>_cyb_cupauliprop_slots[i][0]
     _cyb_func_ptrs = data
     return data
 
@@ -739,14 +264,14 @@ cdef const char* _cupaulipropGetErrorString(cupaulipropStatus_t error) except?NU
         error)
 
 
-cdef cupaulipropStatus_t _cupaulipropGetNumPackedIntegers(int32_t numQubits, int32_t* numPackedIntegers) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
-    global __cupaulipropGetNumPackedIntegers
+cdef cupaulipropStatus_t _cupaulipropGetNumPackedIntegersPerPauliString(int32_t numQubits, int32_t* numPackedIntegersPerPauliString) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cupaulipropGetNumPackedIntegersPerPauliString
     _check_or_init_cupauliprop()
-    if __cupaulipropGetNumPackedIntegers == NULL:
+    if __cupaulipropGetNumPackedIntegersPerPauliString == NULL:
         with gil:
-            raise FunctionNotFoundError("function cupaulipropGetNumPackedIntegers is not found")
-    return (<cupaulipropStatus_t (*)(int32_t, int32_t*) noexcept nogil>__cupaulipropGetNumPackedIntegers)(
-        numQubits, numPackedIntegers)
+            raise FunctionNotFoundError("function cupaulipropGetNumPackedIntegersPerPauliString is not found")
+    return (<cupaulipropStatus_t (*)(int32_t, int32_t*) noexcept nogil>__cupaulipropGetNumPackedIntegersPerPauliString)(
+        numQubits, numPackedIntegersPerPauliString)
 
 
 cdef cupaulipropStatus_t _cupaulipropCreate(cupaulipropHandle_t* handle) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
@@ -849,14 +374,24 @@ cdef cupaulipropStatus_t _cupaulipropWorkspaceGetMemory(const cupaulipropHandle_
         handle, workspaceDescr, memSpace, workspaceKind, memoryBuffer, memoryBufferSize)
 
 
-cdef cupaulipropStatus_t _cupaulipropCreatePauliExpansion(const cupaulipropHandle_t handle, int32_t numQubits, void* xzBitsBuffer, int64_t xzBitsBufferSize, void* coefBuffer, int64_t coefBufferSize, cudaDataType_t dataType, int64_t numLocalTerms, cupaulipropSortOrder_t sortOrder, int32_t hasDuplicates, cupaulipropPauliExpansion_t* pauliExpansion) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+cdef cupaulipropStatus_t _cupaulipropCreatePauliExpansion(const cupaulipropHandle_t handle, int32_t numQubits, cupaulipropPauliEncoding_t pauliEncoding, void* paulisBuffer, int64_t paulisBufferSize, void* coefBuffer, int64_t coefBufferSize, cudaDataType_t dataType, int64_t numLocalTerms, cupaulipropSortOrder_t sortOrder, int32_t hasDuplicates, cupaulipropPauliExpansion_t* pauliExpansion) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
     global __cupaulipropCreatePauliExpansion
     _check_or_init_cupauliprop()
     if __cupaulipropCreatePauliExpansion == NULL:
         with gil:
             raise FunctionNotFoundError("function cupaulipropCreatePauliExpansion is not found")
-    return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, int32_t, void*, int64_t, void*, int64_t, cudaDataType_t, int64_t, cupaulipropSortOrder_t, int32_t, cupaulipropPauliExpansion_t*) noexcept nogil>__cupaulipropCreatePauliExpansion)(
-        handle, numQubits, xzBitsBuffer, xzBitsBufferSize, coefBuffer, coefBufferSize, dataType, numLocalTerms, sortOrder, hasDuplicates, pauliExpansion)
+    return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, int32_t, cupaulipropPauliEncoding_t, void*, int64_t, void*, int64_t, cudaDataType_t, int64_t, cupaulipropSortOrder_t, int32_t, cupaulipropPauliExpansion_t*) noexcept nogil>__cupaulipropCreatePauliExpansion)(
+        handle, numQubits, pauliEncoding, paulisBuffer, paulisBufferSize, coefBuffer, coefBufferSize, dataType, numLocalTerms, sortOrder, hasDuplicates, pauliExpansion)
+
+
+cdef cupaulipropStatus_t _cupaulipropPauliExpansionPopulateFromLists(const cupaulipropHandle_t handle, const cupaulipropPauliKind_t termPaulis[], const int32_t termQubits[], const int32_t numQubitsPerTerm[], const void* termCoefs, int64_t numLocalTerms, cupaulipropPauliExpansion_t pauliExpansion, cudaStream_t stream) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cupaulipropPauliExpansionPopulateFromLists
+    _check_or_init_cupauliprop()
+    if __cupaulipropPauliExpansionPopulateFromLists == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cupaulipropPauliExpansionPopulateFromLists is not found")
+    return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliKind_t*, const int32_t*, const int32_t*, const void*, int64_t, cupaulipropPauliExpansion_t, cudaStream_t) noexcept nogil>__cupaulipropPauliExpansionPopulateFromLists)(
+        handle, termPaulis, termQubits, numQubitsPerTerm, termCoefs, numLocalTerms, pauliExpansion, stream)
 
 
 cdef cupaulipropStatus_t _cupaulipropDestroyPauliExpansion(cupaulipropPauliExpansion_t pauliExpansion) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
@@ -869,14 +404,14 @@ cdef cupaulipropStatus_t _cupaulipropDestroyPauliExpansion(cupaulipropPauliExpan
         pauliExpansion)
 
 
-cdef cupaulipropStatus_t _cupaulipropPauliExpansionGetStorageBuffer(const cupaulipropHandle_t handle, const cupaulipropPauliExpansion_t pauliExpansion, void** xzBitsBuffer, int64_t* xzBitsBufferSize, void** coefBuffer, int64_t* coefBufferSize, int64_t* numLocalTerms, cupaulipropMemspace_t* location) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+cdef cupaulipropStatus_t _cupaulipropPauliExpansionGetStorageBuffer(const cupaulipropHandle_t handle, const cupaulipropPauliExpansion_t pauliExpansion, void** paulisBuffer, int64_t* paulisBufferSize, void** coefBuffer, int64_t* coefBufferSize, int64_t* numLocalTerms, cupaulipropMemspace_t* location) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
     global __cupaulipropPauliExpansionGetStorageBuffer
     _check_or_init_cupauliprop()
     if __cupaulipropPauliExpansionGetStorageBuffer == NULL:
         with gil:
             raise FunctionNotFoundError("function cupaulipropPauliExpansionGetStorageBuffer is not found")
     return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansion_t, void**, int64_t*, void**, int64_t*, int64_t*, cupaulipropMemspace_t*) noexcept nogil>__cupaulipropPauliExpansionGetStorageBuffer)(
-        handle, pauliExpansion, xzBitsBuffer, xzBitsBufferSize, coefBuffer, coefBufferSize, numLocalTerms, location)
+        handle, pauliExpansion, paulisBuffer, paulisBufferSize, coefBuffer, coefBufferSize, numLocalTerms, location)
 
 
 cdef cupaulipropStatus_t _cupaulipropPauliExpansionGetNumQubits(const cupaulipropHandle_t handle, const cupaulipropPauliExpansion_t pauliExpansion, int32_t* numQubits) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
@@ -887,6 +422,16 @@ cdef cupaulipropStatus_t _cupaulipropPauliExpansionGetNumQubits(const cupaulipro
             raise FunctionNotFoundError("function cupaulipropPauliExpansionGetNumQubits is not found")
     return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansion_t, int32_t*) noexcept nogil>__cupaulipropPauliExpansionGetNumQubits)(
         handle, pauliExpansion, numQubits)
+
+
+cdef cupaulipropStatus_t _cupaulipropPauliExpansionGetPauliEncoding(const cupaulipropHandle_t handle, const cupaulipropPauliExpansion_t pauliExpansion, cupaulipropPauliEncoding_t* pauliEncoding) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cupaulipropPauliExpansionGetPauliEncoding
+    _check_or_init_cupauliprop()
+    if __cupaulipropPauliExpansionGetPauliEncoding == NULL:
+        with gil:
+            raise FunctionNotFoundError("function cupaulipropPauliExpansionGetPauliEncoding is not found")
+    return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansion_t, cupaulipropPauliEncoding_t*) noexcept nogil>__cupaulipropPauliExpansionGetPauliEncoding)(
+        handle, pauliExpansion, pauliEncoding)
 
 
 cdef cupaulipropStatus_t _cupaulipropPauliExpansionGetNumTerms(const cupaulipropHandle_t handle, const cupaulipropPauliExpansion_t pauliExpansion, int64_t* numLocalTerms) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
@@ -939,13 +484,13 @@ cdef cupaulipropStatus_t _cupaulipropPauliExpansionGetTerm(const cupaulipropHand
         handle, pauliExpansion, termIndex, term)
 
 
-cdef cupaulipropStatus_t _cupaulipropPauliExpansionGetContiguousRange(const cupaulipropHandle_t handle, const cupaulipropPauliExpansion_t pauliExpansion, int64_t startIndex, int64_t endIndex, cupaulipropPauliExpansionView_t* view) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
-    global __cupaulipropPauliExpansionGetContiguousRange
+cdef cupaulipropStatus_t _cupaulipropPauliExpansionCreateContiguousView(const cupaulipropHandle_t handle, const cupaulipropPauliExpansion_t pauliExpansion, int64_t startIndex, int64_t endIndex, cupaulipropPauliExpansionView_t* view) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+    global __cupaulipropPauliExpansionCreateContiguousView
     _check_or_init_cupauliprop()
-    if __cupaulipropPauliExpansionGetContiguousRange == NULL:
+    if __cupaulipropPauliExpansionCreateContiguousView == NULL:
         with gil:
-            raise FunctionNotFoundError("function cupaulipropPauliExpansionGetContiguousRange is not found")
-    return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansion_t, int64_t, int64_t, cupaulipropPauliExpansionView_t*) noexcept nogil>__cupaulipropPauliExpansionGetContiguousRange)(
+            raise FunctionNotFoundError("function cupaulipropPauliExpansionCreateContiguousView is not found")
+    return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansion_t, int64_t, int64_t, cupaulipropPauliExpansionView_t*) noexcept nogil>__cupaulipropPauliExpansionCreateContiguousView)(
         handle, pauliExpansion, startIndex, endIndex, view)
 
 
@@ -1059,14 +604,14 @@ cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewComputeTraceWithExpansion
         handle, view1, view2, takeAdjoint1, traceSignificand, traceExponent, workspace, stream)
 
 
-cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t view1, const cupaulipropPauliExpansionView_t view2, int64_t maxWorkspaceDeviceSize, int64_t* requiredXZBitsBufferSize1, int64_t* requiredCoefBufferSize1, int64_t* requiredXZBitsBufferSize2, int64_t* requiredCoefBufferSize2, cupaulipropWorkspaceDescriptor_t workspace) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t view1, const cupaulipropPauliExpansionView_t view2, int64_t maxWorkspaceDeviceSize, int64_t* requiredPaulisBufferSize1, int64_t* requiredCoefBufferSize1, int64_t* requiredPaulisBufferSize2, int64_t* requiredCoefBufferSize2, cupaulipropWorkspaceDescriptor_t workspace) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
     global __cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff
     _check_or_init_cupauliprop()
     if __cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff == NULL:
         with gil:
             raise FunctionNotFoundError("function cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff is not found")
     return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansionView_t, const cupaulipropPauliExpansionView_t, int64_t, int64_t*, int64_t*, int64_t*, int64_t*, cupaulipropWorkspaceDescriptor_t) noexcept nogil>__cupaulipropPauliExpansionViewPrepareTraceWithExpansionViewBackwardDiff)(
-        handle, view1, view2, maxWorkspaceDeviceSize, requiredXZBitsBufferSize1, requiredCoefBufferSize1, requiredXZBitsBufferSize2, requiredCoefBufferSize2, workspace)
+        handle, view1, view2, maxWorkspaceDeviceSize, requiredPaulisBufferSize1, requiredCoefBufferSize1, requiredPaulisBufferSize2, requiredCoefBufferSize2, workspace)
 
 
 cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewComputeTraceWithExpansionViewBackwardDiff(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t view1, const cupaulipropPauliExpansionView_t view2, int32_t takeAdjoint1, const void* cotangentTraceSignificand, const double* cotangentTraceExponent, cupaulipropPauliExpansion_t cotangentExpansion1, cupaulipropPauliExpansion_t cotangentExpansion2, cupaulipropWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
@@ -1099,14 +644,14 @@ cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewComputeTraceWithZeroState
         handle, view, traceSignificand, traceExponent, workspace, stream)
 
 
-cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t view, int64_t maxWorkspaceDeviceSize, int64_t* requiredXZBitsBufferSize, int64_t* requiredCoefBufferSize, cupaulipropWorkspaceDescriptor_t workspace) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t view, int64_t maxWorkspaceDeviceSize, int64_t* requiredPaulisBufferSize, int64_t* requiredCoefBufferSize, cupaulipropWorkspaceDescriptor_t workspace) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
     global __cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff
     _check_or_init_cupauliprop()
     if __cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff == NULL:
         with gil:
             raise FunctionNotFoundError("function cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff is not found")
     return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansionView_t, int64_t, int64_t*, int64_t*, cupaulipropWorkspaceDescriptor_t) noexcept nogil>__cupaulipropPauliExpansionViewPrepareTraceWithZeroStateBackwardDiff)(
-        handle, view, maxWorkspaceDeviceSize, requiredXZBitsBufferSize, requiredCoefBufferSize, workspace)
+        handle, view, maxWorkspaceDeviceSize, requiredPaulisBufferSize, requiredCoefBufferSize, workspace)
 
 
 cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewComputeTraceWithZeroStateBackwardDiff(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t view, const void* cotangentTraceSignificand, const double* cotangentTraceExponent, cupaulipropPauliExpansion_t cotangentExpansion, cupaulipropWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
@@ -1119,14 +664,14 @@ cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewComputeTraceWithZeroState
         handle, view, cotangentTraceSignificand, cotangentTraceExponent, cotangentExpansion, workspace, stream)
 
 
-cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewPrepareOperatorApplication(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t viewIn, const cupaulipropQuantumOperator_t quantumOperator, cupaulipropSortOrder_t sortOrder, int32_t keepDuplicates, int32_t numTruncationStrategies, const cupaulipropTruncationStrategy_t truncationStrategies[], int64_t maxWorkspaceDeviceSize, int64_t* requiredXZBitsBufferSize, int64_t* requiredCoefBufferSize, cupaulipropWorkspaceDescriptor_t workspace) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewPrepareOperatorApplication(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t viewIn, const cupaulipropQuantumOperator_t quantumOperator, int32_t adjoint, cupaulipropSortOrder_t sortOrder, int32_t keepDuplicates, int32_t numTruncationStrategies, const cupaulipropTruncationStrategy_t truncationStrategies[], int64_t maxWorkspaceDeviceSize, int64_t* requiredPaulisBufferSize, int64_t* requiredCoefBufferSize, cupaulipropWorkspaceDescriptor_t workspace) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
     global __cupaulipropPauliExpansionViewPrepareOperatorApplication
     _check_or_init_cupauliprop()
     if __cupaulipropPauliExpansionViewPrepareOperatorApplication == NULL:
         with gil:
             raise FunctionNotFoundError("function cupaulipropPauliExpansionViewPrepareOperatorApplication is not found")
-    return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansionView_t, const cupaulipropQuantumOperator_t, cupaulipropSortOrder_t, int32_t, int32_t, const cupaulipropTruncationStrategy_t*, int64_t, int64_t*, int64_t*, cupaulipropWorkspaceDescriptor_t) noexcept nogil>__cupaulipropPauliExpansionViewPrepareOperatorApplication)(
-        handle, viewIn, quantumOperator, sortOrder, keepDuplicates, numTruncationStrategies, truncationStrategies, maxWorkspaceDeviceSize, requiredXZBitsBufferSize, requiredCoefBufferSize, workspace)
+    return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansionView_t, const cupaulipropQuantumOperator_t, int32_t, cupaulipropSortOrder_t, int32_t, int32_t, const cupaulipropTruncationStrategy_t*, int64_t, int64_t*, int64_t*, cupaulipropWorkspaceDescriptor_t) noexcept nogil>__cupaulipropPauliExpansionViewPrepareOperatorApplication)(
+        handle, viewIn, quantumOperator, adjoint, sortOrder, keepDuplicates, numTruncationStrategies, truncationStrategies, maxWorkspaceDeviceSize, requiredPaulisBufferSize, requiredCoefBufferSize, workspace)
 
 
 cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewComputeOperatorApplication(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t viewIn, cupaulipropPauliExpansion_t expansionOut, const cupaulipropQuantumOperator_t quantumOperator, int32_t adjoint, cupaulipropSortOrder_t sortOrder, int32_t keepDuplicates, int32_t numTruncationStrategies, const cupaulipropTruncationStrategy_t truncationStrategies[], cupaulipropWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
@@ -1159,14 +704,14 @@ cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewComputeOperatorFusedAppli
         handle, viewIn, expansionOut, numQuantumOperators, quantumOperators, adjoints, numTruncationStrategies, truncationStrategies, workspace, stream)
 
 
-cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t viewIn, const cupaulipropPauliExpansionView_t cotangentOut, const cupaulipropQuantumOperator_t quantumOperator, cupaulipropSortOrder_t sortOrder, int32_t keepDuplicates, int32_t numTruncationStrategies, const cupaulipropTruncationStrategy_t truncationStrategies[], int64_t maxWorkspaceDeviceSize, int64_t* requiredXZBitsBufferSize, int64_t* requiredCoefBufferSize, cupaulipropWorkspaceDescriptor_t workspace) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
+cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t viewIn, const cupaulipropPauliExpansionView_t cotangentOut, const cupaulipropQuantumOperator_t quantumOperator, int32_t adjoint, cupaulipropSortOrder_t sortOrder, int32_t keepDuplicates, int32_t numTruncationStrategies, const cupaulipropTruncationStrategy_t truncationStrategies[], int64_t maxWorkspaceDeviceSize, int64_t* requiredPaulisBufferSize, int64_t* requiredCoefBufferSize, cupaulipropWorkspaceDescriptor_t workspace) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:
     global __cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff
     _check_or_init_cupauliprop()
     if __cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff == NULL:
         with gil:
             raise FunctionNotFoundError("function cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff is not found")
-    return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansionView_t, const cupaulipropPauliExpansionView_t, const cupaulipropQuantumOperator_t, cupaulipropSortOrder_t, int32_t, int32_t, const cupaulipropTruncationStrategy_t*, int64_t, int64_t*, int64_t*, cupaulipropWorkspaceDescriptor_t) noexcept nogil>__cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff)(
-        handle, viewIn, cotangentOut, quantumOperator, sortOrder, keepDuplicates, numTruncationStrategies, truncationStrategies, maxWorkspaceDeviceSize, requiredXZBitsBufferSize, requiredCoefBufferSize, workspace)
+    return (<cupaulipropStatus_t (*)(const cupaulipropHandle_t, const cupaulipropPauliExpansionView_t, const cupaulipropPauliExpansionView_t, const cupaulipropQuantumOperator_t, int32_t, cupaulipropSortOrder_t, int32_t, int32_t, const cupaulipropTruncationStrategy_t*, int64_t, int64_t*, int64_t*, cupaulipropWorkspaceDescriptor_t) noexcept nogil>__cupaulipropPauliExpansionViewPrepareOperatorApplicationBackwardDiff)(
+        handle, viewIn, cotangentOut, quantumOperator, adjoint, sortOrder, keepDuplicates, numTruncationStrategies, truncationStrategies, maxWorkspaceDeviceSize, requiredPaulisBufferSize, requiredCoefBufferSize, workspace)
 
 
 cdef cupaulipropStatus_t _cupaulipropPauliExpansionViewComputeOperatorApplicationBackwardDiff(const cupaulipropHandle_t handle, const cupaulipropPauliExpansionView_t viewIn, const cupaulipropPauliExpansionView_t cotangentOut, cupaulipropPauliExpansion_t cotangentIn, cupaulipropQuantumOperator_t quantumOperator, int32_t adjoint, cupaulipropSortOrder_t sortOrder, int32_t keepDuplicates, int32_t numTruncationStrategies, const cupaulipropTruncationStrategy_t truncationStrategies[], cupaulipropWorkspaceDescriptor_t workspace, cudaStream_t stream) except?_CUPAULIPROPSTATUS_T_INTERNAL_LOADING_ERROR nogil:

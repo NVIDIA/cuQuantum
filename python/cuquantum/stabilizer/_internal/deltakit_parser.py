@@ -1,5 +1,4 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Deltakit-stim text rewrite helpers for :mod:`cuquantum.stabilizer.circuit_converter`."""
@@ -18,7 +17,7 @@ _LINE_RE = re.compile(
     r"(.*)$"
 )
 
-_UNSUPPORTED = frozenset({"SWAP", "MPP", "MPAD", "ISWAP", "CY", "ZCY"})
+_UNSUPPORTED = frozenset({"SWAP", "MPP", "MPAD", "ISWAP"})
 
 
 def _parse_args(raw: str | None) -> list[str]:
@@ -49,7 +48,7 @@ def _parse_probs(tokens: list[str]) -> list[Decimal]:
 def _remap_propagation_args(
     args: list[str], *, line_no: int, gate: str
 ) -> list[str]:
-    """Map deltakit CX/CZ propagation args to ``LEAKAGE_PROPAGATE`` rates."""
+    """Map deltakit CX/CY/CZ propagation args to ``LEAKAGE_PROPAGATE`` rates."""
     if len(args) != 4:
         raise ValueError(
             f"line {line_no}: {gate} expected 0 or 4 args, got {len(args)}: {args!r}"
@@ -118,9 +117,9 @@ def rewrite_deltakit_stim(
             output.append(_emit(indent, "LEAKAGE_RESET", None, targets))
             continue
 
-        # CX/CZ: emit bare Clifford plus LEAKAGE_PROPAGATE (args remapped).
-        if name_upper in {"CX", "CNOT", "ZCX", "CZ", "ZCZ"}:
-            out_name = "CZ" if name_upper in {"CZ", "ZCZ"} else "CX"
+        # CX/CY/CZ: emit bare Clifford plus LEAKAGE_PROPAGATE (args remapped).
+        if name_upper in {"CX", "CNOT", "ZCX", "CY", "ZCY", "CZ", "ZCZ"}:
+            out_name = {"CNOT": "CX", "ZCX": "CX", "ZCY": "CY", "ZCZ": "CZ"}.get(name_upper, name_upper)
             output.append(_emit(indent, out_name, None, targets))
             if len(args) == 4:
                 prop_args = _remap_propagation_args(

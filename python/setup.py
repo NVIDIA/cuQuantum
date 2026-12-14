@@ -1,5 +1,4 @@
-# Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import atexit
@@ -12,11 +11,10 @@ import tempfile
 from Cython.Build import cythonize
 from setuptools import setup, Extension, find_packages
 
-# this is tricky: sys.path gets overwritten at different stages of the build
-# flow, so we need to hack sys.path ourselves...
+# setuptools.build_meta does not put this directory on sys.path.
 source_root = os.path.abspath(os.path.dirname(__file__))
 sys.path.append(os.path.join(source_root, 'builder'))
-import utils  # this is builder.utils
+import utils  # builder/utils.py
 
 
 # Use README for the project long description
@@ -30,28 +28,25 @@ with open(os.path.join(source_root, "tests/requirements.txt")) as f:
 
 
 # Runtime dependencies
-# - cuTENSOR version is constrained in the cutensornet-cuXX package, so we don't
-#   need to list it
+# - cuTENSOR version is constrained in the cutensornet-cuXX package
 install_requires = [
-    'numpy>=1.21, <3.0',  # ">=1.21,<3"
-    'nvmath-python>=1.0.0, <2.0.0',  # ">=1.0.0,<2.0.0"
-    'cuda-pathfinder>=1.6.0, <2',  # ">=1.6.0,<2"
-    # 'torch', # <-- PyTorch is optional; also, the PyPI version does not support GPU...
-    f'custatevec-cu{utils.cuda_major_ver}>=1.15.1, <2',  # ">=1.15.1,<2"
-    f'cutensornet-cu{utils.cuda_major_ver}>=2.15.0, <3',  # ">=2.15.0,<3"
-    f'cudensitymat-cu{utils.cuda_major_ver}>=0.7.1, <0.8',  # ">=0.7.1,<0.8.0"
-    f'cupauliprop-cu{utils.cuda_major_ver}>=0.5.1, <0.6',  # ">=0.5.1,<0.6.0"
-    f'custabilizer-cu{utils.cuda_major_ver}>=0.5.0, <0.6',  # ">=0.5.0,<0.6.0"
+    'numpy>=1.25, <3.0',  # ">=1.25,<3"
+    'nvmath-python>=1.1.0, <2.0.0',  # ">=1.1.0,<2.0.0"
+    'cuda-pathfinder>=1.8.4, <2',  # ">=1.8.4,<2"
+    f'custatevec-cu{utils.cuda_major_ver}>=1.16.0, <2',  # ">=1.16.0,<2"
+    f'cutensornet-cu{utils.cuda_major_ver}>=2.16.0, <3',  # ">=2.16.0,<3"
+    f'cudensitymat-cu{utils.cuda_major_ver}>=0.8.0, <0.9',  # ">=0.8.0,<0.9.0"
+    f'cupauliprop-cu{utils.cuda_major_ver}>=0.6.0, <0.7',  # ">=0.6.0,<0.7.0"
+    f'custabilizer-cu{utils.cuda_major_ver}>=0.6.0, <0.7',  # ">=0.6.0,<0.7.0"
 ]
 if utils.cuda_major_ver == '12':
-    install_requires.append('cupy-cuda12x>=13.0')  # no ambiguity
+    install_requires.append('cupy-cuda12x>=13.0')
     install_requires.append('cuda-bindings>=12.9.4, <13.0.0')
 elif utils.cuda_major_ver == '13':
-    install_requires.append('cupy-cuda13x>=13.6.0')  # no ambiguity
+    install_requires.append('cupy-cuda13x>=13.6.0')
     install_requires.append('cuda-bindings>=13.0.3, <14.0.0')
 
-# WAR: Check if this is still valid
-# TODO: can this support cross-compilation?
+# Each _internal binding has one source per platform (<lib>_linux.pyx); build it as <lib>.pyx.
 if sys.platform == 'linux':
     src_files = glob.glob('**/**/_internal/*_linux.pyx')
 elif sys.platform == 'win32':
@@ -60,13 +55,11 @@ else:
     raise RuntimeError(f'platform is unrecognized: {sys.platform}')
 dst_files = []
 for src in src_files:
-    # Set up a temporary file; it must be under the cache directory so
-    # that atomic moves within the same filesystem can be guaranteed
+    # Copy through a temporary file in the same directory so that os.replace() is atomic.
     with tempfile.NamedTemporaryFile(delete=False, dir='.') as f:
         shutil.copy2(src, f.name)
         f_name = f.name
     dst = src.replace('_linux', '').replace('_windows', '')
-    # atomic move with the destination guaranteed to be overwritten
     os.replace(f_name, f"./{dst}")
     dst_files.append(dst)
 
@@ -80,10 +73,10 @@ def cleanup_dst_files():
             pass
 
 
-# WAR: cython compilation
+# Cython exceeds the default recursion limit on the large generated bindings.
 sys.setrecursionlimit(50000)
 
-# Note: the extension attributes are overwritten in build_extension()
+# builder.utils.build_ext sets include_dirs to the CUDA headers for every extension.
 ext_modules = [
     Extension(
         "cuquantum.bindings.custatevec",
@@ -194,7 +187,6 @@ if utils.cuda_major_ver == '12':
 elif utils.cuda_major_ver == '13':
     cuda_classifier.append("Environment :: GPU :: NVIDIA CUDA :: 13")
 
-# TODO: move static metadata to pyproject.toml
 setup(
     name=f"cuquantum-python-cu{utils.cuda_major_ver}",
     version=utils.cuqnt_py_ver,
@@ -218,7 +210,6 @@ setup(
         "Topic :: Education",
         "Topic :: Scientific/Engineering",
         "Programming Language :: Python :: 3 :: Only",
-        "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
         "Programming Language :: Python :: 3.13",
         "Programming Language :: Python :: 3.14",
@@ -235,7 +226,7 @@ setup(
     ),
     exclude_package_data={"": ["[Ss][Pp][Ee][Cc]*.[Mm][Dd]"]},
     zip_safe=False,
-    python_requires='>=3.11',
+    python_requires='>=3.12',
     install_requires=install_requires,
     extras_require={
         "test": tests_require,

@@ -1,5 +1,4 @@
-# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES
-#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Pytest configuration and object factories for cuStateVec Ex examples.
@@ -207,6 +206,16 @@ def sv_factory(request, mpi_context):
     """
     distribution = getattr(request, "param", SINGLE)
     active_mpi_context = mpi_context if distribution in (MULTI_PROCESS, MULTI_PROCESS_HOSTMEM) else None
+
+    # The factory uses devices 0 and 1, and multi-device state vectors require
+    # GPUDirect P2P in both directions.
+    if distribution == MULTI_DEVICE:
+        for src, dst in ((0, 1), (1, 0)):
+            status, can_access = cudart.cudaDeviceCanAccessPeer(src, dst)
+            if status != cudart.cudaError_t.cudaSuccess:
+                raise RuntimeError(f"cudaDeviceCanAccessPeer({src}, {dst}) failed: {status}")
+            if not can_access:
+                pytest.skip(f"multi_device requires GPUDirect P2P from GPU {src} to GPU {dst}")
 
     # Distributed state vectors require the supported two-rank MPI context.
     if distribution in (MULTI_PROCESS, MULTI_PROCESS_HOSTMEM) and (reason := mpi_is_unsupported(active_mpi_context)):

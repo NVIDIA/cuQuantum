@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# This code was automatically generated across versions from 26.06.0 to 26.11.0. Do not modify it directly.
+# This code was automatically generated across versions from 26.06.0 to 26.12.0. Do not modify it directly.
 
 
 # <<<< PREAMBLE CONTENT >>>>
@@ -47,6 +47,11 @@ ctypedef cudensitymatStateFittingScopeSplitALSConfig_t StateFittingScopeSplitALS
 ctypedef cudensitymatStateFittingApproachLinSolveConfig_t StateFittingApproachLinSolveConfig
 ctypedef cudensitymatSVDConfig_t SVDConfig
 ctypedef cudensitymatDistributedRequest_t DistributedRequest
+ctypedef cudensitymatStateAccumulation_t StateAccumulation
+ctypedef cudensitymatStateNorm_t StateNorm
+ctypedef cudensitymatStateTrace_t StateTrace
+ctypedef cudensitymatStateInnerProduct_t StateInnerProduct
+ctypedef cudensitymatStateScaling_t StateScaling
 ctypedef cudensitymatDistributedCommunicator_t DistributedCommunicator
 ctypedef cudensitymatScalarCallback_t ScalarCallback
 ctypedef cudensitymatTensorCallback_t TensorCallback
@@ -145,10 +150,10 @@ cpdef state_attach_component_storage(intptr_t handle, intptr_t state, int32_t nu
 cpdef state_get_component_num_modes(intptr_t handle, intptr_t state, int32_t state_component_local_id, intptr_t state_component_global_id, intptr_t state_component_num_modes, intptr_t batch_mode_location)
 cpdef state_get_component_info(intptr_t handle, intptr_t state, int32_t state_component_local_id, intptr_t state_component_global_id, intptr_t state_component_num_modes, intptr_t state_component_mode_extents, intptr_t state_component_mode_offsets)
 cpdef state_initialize_zero(intptr_t handle, intptr_t state, intptr_t stream)
-cpdef state_compute_scaling(intptr_t handle, intptr_t state, intptr_t scaling_factors, intptr_t stream)
+cpdef state_compute_scaling(intptr_t handle, intptr_t state, intptr_t scaling_coefficients, intptr_t stream)
 cpdef state_compute_norm(intptr_t handle, intptr_t state, intptr_t norm, intptr_t stream)
 cpdef state_compute_trace(intptr_t handle, intptr_t state, intptr_t trace, intptr_t stream)
-cpdef state_compute_accumulation(intptr_t handle, intptr_t state_in, intptr_t state_out, intptr_t scaling_factors, intptr_t stream)
+cpdef state_compute_accumulation(intptr_t handle, intptr_t state_in, intptr_t state_out, intptr_t scaling_coefficients, intptr_t stream)
 cpdef state_compute_inner_product(intptr_t handle, intptr_t state_left, intptr_t state_right, intptr_t inner_product, intptr_t stream)
 cpdef intptr_t create_elementary_operator(intptr_t handle, int32_t num_space_modes, space_mode_extents, int sparsity, int32_t num_diagonals, diagonal_offsets, int data_type, intptr_t tensor_data, tensor_callback, tensor_gradient_callback) except? 0
 cpdef intptr_t create_elementary_operator_batch(intptr_t handle, int32_t num_space_modes, space_mode_extents, int64_t batch_size, int sparsity, int32_t num_diagonals, diagonal_offsets, int data_type, intptr_t tensor_data, tensor_callback, tensor_gradient_callback) except? 0
@@ -249,6 +254,27 @@ cpdef workspace_set_memory(intptr_t handle, intptr_t workspace_descr, int mem_sp
 cpdef tuple workspace_get_memory(intptr_t handle, intptr_t workspace_descr, int mem_space, int workspace_kind)
 cpdef elementary_operator_attach_buffer(intptr_t handle, intptr_t elem_operator, intptr_t buffer, size_t buffer_size)
 cpdef matrix_operator_dense_local_attach_buffer(intptr_t handle, intptr_t matrix_operator, intptr_t buffer, size_t buffer_size)
+cpdef intptr_t create_state_accumulation(intptr_t handle) except? 0
+cpdef destroy_state_accumulation(intptr_t accumulation)
+cpdef state_accumulation_configure(intptr_t handle, intptr_t accumulation, int attribute, intptr_t attribute_value, size_t attribute_size)
+cpdef state_accumulation_prepare(intptr_t handle, intptr_t accumulation, intptr_t state_in, intptr_t state_out, int compute_type, size_t workspace_size_limit, intptr_t workspace, intptr_t stream)
+cpdef state_accumulation_compute(intptr_t handle, intptr_t accumulation, intptr_t state_in, intptr_t state_out, intptr_t scaling_coefficients, intptr_t workspace, intptr_t stream)
+cpdef intptr_t create_state_norm(intptr_t handle) except? 0
+cpdef destroy_state_norm(intptr_t norm)
+cpdef state_norm_prepare(intptr_t handle, intptr_t norm, intptr_t state, int compute_type, size_t workspace_size_limit, intptr_t workspace, intptr_t stream)
+cpdef state_norm_compute(intptr_t handle, intptr_t norm, intptr_t state, intptr_t norm_value, intptr_t workspace, intptr_t stream)
+cpdef intptr_t create_state_trace(intptr_t handle) except? 0
+cpdef destroy_state_trace(intptr_t trace)
+cpdef state_trace_prepare(intptr_t handle, intptr_t trace, intptr_t state, int compute_type, size_t workspace_size_limit, intptr_t workspace, intptr_t stream)
+cpdef state_trace_compute(intptr_t handle, intptr_t trace, intptr_t state, intptr_t trace_value, intptr_t workspace, intptr_t stream)
+cpdef intptr_t create_state_inner_product(intptr_t handle) except? 0
+cpdef destroy_state_inner_product(intptr_t inner_product)
+cpdef state_inner_product_prepare(intptr_t handle, intptr_t inner_product, intptr_t state_left, intptr_t state_right, int compute_type, size_t workspace_size_limit, intptr_t workspace, intptr_t stream)
+cpdef state_inner_product_compute(intptr_t handle, intptr_t inner_product, intptr_t state_left, intptr_t state_right, intptr_t inner_product_value, intptr_t workspace, intptr_t stream)
+cpdef intptr_t create_state_scaling(intptr_t handle) except? 0
+cpdef destroy_state_scaling(intptr_t scaling)
+cpdef state_scaling_prepare(intptr_t handle, intptr_t scaling, intptr_t state, int compute_type, size_t workspace_size_limit, intptr_t workspace, intptr_t stream)
+cpdef state_scaling_compute(intptr_t handle, intptr_t scaling, intptr_t state, intptr_t scaling_coefficients, intptr_t workspace, intptr_t stream)
 
 ###############################################################################
 
